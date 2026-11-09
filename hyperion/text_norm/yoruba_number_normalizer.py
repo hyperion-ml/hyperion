@@ -542,7 +542,7 @@ class YorubaDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     # COERLL, Yorùbá Yé Mi, Chapter 6, pp. 146–150, explicitly uses these
     # kobo values in prices and dialogue. Do not generalize the currency
     # grammar to other minor-unit values based only on the cardinal table.
-    _sourced_kobo_values = frozenset({16, 30, 40, 50, 60, 80})
+    _sourced_kobo_values = frozenset({1, 16, 30, 40, 50, 60, 80})
     _NGN_AMOUNT_PATTERN = regex.compile(
         r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-−])"
         r"(?:(?P<prefix>NGN|₦)\s*(?P<prefix_amount>"
@@ -695,7 +695,11 @@ class YorubaDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
                 else:
                     amount_parts.append(f"náírà {naira_words}")
             if kobo:
-                if kobo == 16:
+                if kobo == 1:
+                    # GNS 104, currency-counting section, lists ``kóbò kan``
+                    # as one kobo.
+                    amount_parts.append("kóbò kan")
+                elif kobo == 16:
                     # COERLL p. 150 attests the noun-before-number phrase
                     # ``Kọ́bọ̀ mérìndínlógún`` (16 kobo).
                     amount_parts.append("kóbò mérìndínlógún")

@@ -19,6 +19,9 @@ def test_armenian_explicit_usd_and_eur_amounts() -> None:
         "A$ 1": "մեկ ավստրալիական դոլար",
         "GBP 1": "մեկ ֆունտ ստեռլինգ",
         "GBP 1.05": "մեկ ֆունտ ստեռլինգ եւ հինգ պենս",
+        "RUB 1,50": "մեկ ռուսական ռուբլի հիսուն կոպեկ",
+        "₽ 0,05": "զրո ռուսական ռուբլի հինգ կոպեկ",
+        "100,25 RUB": "հարյուր ռուսական ռուբլի քսանհինգ կոպեկ",
         "28 642.87 GBP": (
             "քսանութ հազար վեց հարյուր քառասուներկու ֆունտ ստեռլինգ "
             "եւ ութսունյոթ պենս"
@@ -45,6 +48,8 @@ def test_armenian_foreign_currency_amounts_preserve_ambiguous_or_unsupported_for
         "GBP 01.50",
         "GBP 1.234",
         "GBP 1,234",
+        "RUB 01,50",
+        "RUB 1,234",
     ):
         assert normalize(source) == source
 
@@ -56,3 +61,6 @@ def test_armenian_text_normalizer_expands_explicit_foreign_currencies() -> None:
     )
     assert normalize("A$ 3,50.") == "երեք ավստրալիական դոլար հիսուն ցենտ"
     assert normalize("GBP 1.05.") == "մեկ ֆունտ ստեռլինգ եւ հինգ պենս"
+    assert normalize("արժեքը RUB 1,50 է։") == (
+        "արժեքը մեկ ռուսական ռուբլի հիսուն կոպեկ է"
+    )

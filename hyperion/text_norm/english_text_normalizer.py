@@ -42,6 +42,11 @@ class EnglishTextNormalizer(BasicTextNormalizer):
         replacers (dict): Regex substitutions for contractions, fillers, and common
             spelling variants.
         use_replacers (bool): Whether to apply the regex substitution dictionary.
+        expand_contractions (bool): Whether to expand English contractions.
+        expand_abbreviations (bool): Whether to expand titles and abbreviations.
+        normalize_colloquialisms (bool): Whether to normalize colloquial forms.
+        canonicalize_word_forms (bool): Whether to canonicalize common word forms.
+        normalize_filler_spellings (bool): Whether to canonicalize filler spellings.
         standardize_numbers (EnglishWordToDigitsNumberNormalizer or None): Converts spoken
             number words into digits when enabled.
         standardize_numbers_rev (EnglishDigitsToWordsNumberNormalizer or None): Converts
@@ -80,6 +85,11 @@ class EnglishTextNormalizer(BasicTextNormalizer):
         remove_parenthesized_content: bool = True,
         unicode_normalization: str = "NFKC",
         use_replacers: bool = True,
+        expand_contractions: bool = True,
+        expand_abbreviations: bool = True,
+        normalize_colloquialisms: bool = True,
+        canonicalize_word_forms: bool = True,
+        normalize_filler_spellings: bool = True,
     ) -> None:
         """Initialize the English transcript normalization policy.
 
@@ -103,9 +113,23 @@ class EnglishTextNormalizer(BasicTextNormalizer):
             unicode_normalization: Unicode form: ``none``, ``NFC``, ``NFKD``, or
                 ``NFKC``; overridden by ``remove_diacritics``.
             use_replacers: Apply the regex substitution dictionary, including
-                contraction expansion, titles, and common word variants.
-                Contraction spacing repair and the separate number, spelling,
-                and filler policies still apply when disabled.
+                all replacement categories below. When false, it overrides
+                the individual category options. Contraction spacing repair
+                and the separate number, spelling, and filler policies still
+                apply when disabled.
+            expand_contractions: Expand forms such as ``can't`` to ``can not``.
+                Defaults to true; ignored when ``use_replacers`` is false.
+            expand_abbreviations: Expand titles such as ``Dr.`` and ``Mr.``.
+                Defaults to true; ignored when ``use_replacers`` is false.
+            normalize_colloquialisms: Normalize forms such as ``gonna`` and
+                ``wanna``. Defaults to true; ignored when ``use_replacers`` is
+                false.
+            canonicalize_word_forms: Normalize forms such as ``okay`` and
+                ``wi-fi``. Defaults to true; ignored when ``use_replacers`` is
+                false.
+            normalize_filler_spellings: Canonicalize spellings such as
+                ``umm`` to ``hmm``. Defaults to true; ignored when
+                ``use_replacers`` is false. Independent of ``remove_fillers``.
 
         Raises:
             ValueError: If both number conversion directions are enabled.
@@ -127,6 +151,11 @@ class EnglishTextNormalizer(BasicTextNormalizer):
             remove_fillers=remove_fillers,
         )
         self.use_replacers = use_replacers
+        self.expand_contractions = expand_contractions
+        self.expand_abbreviations = expand_abbreviations
+        self.normalize_colloquialisms = normalize_colloquialisms
+        self.canonicalize_word_forms = canonicalize_word_forms
+        self.normalize_filler_spellings = normalize_filler_spellings
         self.replacers = {
             # common non verbal sounds are mapped to the similar ones
             r"\b(hm+)\b|\b(mhm)\b|\b(mm+)\b|\b(m+h)\b|\b(hm+)\b|\b(um+)\b|\b(uhm+)\b": (  # noqa e501
@@ -196,6 +225,7 @@ class EnglishTextNormalizer(BasicTextNormalizer):
             r"(?<=[A-Za-z])'m\b": " am",
             "ain't": "ain not",
         }
+        self._replacer_policies = self._get_replacer_policies()
         if standardize_numbers:
             self.standardize_numbers = EnglishWordToDigitsNumberNormalizer()
         else:
@@ -237,8 +267,17 @@ class EnglishTextNormalizer(BasicTextNormalizer):
         text = self._normalize_contraction_spacing(text)
 
         if self.use_replacers:
+            enabled_policies = {
+                "expand_contractions": self.expand_contractions,
+                "expand_abbreviations": self.expand_abbreviations,
+                "normalize_colloquialisms": self.normalize_colloquialisms,
+                "canonicalize_word_forms": self.canonicalize_word_forms,
+                "normalize_filler_spellings": self.normalize_filler_spellings,
+            }
             for pattern, replacement in self.replacers.items():
-                text = re.sub(pattern, replacement, text)
+                policy = self._replacer_policies[pattern]
+                if enabled_policies[policy]:
+                    text = re.sub(pattern, replacement, text)
 
         text = regex.sub(
             r"\w+", lambda match: self.standardize_spellings(match.group()), text
@@ -255,6 +294,51 @@ class EnglishTextNormalizer(BasicTextNormalizer):
         text = self._normalize_whitespace(text)
 
         return self._split_text_chars(text)
+
+    @staticmethod
+    def _get_replacer_policies() -> dict[str, str]:
+        """Map existing ordered regex rules to their independent policies."""
+        categories = {
+            "normalize_filler_spellings": (
+                r"\b(hm+)\b|\b(mhm)\b|\b(mm+)\b|\b(m+h)\b|\b(hm+)\b|\b(um+)\b|\b(uhm+)\b",
+                r"\b(a+h+)\b|\b(ha+)\b",
+                r"\b(o+h+)\b|\b(h+o+)\b",
+                r"\b(u+h+)\b|\b(h+u+)\b|\b(h+u+h+)\b",
+            ),
+            "expand_contractions": (
+                r"\bwon't\b", r"\bshan't\b", r"\bhan't\b", r"\bcan't\b",
+                r"\blet's\b", r"\bain't\b", r"\by'all\b", r"\bma'am\b",
+                r"(?<=[A-Za-z])'d been\b", r"(?<=[A-Za-z])'s been\b",
+                r"(?<=[A-Za-z])'d gone\b", r"(?<=[A-Za-z])'s gone\b",
+                r"(?<=[A-Za-z])'d done\b", r"(?<=[A-Za-z])'s got\b",
+                r"(?<=[A-Za-z])n't\b", r"(?<=[A-Za-z])'re\b",
+                r"\b(he|she|it|that|there|here|what|who|where|how|when)'s\b",
+                r"(?<=[A-Za-z])'d\b", r"(?<=[A-Za-z])'ll\b",
+                r"(?<=[A-Za-z])'ve\b", r"(?<=[A-Za-z])'m\b", "ain't",
+            ),
+            "expand_abbreviations": tuple(
+                rf"\b{word}\b"
+                for word in (
+                    "mr", "mrs", "st", "dr", "prof", "capt", "gov", "ald",
+                    "gen", "sen", "rep", "pres", "rev", "hon", "asst", "assoc",
+                    "lt", "col", "jr", "sr", "esq",
+                )
+            ),
+            "normalize_colloquialisms": (
+                r"\b(goin)\b", r"\bwanna\b", r"\bgotta\b", r"\bgonna\b",
+                r"\bi'ma\b", r"\bimma\b", r"\bwoulda\b", r"\bcoulda\b",
+                r"\bshoulda\b",
+            ),
+            "canonicalize_word_forms": (
+                r"\b(wi\sfi)\b", r"\bwi-fi\b", r"\bokay\b", r"\bsetup\b",
+                r"\beveryday\b",
+            ),
+        }
+        return {
+            pattern: category
+            for category, patterns in categories.items()
+            for pattern in patterns
+        }
 
     @staticmethod
     def _normalize_contraction_spacing(text: str) -> str:

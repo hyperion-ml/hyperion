@@ -150,8 +150,8 @@ class ArmenianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     )
     _CURRENCY_CANDIDATE_PATTERN = regex.compile(
         rf"(?<![\p{{L}}\p{{M}}\p{{N}}\p{{Pc}}.,])(?P<sign>[+\-−]?)(?:"
-        rf"(?:֏|AMD|USD|US\$|EUR|€|CAD|CA\$|AUD|A\$)\s*[+\-−]?\s*{_GROUPED_INTEGER}(?:,\p{{Nd}}+)?|"
-        rf"{_GROUPED_INTEGER}(?:,\p{{Nd}}+)?\s*(?:AMD|֏|USD|US\$|EUR|€|CAD|CA\$|AUD|A\$))"
+        rf"(?:֏|AMD|USD|US\$|EUR|€|CAD|CA\$|AUD|A\$|RUB|₽)\s*[+\-−]?\s*{_GROUPED_INTEGER}(?:,\p{{Nd}}+)?|"
+        rf"{_GROUPED_INTEGER}(?:,\p{{Nd}}+)?\s*(?:AMD|֏|USD|US\$|EUR|€|CAD|CA\$|AUD|A\$|RUB|₽))"
         r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,]\p{Nd})",
         flags=regex.IGNORECASE,
     )
