@@ -316,7 +316,7 @@ class SRE16DataPrep(DataPrep):
 
         return trials
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Executes the full SRE16 dataset preparation pipeline:
         - Loads metadata and segment information

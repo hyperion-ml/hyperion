@@ -280,7 +280,7 @@ class SRE19AVDataPrep(DataPrep):
 
         return trials
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Executes the full SRE19 AV data preparation pipeline:
         - Loads metadata

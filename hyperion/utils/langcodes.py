@@ -5,8 +5,10 @@ Apache 2.0  (http://www.apache.org/licenses/LICENSE-2.0)
 
 from __future__ import annotations
 
+import csv
 import re
 from functools import lru_cache
+from pathlib import Path
 from typing import Optional
 
 import langcodes
@@ -18,7 +20,34 @@ __all__ = [
     "alphax_to_language",
     "dialect_to_alpha3",
     "alpha3_to_dialect",
+    "alpha3_to_dialect_detail",
 ]
+
+_DIALECT_DETAIL_MAPPING_PATH = (
+    Path(__file__).with_name("dialect_mappings") / "dialect_detail_mapping.csv"
+)
+
+
+@lru_cache(maxsize=1)
+def _dialect_detail_mappings() -> tuple[dict[str, str], dict[str, str]]:
+    """Load dialect-detail slugs and display names from the shared mapping."""
+    slug_to_name: dict[str, str] = {}
+    name_to_slug: dict[str, str] = {}
+    with _DIALECT_DETAIL_MAPPING_PATH.open(encoding="utf-8", newline="") as stream:
+        for row in csv.DictReader(stream):
+            slug = row["dialect_detail"].strip().lower()
+            name = row["dialect_detail_name"].strip()
+            normalized_name = _normalize_text(name)
+            if slug in slug_to_name and slug_to_name[slug] != name:
+                raise ValueError(f"Conflicting names for dialect detail {slug!r}")
+            if (
+                normalized_name in name_to_slug
+                and name_to_slug[normalized_name] != slug
+            ):
+                raise ValueError(f"Conflicting slugs for dialect detail {name!r}")
+            slug_to_name[slug] = name
+            name_to_slug[normalized_name] = slug
+    return slug_to_name, name_to_slug
 
 
 def _standardize(identifier: str) -> Optional[str]:
@@ -300,6 +329,9 @@ def alphax_to_language(identifier: str) -> str:
 
 
 _DIALECT_EXACT_MAP = {
+    "kosovo": "xkx",
+    "kosova": "xkx",
+    "kosovan": "xkx",
     "a savage texas gentleman": "usa",
     "a variety of texan english with some german influence that has undergone the cot caught merger": "usa",
     "afrikaans english": "zaf",
@@ -313,6 +345,7 @@ _DIALECT_EXACT_MAP = {
     "british": "gbr",
     "british accent": "gbr",
     "british english received pronunciation rp": "gbr",
+    "great britain": "gbr",
     "bulgarian": "bgr",
     "california": "usa",
     "canadian english": "can",
@@ -604,27 +637,44 @@ def _dialect_region_to_alpha3(dialect_name: str) -> str:
     )
 
 
-def dialect_to_alpha3(language_identifier: str, dialect_name: str) -> str:
+def dialect_to_alpha3(
+    language_identifier: str,
+    dialect_name: str,
+    dialect_detail_name: Optional[str] = None,
+) -> str:
     """
     Convert a language identifier and dialect description into a compound dialect code.
 
-    The resulting identifier uses the pattern ``<language_alpha3>-<region_alpha3>``, matching
-    the convention used by datasets such as VCTK (e.g., ``eng-gbr`` for British English).
+    The resulting identifier uses ``<language_alpha3>-<region_alpha3>`` and, when
+    supplied, appends a mapped dialect detail (e.g., ``eng-usa-new-york``).
 
     Args:
         language_identifier: Language name or code (alpha-2, alpha-3, or full name).
         dialect_name: Free-form dialect or accent description.
+        dialect_detail_name: Optional canonical region or influence within the dialect.
 
     Returns:
         str: The composite dialect code.
 
     Raises:
-        ValueError: If either the language or dialect cannot be resolved to ISO codes.
+        ValueError: If language, dialect, or supplied detail cannot be resolved.
     """
 
     language_alpha3 = language_to_alpha3(language_identifier)
     region_alpha3 = _dialect_region_to_alpha3(dialect_name)
-    return f"{language_alpha3}-{region_alpha3}"
+    code = f"{language_alpha3}-{region_alpha3}"
+    if dialect_detail_name is None or not dialect_detail_name.strip():
+        return code
+
+    _, name_to_slug = _dialect_detail_mappings()
+    normalized_detail = _normalize_text(dialect_detail_name)
+    try:
+        detail_slug = name_to_slug[normalized_detail]
+    except KeyError as exc:
+        raise ValueError(
+            f"dialect detail {dialect_detail_name!r} is not in the shared mapping"
+        ) from exc
+    return f"{code}-{detail_slug}"
 
 
 def alpha3_to_dialect(code: str) -> tuple[str, str]:
@@ -662,6 +712,9 @@ def alpha3_to_dialect(code: str) -> tuple[str, str]:
 
     language_name = alphax_to_language(lang_part)
 
+    if region_part.lower() == "xkx":
+        return language_name, "kosovo"
+
     country = pycountry.countries.get(alpha_3=region_part.upper())
     if country is None:
         # Try historic/legacy entries if present.
@@ -683,3 +736,35 @@ def alpha3_to_dialect(code: str) -> tuple[str, str]:
         )
 
     return language_name, dialect_name.lower()
+
+
+def alpha3_to_dialect_detail(code: str) -> tuple[str, str, str]:
+    """Decode a detailed dialect code into language, region, and detail names.
+
+    Args:
+        code: Composite dialect identifier such as ``eng-usa-new-york``.
+
+    Returns:
+        A tuple of lowercase ``(language_name, dialect_name, detail_name)``.
+
+    Raises:
+        ValueError: If the code is malformed or the detail is unknown.
+    """
+    if not code or not isinstance(code, str):
+        raise ValueError("dialect code must be a non-empty string")
+
+    parts = code.strip().lower().split("-", 2)
+    if len(parts) != 3 or not parts[2]:
+        raise ValueError(
+            f"detailed dialect code {code!r} must follow the "
+            "'<language>-<region>-<detail>' pattern"
+        )
+
+    base_code = f"{parts[0]}-{parts[1]}"
+    language_name, dialect_name = alpha3_to_dialect(base_code)
+    slug_to_name, _ = _dialect_detail_mappings()
+    try:
+        detail_name = slug_to_name[parts[2]]
+    except KeyError as exc:
+        raise ValueError(f"Unknown dialect detail code: {parts[2]!r}") from exc
+    return language_name, dialect_name, detail_name.lower()

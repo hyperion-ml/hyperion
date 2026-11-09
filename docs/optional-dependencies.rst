@@ -63,6 +63,11 @@ DNSMOS
 ~~~~~~
 
 DNSMOS requires an ONNX Runtime build compatible with the requested device.
+The default PyPI GPU release uses CUDA 13 in current releases; CUDA 12.2/12.4
+systems can install the ``onnx-cuda12`` project extra, which selects ONNX
+Runtime 1.20.2. On Linux, ensure CUDA and cuDNN library directories are in
+``LD_LIBRARY_PATH`` before starting Python; see :doc:`getting-started` for a
+command that adds the NVIDIA library directories installed with PyTorch.
 With no supplied ``primary_model_path`` or ``p808_model_path``, it downloads
 the corresponding ONNX file into ``cache_dir`` (default
 ``~/.cache/hyperion/dnsmos``). Provide local model paths to prevent retrieval.
@@ -74,12 +79,14 @@ files used.
 UTMOS v2
 ~~~~~~~~
 
-UTMOS v2 requires the external ``utmosv2`` runtime. On first scoring it asks
-that runtime for its pretrained model and writes temporary 16 kHz audio files
-under ``tmp_dir`` (default ``./utmos_cache`` with a process-specific child
-directory). Ensure that location is writable, has sufficient space, and is
-handled according to the audio-data retention policy. Keep the UTMOS runtime
-and model version with reported MOS values.
+UTMOS v2 requires the external ``utmosv2`` runtime and downloads its pretrained
+model on first scoring. Hyperion resamples audio to 16 kHz. Clips up to three
+seconds contribute one prediction each; longer clips are split into
+non-overlapping three-second windows. Windows from different clips share
+batches, and each clip's window scores are averaged. Any final remainder
+shorter than three seconds is ignored. The CLI option
+``--utmos-max-batch-size`` limits the number of windows sent to the GPU at once
+(default: 16). Keep the UTMOS runtime and model version with reported MOS values.
 
 VoxProfile
 ~~~~~~~~~~

@@ -40,7 +40,7 @@ class DNSMOS:
         self,
         primary_model_path: Optional[PathLike] = None,
         p808_model_path: Optional[PathLike] = None,
-        device: str = "cpu",
+        device: str = "cuda",
         is_personalized_mos: bool = False,
         cache_dir: PathLike = DEFAULT_CACHE_DIR,
         enable_p808: bool = True,
@@ -89,6 +89,7 @@ class DNSMOS:
             session_kwargs["providers"] = providers
 
         self.onnx_sess = ort.InferenceSession(str(primary_model_path), **session_kwargs)
+        self._log_session_device("primary", self.onnx_sess)
 
         enable_p808 = enable_p808 or (p808_model_path is not None)
         self.p808_onnx_sess = None
@@ -103,6 +104,7 @@ class DNSMOS:
                 self.p808_onnx_sess = ort.InferenceSession(
                     str(p808_model_path), **session_kwargs
                 )
+                self._log_session_device("P.808", self.p808_onnx_sess)
             except (RuntimeError, FileNotFoundError) as exc:
                 logging.warning(
                     "Could not load DNSMOS P.808 regressor (%s). "
@@ -113,6 +115,29 @@ class DNSMOS:
 
         self.is_personalized_mos = is_personalized_mos
         self.resampler = ResamplerToTargetFreq(float(SAMPLING_RATE))
+
+    @staticmethod
+    def _log_session_device(model_name: str, session: ort.InferenceSession) -> None:
+        """Log whether an ONNX session has CUDA or CPU execution enabled.
+
+        Args:
+            model_name: Human-readable model name for the log message.
+            session: ONNX Runtime inference session.
+        """
+        providers = session.get_providers()
+        if "CUDAExecutionProvider" in providers:
+            logging.info(
+                "DNSMOS %s model initialized for GPU execution "
+                "(CUDAExecutionProvider; providers=%s)",
+                model_name,
+                providers,
+            )
+        else:
+            logging.info(
+                "DNSMOS %s model initialized for CPU execution (providers=%s)",
+                model_name,
+                providers,
+            )
 
     @staticmethod
     def audio_melspec(
@@ -376,7 +401,7 @@ class DNSMOS:
             parser.add_argument(
                 "--device",
                 type=str,
-                default="cpu",
+                default="cuda",
                 choices=["cpu", "cuda"],
                 help="Execution device for ONNX Runtime.",
             )

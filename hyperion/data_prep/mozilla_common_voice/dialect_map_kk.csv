@@ -1,0 +1,22 @@
+accents,dialect,dialect_detail,status,notes
+4,,,review,No unambiguous region identified.
+Almaty,kaz-kaz,kaz-kaz-almaty,mapped,Explicit Almaty accent/location.
+Astana,kaz-kaz,kaz-kaz-astana,mapped,Explicit Astana accent/location.
+Central Kazakhstan |Slavic Roots,kaz-kaz,kaz-kaz-central-kazakhstan,mapped,Central Kazakhstan is specified; Slavic roots do not identify a more specific accent.
+fast,,,review,No unambiguous region identified.
+Kazakh-english accent,kaz-kaz,kaz-kaz-eng,mapped,Kazakh speech described as having English influence; no English variety specified.
+Native,kaz-kaz,,mapped,Native Kazakh speaker; no regional detail specified.
+native speaker|bilingual,kaz-kaz,,mapped,Native speaker/bilingual; no regional detail specified.
+Northern part of Kazakhstan,kaz-kaz,kaz-kaz-northern-kazakhstan,mapped,Northern Kazakhstan.
+Western,kaz-kaz,kaz-kaz-western-kazakhstan,mapped,Western Kazakhstan.
+"Акцент городского человека, который больше разговаривает на русском языке",kaz-kaz,kaz-kaz-russian-influenced,mapped,Urban Kazakh accent with Russian-language influence.
+"Акцент городского человека, который больше разговаривает на русском языке|Казах который вырос в русскоязычной среде.",kaz-kaz,kaz-kaz-russian-influenced,mapped,"Urban, Russian-speaking background; Russian-language influence."
+алматинский,kaz-kaz,kaz-kaz-almaty,mapped,Almaty accent.
+Восточный акцент,kaz-kaz,kaz-kaz-eastern-kazakhstan,mapped,Eastern Kazakhstan accent.
+обычный,,,review,No unambiguous region identified.
+Оңтүстік,kaz-kaz,kaz-kaz-southern-kazakhstan,mapped,Southern Kazakhstan.
+таза,,,review,No unambiguous region identified.
+таза|алматинский|алматылық,kaz-kaz,kaz-kaz-almaty,mapped,Clear/pure speech; Almaty accent/local.
+Центральный Казахстан,kaz-kaz,kaz-kaz-central-kazakhstan,mapped,Central Kazakhstan.
+Шығыс акценті,kaz-kaz,kaz-kaz-eastern-kazakhstan,mapped,Eastern accent.
+қазақша,kaz-kaz,,mapped,Kazakh; no regional detail specified.

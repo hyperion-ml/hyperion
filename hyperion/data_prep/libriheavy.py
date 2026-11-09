@@ -193,7 +193,7 @@ class LibriHeavyDataPrep(DataPrep):
 
         return segments
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Executes the full LibriHeavy data preparation pipeline:
         - Discovers audio files in the given subset

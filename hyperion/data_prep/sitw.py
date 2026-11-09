@@ -139,7 +139,7 @@ class SITWDataPrep(DataPrep):
         df_trial.to_csv(output, sep="\t", index=False)
         return {"trials": output}
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Executes the full data preparation pipeline for SITW.
         """

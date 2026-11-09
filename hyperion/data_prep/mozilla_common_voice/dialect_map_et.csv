@@ -1,0 +1,29 @@
+accents,dialect,dialect_detail,status,notes
+Eastern Estonian,est-est,est-est-eastern-estonia,proposed,Eastern Estonian dialect.
+eesti,est-est,,proposed,Estonian.
+emakeel,,,review,Mother tongue; language is unspecified.
+emakeeleks on vene keel,est-rus,,proposed,Russian is my mother tongue.
+Energetic|Smooth|Calming,,,review,"Voice-quality descriptions, not a regional accent."
+Estionian,est-est,,proposed,Estonian (source typo).
+Estonian,est-est,,proposed,Estonian.
+fluent,,,review,Fluent; no accent variety specified.
+"low accent, primary language",,,review,Low/slight accent; primary language is unspecified.
+Lõuna eesti,est-est,est-est-south-estonia,proposed,South Estonian.
+Lõuna-Eesti,est-est,est-est-south-estonia,proposed,South Estonia / South Estonian.
+malbe,,,review,Gentle/soft; describes voice quality.
+medium,,,review,Medium; no accent variety specified.
+mother tongue,,,review,Mother tongue; language is unspecified.
+My mother tongue is russian. My second language is estonian,est-rus,,proposed,Russian is my mother tongue; Estonian is my second language.
+native,,,review,Native speaker; no country or variety specified.
+Native Estonian,est-est,,proposed,Native Estonian.
+Native south estonian,est-est,est-est-south-estonia,proposed,Native South Estonian.
+Native speaker,,,review,Native speaker; no country or variety specified.
+None,,,review,No accent information.
+normal,,,review,Normal; no accent variety specified.
+Northern european native estonian,est-est,,proposed,Native Estonian; Northern Europe is too broad for a detail.
+Põhja-eesti,est-est,est-est-north-estonia,proposed,North Estonian.
+Põhja-eesti|Tallinn|North-Estonian|Tallinlane,est-est,est-est-tallinn,proposed,North Estonian; Tallinn; Tallinner.
+Russian,est-rus,,proposed,Russian-language influence/accent.
+soft|typical,,,review,"Soft/typical; describes voice quality, not a regional variety."
+vene,est-rus,,proposed,Russian.
+Vene aktsent,est-rus,,proposed,Russian accent.

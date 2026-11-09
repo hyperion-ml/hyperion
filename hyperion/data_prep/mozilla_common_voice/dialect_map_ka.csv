@@ -1,0 +1,119 @@
+accents,dialect,dialect_detail,status,notes
+Academic,,,review,No unambiguous regional accent identified.
+creat gerogain stt,,,review,No unambiguous regional accent identified.
+Georgian,kat-geo,,mapped,Georgian; no regional variety specified.
+good,,,review,No unambiguous regional accent identified.
+kargi,,,review,No unambiguous regional accent identified.
+Native,,,review,No unambiguous regional accent identified.
+Native|Tbilisi|Standard|Saburtalo,kat-geo,kat-geo-tbilisi,mapped,Native/standard Tbilisi accent; Saburtalo is a Tbilisi neighborhood.
+No accent,,,review,No unambiguous regional accent identified.
+Normal,,,review,No unambiguous regional accent identified.
+Standard,kat-geo,,mapped,"Standard, literary, native, or general Georgian; no regional detail specified."
+Standard georgian,kat-geo,,mapped,Standard Georgian; no regional detail specified.
+Standard Tbilisi accent,kat-geo,kat-geo-tbilisi,mapped,Standard Tbilisi accent.
+Tbilisi,kat-geo,kat-geo-tbilisi,mapped,Tbilisi.
+Tbilisi / American Heritage Speaker,,,review,No unambiguous regional accent identified.
+Typical accent|Well|Good accent,,,review,No unambiguous regional accent identified.
+აკადემიური,,,review,No unambiguous regional accent identified.
+არ ვიცი მაგრამ საერთოდ მაღალი ტემბრი მაქვს საუბრის დროს მაღალი ხმა,,,review,No unambiguous regional accent identified.
+არ მაქვს,,,review,No unambiguous regional accent identified.
+არ მაქვს კილო,,,review,No unambiguous regional accent identified.
+აჭარელი,,,review,Means an Adjarian person; it does not explicitly describe an accent.
+აჭარულ კახური,kat-geo,,mapped,Adjarian and Kakhetian varieties are both mentioned; no single detail selected.
+აჭარული,kat-geo,kat-geo-adjara,mapped,Adjarian dialect.
+აჭარულისკენ იხრება|ბათუმი,kat-geo,kat-geo-batumi,mapped,Tends toward an Adjarian accent; Batumi.
+ბოხი,,,review,No unambiguous regional accent identified.
+გავრცელებული,,,review,No unambiguous regional accent identified.
+გამართული და ტრადიციული,,,review,No unambiguous regional accent identified.
+გამართული ქართულით ვსაუბრობ,kat-geo,,mapped,"Standard, literary, native, or general Georgian; no regional detail specified."
+გამართული|ნამდვილი ქართული,kat-geo,,mapped,"Standard, literary, native, or general Georgian; no regional detail specified."
+გამარჯობა ბრატ,,,review,No unambiguous regional accent identified.
+გურული,kat-geo,kat-geo-guria,mapped,Gurian dialect.
+გურული|სტანდარტული ქართული|ბათუმური,,,review,"Region/variety is mixed, contradicted, or too broad to assign a detail."
+დაბალი ტონალობის ხმა,,,review,No unambiguous regional accent identified.
+დასავლური (მეგრული) ინტონაცია და საუბრის სტილი,kat-geo,kat-geo-samegrelo,mapped,Western/Megrelian intonation and speaking style; detail denotes regional influence.
+დასავლურქართული,kat-geo,kat-geo-western-georgia,mapped,Western Georgian.
+დიალ,,,review,No unambiguous regional accent identified.
+დიალექტური აჭარული,kat-geo,kat-geo-adjara,mapped,Adjarian dialect.
+"ვსაუბრობ გამართულად, ყოველგვარი კილო-კავის და აქცენტის გარეშე",,,review,No unambiguous regional accent identified.
+"ვსაუბრობ თანამედროვე ქართულით, როგორც მე ვფიქრობ არ მაქვს რომელიმე კონკრეტული კილო.",,,review,No unambiguous regional accent identified.
+"ვფიქრობ, რაიმე სპეციფიური კილო არ მაქვს. |ხშირად უცხო ენების ცოდნა მოქმედებს ბგერათა ჟღერადობაზე, თუმცა არც ამ გავლენას განვიცდი.",,,review,No unambiguous regional accent identified.
+თბილისი,kat-geo,kat-geo-tbilisi,mapped,Tbilisi.
+"თბილისი, საბურთალო",kat-geo,kat-geo-tbilisi,mapped,"Tbilisi, Saburtalo."
+თბილისური,kat-geo,kat-geo-tbilisi,mapped,Tbilisi-style accent.
+თბილისური/ქალაქური/სტანდარტული ქართული,kat-geo,kat-geo-tbilisi,mapped,Tbilisi/urban/standard Georgian.
+თბილისური|აღმოსავლური,kat-geo,kat-geo-tbilisi,mapped,Tbilisi/eastern Georgian.
+თბილისური|სალიტერატურო,kat-geo,kat-geo-tbilisi,mapped,Tbilisi/literary Georgian.
+თელავური,kat-geo,kat-geo-telavi,mapped,"Telavi variety, in Kakheti."
+თხრობითი,,,review,No unambiguous regional accent identified.
+იმერულ-აჭარულის ნაზავი,kat-geo,,mapped,Imeretian-Adjarian mixture; no dominant variety.
+იმერული,kat-geo,kat-geo-imereti,mapped,Imeretian.
+იმერული|ნორმალური|ზომიერი,kat-geo,kat-geo-imereti,mapped,"Imeretian, described as ordinary/moderate."
+იოლი მეგრული კილო,kat-geo,kat-geo-samegrelo,mapped,Slight Megrelian regional influence.
+კაია,,,review,No unambiguous regional accent identified.
+კარგი,,,review,No unambiguous regional accent identified.
+კილო არ მაქვს,,,review,No unambiguous regional accent identified.
+კილოს გარეშე,,,review,No unambiguous regional accent identified.
+კლასიკური,,,review,No unambiguous regional accent identified.
+ლიტერატურული,,,review,No unambiguous regional accent identified.
+ლიტერატურული ქართული,kat-geo,,mapped,"Standard, literary, native, or general Georgian; no regional detail specified."
+"ლიტერატურული ქართული, 19 წლის ქალის ხმა",,,review,No unambiguous regional accent identified.
+"ლიტერატურული ქართული, არც თუ ისრ გამოკვეთილი ბგერების წარმოთქმა",,,review,No unambiguous regional accent identified.
+"ლიტერატურული, თბილისური, გამართული მეტყველება",,,review,No unambiguous regional accent identified.
+ლიტერატურული|გურული დიალექტი,kat-geo,kat-geo-guria,mapped,Literary Georgian/Gurian dialect.
+მარტივი,,,review,No unambiguous regional accent identified.
+მეგრული,kat-geo,kat-geo-samegrelo,mapped,Megrelian regional background/influence.
+მეგრული აქცენტი,kat-geo,kat-geo-samegrelo,mapped,Megrelian regional accent/influence.
+მეტყველებისთვის გამართული,,,review,No unambiguous regional accent identified.
+მკაფიო,,,review,No unambiguous regional accent identified.
+მკაფიო|არადიალექტური,,,review,No unambiguous regional accent identified.
+მკვეთრი,,,review,No unambiguous regional accent identified.
+მორუსო თბილისური,,,review,"Possibly Russian-influenced Tbilisi speech; wording is uncertain, so left for review."
+მსუბუქი ქუთაისური აქცენტი,kat-geo,kat-geo-kutaisi,mapped,Slight Kutaisi accent.
+მშვიდი,,,review,No unambiguous regional accent identified.
+"Მშვიდი, ჩვეულებრივი, ქართული,",,,review,No unambiguous regional accent identified.
+მშობლიური|ქართული|თავისუფალი,kat-geo,,mapped,"Standard, literary, native, or general Georgian; no regional detail specified."
+მჭექარე,,,review,No unambiguous regional accent identified.
+ნახალოვკა,kat-geo,kat-geo-tbilisi,mapped,Nadzaladevi neighborhood of Tbilisi; mapped at the city level.
+ნეიტრალურად კახური,kat-geo,kat-geo-kakheti,mapped,Neutral Kakhetian.
+ნეიტრალური,,,review,No unambiguous regional accent identified.
+"ნეიტრალური, თბილისური",kat-geo,kat-geo-tbilisi,mapped,Neutral Tbilisi-style accent.
+ნორმალური,,,review,No unambiguous regional accent identified.
+ნორმალური იმერელი,kat-geo,kat-geo-imereti,mapped,Imeretian.
+"ნორმალური, უაქცენტო, კუთხური კილოების გარეშე",,,review,No unambiguous regional accent identified.
+ნორმალური|დასავლური,,,review,No unambiguous regional accent identified.
+ოდნავ იმერული,,,review,No unambiguous regional accent identified.
+ონდავ მკაცრი,,,review,No unambiguous regional accent identified.
+სასიამოვნო,,,review,No unambiguous regional accent identified.
+სექსუალური,,,review,No unambiguous regional accent identified.
+სოხუმი,kat-geo,kat-geo-sokhumi,mapped,Sukhumi.
+სტანდარტული,kat-geo,,mapped,"Standard, literary, native, or general Georgian; no regional detail specified."
+სტანდარტული თბილისური,kat-geo,kat-geo-tbilisi,mapped,Standard Tbilisi accent.
+სტანდარტული ქართული,kat-geo,,mapped,"Standard, literary, native, or general Georgian; no regional detail specified."
+"სტანდარტული, განათლებული ფენის, თბილისური",kat-geo,kat-geo-tbilisi,mapped,"Standard, educated Tbilisi accent."
+სტანდარტული|მამაკაცური,kat-geo,,mapped,"Standard, literary, native, or general Georgian; no regional detail specified."
+სწორი |გამართული,kat-geo,,mapped,"Standard, literary, native, or general Georgian; no regional detail specified."
+სწრაფი ლაპარაკი,,,review,No unambiguous regional accent identified.
+უაქცენტო,,,review,No unambiguous regional accent identified.
+უკილო,,,review,No unambiguous regional accent identified.
+ქალაქური,,,review,"Region/variety is mixed, contradicted, or too broad to assign a detail."
+ქართლი |ვფიქრობ არ მაქვს,,,review,"Region/variety is mixed, contradicted, or too broad to assign a detail."
+ქართლი |კახეთი,,,review,"Region/variety is mixed, contradicted, or too broad to assign a detail."
+ქართლული,kat-geo,kat-geo-kartli,mapped,Kartlian dialect.
+ქართულ/მეგრული,kat-geo,,mapped,Georgian and Megrelian are both mentioned; no regional detail selected.
+ქართული,kat-geo,,mapped,Georgian; no regional variety specified.
+ქართული|მეგრული,kat-geo,,mapped,Georgian and Megrelian are both mentioned; no regional detail selected.
+"ყოველდღიური ქართული, ოდნავ სალიტერატუროც",kat-geo,,mapped,"Standard, literary, native, or general Georgian; no regional detail specified."
+შიდა ქართლური,kat-geo,kat-geo-shida-kartli,mapped,Shida Kartli (Inner Kartli) variety.
+"ჩემი ლაპარაკის კილო არის აჭარული,უფრო ზუსტად ბათუმური",kat-geo,kat-geo-batumi,mapped,"“My speech is Adjarian, more precisely Batumi.”"
+Ჩვეულებრივი,,,review,No unambiguous regional accent identified.
+ჩვეულებრივი,,,review,No unambiguous regional accent identified.
+ჩვეულებრივი მოზარდის ხმა,,,review,No unambiguous regional accent identified.
+"ჩვეულებრივი, თბილისში აღზრდილი ბიჭის ხმა",,,review,No unambiguous regional accent identified.
+"ჩვეულებრივი,სადა კილო",,,review,No unambiguous regional accent identified.
+ჩვეულებრივი|ნორმალური|აჭარული,kat-geo,kat-geo-adjara,mapped,"Ordinary/normal, with an Adjarian accent."
+ჩვეულებრივი|ნორმალური|ქალაქური,kat-geo,,mapped,"Standard, literary, native, or general Georgian; no regional detail specified."
+Ჩოულებრივი მᲨვიდი წყნარი,,,review,No unambiguous regional accent identified.
+ცენტრალური (ქალაქური) კილო,,,review,No unambiguous regional accent identified.
+ცოტათი ბოხი,,,review,No unambiguous regional accent identified.
+"წარმოშობით იმერეთი, თანამედროვე ქუთაისი. გრამატიკულად იდეალურად გამართული მეტყველება არ არის.",kat-geo,kat-geo-kutaisi,mapped,"Originally from Imereti, currently Kutaisi; the remainder comments on grammar, not accent."

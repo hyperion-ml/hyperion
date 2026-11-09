@@ -39,6 +39,15 @@ spoof_system_dict = {
 }
 
 
+def _get_vocoder(spoof_system):
+    """Map ASVspoof 2021 LA systems to vocoder labels."""
+    if pd.isna(spoof_system):
+        return None
+    if spoof_system in spoof_system_dict:
+        return spoof_system_dict[spoof_system][1]
+    return None
+
+
 class ASVSpoof2021DataPrep(DataPrep):
     """
     Prepares the ASVSpoof2021 dataset into structured tables for evaluation.
@@ -224,14 +233,7 @@ class ASVSpoof2021DataPrep(DataPrep):
         df_meta["language"] = "english"
         print(df_meta)
         if self.spoof_access == "LA":
-
-            def get_voco(x):
-                if x in spoof_system_dict:
-                    return spoof_system_dict[x][1]
-                else:
-                    return None
-
-            df_meta.loc[:, "vocoder"] = df_meta["spoof_system"].apply(get_voco)
+            df_meta.loc[:, "vocoder"] = df_meta["spoof_system"].apply(_get_vocoder)
 
         def get_ttsvc(x):
             if x in spoof_system_dict:
@@ -306,7 +308,7 @@ class ASVSpoof2021DataPrep(DataPrep):
         trials["trials"] = file_path
         return trials
 
-    def prepare(self):
+    def _prepare(self):
         """
         Executes the data preparation workflow for ASVSpoof2021.
         """

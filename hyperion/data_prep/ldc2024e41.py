@@ -205,7 +205,7 @@ class LDC2024E41DataPrep(DataPrep):
         trials = {"trials": output_file}
         return trials
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Executes the full LDC2024E41 preparation pipeline:
         - Loads metadata

@@ -65,7 +65,7 @@ class MSPPodcastDataPrep(DataPrep):
             help="Subset of MSP-Podcast to prepare (default: all).",
         )
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Runs the complete MSP-Podcast data preparation pipeline:
         - Loads metadata from CSV

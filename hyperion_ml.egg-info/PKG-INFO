@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: hyperion-ml
-Version: 0.4.0a0
+Version: 0.4.1a0
 Summary: Toolkit for speaker recognition
 Author-email: Jesus Villalba <jesus.antonio.villalba@gmail.com>
 License: Apache-2.0
@@ -39,7 +39,7 @@ Requires-Dist: wheel
 Requires-Dist: loralib
 Requires-Dist: pytest
 Requires-Dist: toml
-Requires-Dist: utmosv2 @ git+https://github.com/jesus-villalba/UTMOSv2.git
+Requires-Dist: hyperion-utmosv2==1.3.1
 Requires-Dist: pycountry<25.0,>=24.0
 Requires-Dist: langcodes<4.0,>=3.3
 Requires-Dist: nvidia-ml-py<14.0.0,>=11.0.0
@@ -79,7 +79,11 @@ Requires-Dist: numpy<2.0,>=1.26; extra == "gcc217"
 Provides-Extra: onnx-cpu-modern
 Requires-Dist: onnxruntime<1.19,>=1.18; extra == "onnx-cpu-modern"
 Provides-Extra: voxprofile
-Requires-Dist: voxprofile @ git+https://github.com/hyperion-ml/vox-profile-release ; extra == "voxprofile"
+Requires-Dist: hyperion-voxprofile==0.1.0; extra == "voxprofile"
+Provides-Extra: voxlect
+Requires-Dist: hyperion-voxlect==0.1.1; extra == "voxlect"
+Provides-Extra: art
+Requires-Dist: adversarial-robustness-toolbox>=1.17; extra == "art"
 Dynamic: license-file
 
 # HYPERION
@@ -91,7 +95,7 @@ Dynamic: license-file
 [![Python Versions](https://img.shields.io/pypi/pyversions/hyperion-ml.svg)](https://pypi.org/project/hyperion-ml/)
 [![Downloads](https://pepy.tech/badge/hyperion-ml)](https://pepy.tech/project/hyperion-ml)
 [![Documentation Status](https://readthedocs.org/projects/hyperion-ml/badge/?version=latest)](https://hyperion-ml.readthedocs.io/en/latest/?badge=latest)
-[![Build Status](https://img.shields.io/endpoint.svg?url=https%3A%2F%2Factions-badge.atrox.dev%2Fhyperion-ml%2Fhyperion%2Fbadge&style=flat)](https://actions-badge.atrox.dev/hyperion-ml/hyperion/goto)
+[![Black](https://github.com/hyperion-ml/hyperion/actions/workflows/black.yml/badge.svg?branch=master)](https://github.com/hyperion-ml/hyperion/actions/workflows/black.yml)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 
 </div>
@@ -209,16 +213,23 @@ modify this file manually to adapt it to your grid.
 
 ## Recipes structure
 
-The structure of the recipes is very similar to Kaldi, so if should be
-familiar for most people.
-Data preparation is also similar to Kaldi. Each dataset has
-a directory with files like
+The recipe layout is inspired by Kaldi: each dataset is prepared in a
+directory under `data/`, and the numbered `run_*.sh` scripts operate on those
+prepared datasets. However, the maintained recipes generally use Hyperion's
+`HyperDataset` format rather than a collection of Kaldi mapping files. A
+typical prepared dataset contains a manifest describing the available tables:
 ```
-wav.scp
-utt2spk
-spk2utt
-...
+dataset.yaml
+segments.csv       # segment IDs, recordings, speakers, timing, and metadata
+recordings.csv     # recording IDs and audio storage paths
+speaker.csv        # optional class/speaker information
+trials.csv         # optional enrollment/test trial definitions
 ```
+
+Some older recipes still use Kaldi-style data directories, with files such as
+`wav.scp`, `utt2spk`, and `spk2utt`. Those layouts remain supported where the
+recipe expects them, but they are not the standard output of the current
+dataset-preparation classes.
 
 ### Running the recipes
 

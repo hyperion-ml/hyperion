@@ -84,7 +84,7 @@ class AudioDir(DataPrep):
             help="""metadata applied to all files in the directory, as str describing a dictionary like {'speaker': 'spk1', 'language':'eng', 'age':20}""",
         )
 
-    def prepare(self):
+    def _prepare(self):
         """
         Prepares a dataset from audio files found in the corpus directory.
         Creates RecordingSet and SegmentSet, assigns metadata, and saves the dataset.

@@ -1,0 +1,115 @@
+accents,dialect,dialect_detail,status,notes
+Acento de Bogotá|Español masculino del interior de Colombia.,spa-col,spa-col-bogota,proposed,Bogota accent; interior Colombian Spanish.
+acento de catalanohablante nativo,spa-esp,spa-esp-cat,proposed,Accent of a native Catalan speaker.
+Acento neutro|Bogotá: Colombia,spa-col,spa-col-bogota,proposed,"Neutral accent identified with Bogota, Colombia."
+African,,,review,“African”; no country or specific Spanish variety identified.
+American |Language learner,spa-usa,,proposed,American Spanish learner.
+América central,,,review,"“Central America”; multi-country region, no country identified."
+"América central|Caribe: Cuba, Venezuela, Puerto Rico, República Dominicana, Panamá, Colombia caribeña, México caribeño, Costa del golfo de México",,,review,Central America plus a multi-country Caribbean region; no single country identified.
+América central|Costa rica,spa-cri,,proposed,Central America; Costa Rica.
+"América central|Guatemala, región central",spa-gtm,spa-gtm-central-guatemala,proposed,Central region of Guatemala.
+"Andino-Pacífico: Colombia, Perú, Ecuador, oeste de Bolivia y Venezuela andina",,,review,Andean-Pacific region includes several countries; no single country identified.
+"Andino-Pacífico: Colombia, Perú, Ecuador, oeste de Bolivia y Venezuela andina|Acento costeño de Lima Perú",spa-per,spa-per-lima,proposed,"Andean-Pacific group; specifically coastal Lima, Peru."
+"Andino-Pacífico: Colombia, Perú, Ecuador, oeste de Bolivia y Venezuela andina|Bogota, Colombia",spa-col,spa-col-bogota,proposed,"Andean-Pacific group; specifically Bogota, Colombia."
+"Andino-Pacífico: Colombia, Perú, Ecuador, oeste de Bolivia y Venezuela andina|Bogotá",spa-col,spa-col-bogota,proposed,"Andean-Pacific group; specifically Bogota, Colombia."
+"Andino-Pacífico: Colombia, Perú, Ecuador, oeste de Bolivia y Venezuela andina|Brasil",,,review,Andean-Pacific region plus Brazil; mixed regions and languages.
+"Andino-Pacífico: Colombia, Perú, Ecuador, oeste de Bolivia y Venezuela andina|Colombia: Santander",spa-col,spa-col-santander,proposed,"Andean-Pacific group; specifically Santander, Colombia."
+"Andino-Pacífico: Colombia, Perú, Ecuador, oeste de Bolivia y Venezuela andina|Rioplatense: Argentina, Uruguay, este de Bolivia, Paraguay",,,review,Andean-Pacific plus Rioplatense; both span multiple countries.
+Argentina: Córdoba,spa-arg,spa-arg-cordoba,proposed,"Cordoba, Argentina."
+Bogotá|colombia,spa-col,spa-col-bogota,proposed,"Bogota, Colombia."
+"Caribe: Cuba, Venezuela, Puerto Rico, República Dominicana, Panamá, Colombia caribeña, México caribeño, Costa del golfo de México",,,review,Caribbean region lists several countries; no single country identified.
+"Caribe: Cuba, Venezuela, Puerto Rico, República Dominicana, Panamá, Colombia caribeña, México caribeño, Costa del golfo de México|Andino-Pacífico: Colombia, Perú, Ecuador, oeste de Bolivia y Venezuela andina",,,review,Caribbean and Andean-Pacific regions; multiple countries.
+"Caribe: Cuba, Venezuela, Puerto Rico, República Dominicana, Panamá, Colombia caribeña, México caribeño, Costa del golfo de México|colombia",spa-col,spa-col-caribbean,proposed,Colombia; Caribbean coastal variety.
+"Caribe: Cuba, Venezuela, Puerto Rico, República Dominicana, Panamá, Colombia caribeña, México caribeño, Costa del golfo de México|Cuba",spa-cub,,proposed,Caribbean group; specifically Cuba.
+"Caribe: Cuba, Venezuela, Puerto Rico, República Dominicana, Panamá, Colombia caribeña, México caribeño, Costa del golfo de México|rare",,,review,Caribbean region plus “rare”; no specific country or variety identified.
+"Castellano con acento gallego|España: noroeste español, Galicia|España: noroeste español. Costa da Morte|España: noroeste de la península, castellano neutro.",spa-esp,spa-esp-glg,proposed,Castilian with a Galician accent; Galicia and Costa da Morte.
+catalan,spa-esp,spa-esp-cat,proposed,Catalan influence.
+Catalunya|catalan,spa-esp,spa-esp-cat,proposed,Catalonia; Catalan influence.
+Cataluña,spa-esp,spa-esp-cat,proposed,Catalonia.
+Cdmx,spa-mex,spa-mex-mexico-city,proposed,CDMX (Mexico City).
+"Chileno: Chile, Cuyo",spa-chl,,proposed,"Chilean; Cuyo is also named, so no narrower detail."
+"Chileno: Chile, Cuyo|neutral",spa-chl,,proposed,Chilean; Cuyo and neutral speech are also named.
+Chileno|upper middle class,spa-chl,,proposed,"Chilean; upper-middle-class is a social descriptor, not a regional detail."
+Ciudad de México,spa-mex,spa-mex-mexico-city,proposed,Mexico City.
+Colombia: Valle del Cauca,spa-col,spa-col-valle-del-cauca,proposed,"Valle del Cauca, Colombia."
+Colombian Accent,spa-col,,proposed,Colombian accent.
+"colombia|Cúcuta, Norte de Santander",spa-col,spa-col-norte-de-santander,proposed,"Cucuta, Norte de Santander, Colombia."
+Cordobés: Argentina,spa-arg,spa-arg-cordoba,proposed,Cordobes accent from Argentina.
+Costa rica,spa-cri,,proposed,Costa Rica.
+Cuban,spa-cub,,proposed,Cuban accent.
+Cubano: Guantánamo (Oriente de la isla),spa-cub,spa-cub-guantanamo,proposed,"Guantanamo, eastern Cuba."
+English,,,review,"“English”; does not specify a British, American, or other English accent."
+Espanol aleman,spa-deu,,proposed,Spanish with German influence (as clarified by the user).
+España: Catalunya,spa-esp,spa-esp-cat,proposed,Catalonia.
+España: Cataluña|Cataluña,spa-esp,spa-esp-cat,proposed,Catalonia.
+"España: Centro-Sur peninsular (Madrid, Toledo, Castilla-La Mancha)",spa-esp,spa-esp-central-southern-spain,proposed,"Central-southern Spain: Madrid, Toledo, and Castilla-La Mancha."
+"España: Centro-Sur peninsular (Madrid, Toledo, Castilla-La Mancha)|España: Islas Canarias",spa-esp,,proposed,Central-southern Spain and the Canary Islands; mixed regions.
+"España: Centro-Sur peninsular (Madrid, Toledo, Castilla-La Mancha)|España: Sur peninsular (Andalucia, Extremadura, Murcia)",spa-esp,,proposed,Central-southern and southern Spain; mixed regions.
+"España: Centro-Sur peninsular (Madrid, Toledo, Castilla-La Mancha)|España: Sur-Este peninsular (Alicante)",spa-esp,,proposed,Central-southern Spain and Alicante; mixed regions.
+"España: Centro-Sur peninsular (Madrid, Toledo, Castilla-La Mancha)|español neutro",spa-esp,spa-esp-central-southern-spain,proposed,Central-southern Spain; neutral Spanish also reported.
+"España: Centro-Sur peninsular (Madrid, Toledo, Castilla-La Mancha)|Rioplatense: Argentina, Uruguay, este de Bolivia, Paraguay",,,review,Central-southern Spain plus a multi-country Rioplatense variety; mixed regions.
+España: Comunidad Valenciana,spa-esp,spa-esp-valencian,proposed,"Valencian Community, Spain."
+España: Este peninsular (Comunidad Valenciana),spa-esp,spa-esp-valencian,proposed,Eastern Spain; Valencian Community.
+España: Galicia,spa-esp,spa-esp-galicia,proposed,"Galicia, Spain."
+España: Islas Canarias,spa-esp,spa-esp-canary-islands,proposed,"Canary Islands, Spain."
+"España: Islas Canarias|Andino-Pacífico: Colombia, Perú, Ecuador, oeste de Bolivia y Venezuela andina",,,review,Canary Islands plus the multi-country Andean-Pacific region; mixed varieties.
+"España: Islas Canarias|Caribe: Cuba, Venezuela, Puerto Rico, República Dominicana, Panamá, Colombia caribeña, México caribeño, Costa del golfo de México",,,review,Canary Islands plus the multi-country Caribbean region; mixed varieties.
+España: Islas Canarias|Mi acento es neutro,spa-esp,spa-esp-canary-islands,proposed,Canary Islands; speaker describes the accent as neutral.
+España: Noroeste Peninsular|Barcelona,,,review,"Northwestern Spain plus Barcelona; locations conflict, so no detail assigned."
+"España: Norte peninsular (Asturias, Castilla y León, Cantabria, País Vasco, Navarra, Aragón, La Rioja, Guadalajara, Cuenca)",spa-esp,spa-esp-north,proposed,Northern Spain; broad list of regions.
+"España: Norte peninsular (Asturias, Castilla y León, Cantabria, País Vasco, Navarra, Aragón, La Rioja, Guadalajara, Cuenca)|Caribe: Cuba, Venezuela, Puerto Rico, República Dominicana, Panamá, Colombia caribeña, México caribeño, Costa del golfo de México",,,review,Northern Spain plus a multi-country Caribbean region; mixed varieties.
+"España: Norte peninsular (Asturias, Castilla y León, Cantabria, País Vasco, Navarra, Aragón, La Rioja, Guadalajara, Cuenca)|catalan",spa-esp,spa-esp-cat,proposed,Northern Spain; Catalan influence.
+"España: Norte peninsular (Asturias, Castilla y León, Cantabria, País Vasco, Navarra, Aragón, La Rioja, Guadalajara, Cuenca)|Cataluña",spa-esp,spa-esp-cat,proposed,Northern Spain; Catalonia.
+"España: Norte peninsular (Asturias, Castilla y León, Cantabria, País Vasco, Navarra, Aragón, La Rioja, Guadalajara, Cuenca)|España: Centro-Sur peninsular (Madrid, Toledo, Castilla-La Mancha)",spa-esp,,proposed,Northern and central-southern Spain; mixed regions.
+"España: Norte peninsular (Asturias, Castilla y León, Cantabria, País Vasco, Navarra, Aragón, La Rioja, Guadalajara, Cuenca)|España: Islas Canarias",spa-esp,,proposed,Northern Spain and the Canary Islands; mixed regions.
+"España: Norte peninsular (Asturias, Castilla y León, Cantabria, País Vasco, Navarra, Aragón, La Rioja, Guadalajara, Cuenca)|España: Sur peninsular (Andalucia, Extremadura, Murcia)",spa-esp,,proposed,Northern and southern Spain; mixed regions.
+"España: Sur peninsular (Andalucia, Extremadura, Murcia)",spa-esp,spa-esp-south,proposed,"Southern Spain: Andalusia, Extremadura, and Murcia."
+"España: Sur peninsular (Andalucia, Extremadura, Murcia)|España: Islas Canarias",,,review,Southern Spain and Canary Islands; mixed regions.
+España:Galicia:a Coruña,spa-esp,spa-esp-galicia,proposed,Galicia; A Coruna.
+Español como segunda lengua|norteamericano,,,review,Spanish as a second language; “North American” does not identify one country.
+Español de Filipinas,spa-phl,,proposed,Spanish from the Philippines.
+Español neutro de Lima-Peru,spa-per,spa-per-lima,proposed,"Neutral Spanish from Lima, Peru."
+Estados Unidos,spa-usa,,proposed,Spanish associated with the United States.
+Estadounidense,spa-usa,,proposed,American Spanish.
+Guatemala,spa-gtm,,proposed,Guatemala.
+Islas Baleares,spa-esp,spa-esp-balearic-islands,proposed,"Balearic Islands, Spain."
+La família de la meva mare és de Saragossa i parlem en castellà. Això més el que m'han ensenyat a l'escola durant tota la meva vida. Considero que tinc un accent català.,spa-esp,spa-esp-cat,proposed,Speaker reports a Catalan accent; mother's family is from Zaragoza.
+Latino,,,review,“Latino”; too broad to identify a country or specific variety.
+Latino Venezolano,spa-ven,,proposed,Venezuelan Latino.
+Leones|Castellano,spa-esp,spa-esp-leon,proposed,Leonese/Castilian.
+limpio,,,review,"“Clean/clear”; describes speech quality, not a regional accent."
+Mexicano,spa-mex,,proposed,Mexican Spanish.
+Mexicano central,spa-mex,spa-mex-central-mexico,proposed,Central Mexican Spanish.
+México,spa-mex,,proposed,Mexico.
+"México centro|CDMX, México",spa-mex,spa-mex-mexico-city,proposed,Central Mexico; specifically CDMX (Mexico City).
+México|acento frances,spa-mex,spa-mex-fra,proposed,Mexico; French accent/influence.
+México|América central,spa-mex,,proposed,Mexico and Central America; no single regional variety specified.
+"México|Andino-Pacífico: Colombia, Perú, Ecuador, oeste de Bolivia y Venezuela andina",spa-mex,,proposed,Mexico and the multi-country Andean-Pacific region; no single detail.
+"México|Caribe: Cuba, Venezuela, Puerto Rico, República Dominicana, Panamá, Colombia caribeña, México caribeño, Costa del golfo de México|Andino-Pacífico: Colombia, Perú, Ecuador, oeste de Bolivia y Venezuela andina|Rioplatense: Argentina, Uruguay, este de Bolivia, Paraguay",spa-mex,,proposed,"Mexico plus Caribbean, Andean-Pacific, and Rioplatense regions; no single detail."
+México|Centro,spa-mex,spa-mex-central-mexico,proposed,Central Mexico.
+México|Ciudad de México,spa-mex,spa-mex-mexico-city,proposed,Mexico City.
+México|De la ciudad de México,spa-mex,spa-mex-mexico-city,proposed,From Mexico City.
+México|Español como segundo idioma,spa-mex,,proposed,Mexico; Spanish as a second language.
+México|Estadounidense,spa-mex,spa-mex-usa,proposed,Mexico and the United States; US influence is reported.
+México|Mexican-American,spa-usa,spa-usa-mex,proposed,Mexican-American Spanish.
+México|Mexico City,spa-mex,spa-mex-mexico-city,proposed,Mexico City.
+México|Norte de Mexico,spa-mex,spa-mex-northern-mexico,proposed,Northern Mexico.
+México|North Mexico,spa-mex,spa-mex-northern-mexico,proposed,Northern Mexico.
+México|San Luis Potosí,spa-mex,spa-mex-san-luis-potosi,proposed,"San Luis Potosi, Mexico."
+México|Ukrainian,spa-mex,spa-mex-ukr,proposed,Mexico; Ukrainian influence reported.
+Native,,,review,“Native”; no country or variety identified.
+"Nativo, from Spain.",spa-esp,,proposed,Native speaker from Spain.
+neutral,,,review,“Neutral”; no country or variety identified.
+"Neutral accent, from Latin America|Acento neutro, centroamericano",,,review,Neutral Latin American/Central American; no single country identified.
+neutral|centro america,,,review,Neutral; Central America is a multi-country region.
+Neutro,,,review,“Neutral”; no country or variety identified.
+neutro de colombia|español sin acentos y algo neutro de colombia,spa-col,,proposed,Neutral Colombian Spanish; “without accents” means neutral-sounding.
+No nativo,,,review,“Non-native”; no accent origin identified.
+norteño,,,review,“Northern”; country or region is unspecified.
+Panamá: región Este central,spa-pan,spa-pan-central-eastern-panama,proposed,Central-eastern region of Panama.
+Paraguayan,spa-pry,,proposed,Paraguayan Spanish.
+Rioplatense,,,review,"“Rioplatense”; no country specified, so no country-based label assigned."
+"Rioplatense: Argentina, Uruguay, este de Bolivia, Paraguay",,,review,"Rioplatense description lists Argentina, Uruguay, eastern Bolivia, and Paraguay; no single country identified."
+"Rioplatense: Argentina, Uruguay, este de Bolivia, Paraguay|Argentinean",spa-arg,spa-arg-rioplatense,proposed,Rioplatense; Argentinean.
+"Rioplatense: Argentina, Uruguay, este de Bolivia, Paraguay|creo que suena un poco diferente, ya que siempre estoy en contacto con muchas personas de diferentes acentos y nacionalidades|en mi pronunciación hay una mezcla de tonada Jujeña y Riojana, que son las dos provincias en las que he vivido durante toda mi vida",spa-arg,spa-arg-northwest-argentina,proposed,Speaker reports a mix of Jujuy and La Rioja intonation; both are in northwestern Argentina.
+Venezuelan accent from Caracas,spa-ven,spa-ven-caracas,proposed,Venezuelan accent from Caracas.

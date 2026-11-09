@@ -223,7 +223,6 @@ class LibriTTS_R_DataPrep(DataPrep):
         assert len(trans_files) > 0, "transcript files not found"
         dfs = []
         for trans_file in trans_files:
-
             try:
                 df_i = pd.read_csv(
                     trans_file,
@@ -239,7 +238,7 @@ class LibriTTS_R_DataPrep(DataPrep):
         df_trans["id"] = df_trans["id"].apply(lambda x: f"libritts-r-{x}")
         return df_trans
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Runs the complete LibriTTS-R data preparation pipeline:
         - Reads metadata (speakers, books, chapters, transcripts)

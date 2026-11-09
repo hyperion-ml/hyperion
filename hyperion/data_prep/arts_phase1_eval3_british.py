@@ -67,7 +67,9 @@ class ARTSPhase1Eval3BritishDataPrep(DataPrep):
                     "SSBE"
                     if row["native_language"] == "English"
                     and row["dialects"] == "British"
-                    else "L1SPAN" if row["native_language"] == "Spanish" else "L1HINDI"
+                    else "L1SPAN"
+                    if row["native_language"] == "Spanish"
+                    else "L1HINDI"
                 )
             ),
             axis=1,
@@ -178,7 +180,7 @@ class ARTSPhase1Eval3BritishDataPrep(DataPrep):
             "source_type": sources,
         }
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Runs the full LDC2025E05 preparation pipeline:
         - Loads and parses segment metadata.

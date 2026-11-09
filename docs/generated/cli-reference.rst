@@ -37979,7 +37979,7 @@ Conditional runtime requirements: ``dataset-specific corpus files``.
 .. code-block:: text
 
    usage: prepare_data.py [--cfg CFG]
-                          {arts_phase1_eval3_british,asvspoof2015,asvspoof2017,asvspoof2019,asvspoof2021,asvspoof2024,hf_dataset,fake_codec,gigaspeech,iarpa_mx6_debug,janus_multimedia,ldc2024e41,ldc2025e05,ldc2025e08,libriheavy,librilight,librispeech,libritts,libritts-r,mls,commonvoice,musan,ravdess,rirs,sre16,sre18,sre19_av,sre19_cts,sre21,sre24,sre_cts_superset,vctk,voxceleb1,voxceleb2,voxsrc22}
+                          {arts_phase1_eval3_british,asvspoof2015,asvspoof2017,asvspoof2019,asvspoof2021,asvspoof2024,hf_dataset,codec_fake_wu,gigaspeech,iarpa_mx6_debug,janus_multimedia,ldc2024e41,ldc2025e05,ldc2025e08,libriheavy,librilight,librispeech,libritts,libritts-r,mls,commonvoice,musan,ravdess,rirs,sre16,sre18,sre19_av,sre19_cts,sre21,sre24,sre_cts_superset,vctk,voxceleb1,voxceleb2,voxsrc22}
                           ...
 
    Prepares a dataset into relational database tables
@@ -38007,7 +38007,7 @@ Conditional runtime requirements: ``dataset-specific corpus files``.
        asvspoof2021
        asvspoof2024
        hf_dataset
-       fake_codec
+       codec_fake_wu
        gigaspeech
        iarpa_mx6_debug
        janus_multimedia
@@ -38245,6 +38245,7 @@ hyperion-prepare-data hf_dataset
                                                [--hf-data-path HF_DATA_PATH]
                                                [--force-download]
                                                [--cache-dir CACHE_DIR]
+                                               [--subset {all,dev,eval,train}]
 
    options:
      -h, --help            Show this help message and exit.
@@ -38271,12 +38272,12 @@ hyperion-prepare-data hf_dataset
                            Directory to read/write data. Defaults to
                            ~/.cache/huggingface/datasets (default: null)
 
-hyperion-prepare-data fake_codec
+hyperion-prepare-data codec_fake_wu
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: text
 
-   usage: prepare_data.py [options] fake_codec --corpus-dir CORPUS_DIR
+   usage: prepare_data.py [options] codec_fake_wu --corpus-dir CORPUS_DIR
                                                --output-dir OUTPUT_DIR
                                                [--use-kaldi-ids]
                                                [--target-sample-freq TARGET_SAMPLE_FREQ]
@@ -38284,6 +38285,7 @@ hyperion-prepare-data fake_codec
                                                [--hf-data-path HF_DATA_PATH]
                                                [--force-download]
                                                [--cache-dir CACHE_DIR]
+                                               [--subset {all,dev,eval,train}]
 
    options:
      -h, --help            Show this help message and exit.
@@ -38309,6 +38311,10 @@ hyperion-prepare-data fake_codec
      --cache-dir CACHE_DIR
                            Directory to read/write data. Defaults to
                            ~/.cache/huggingface/datasets (default: null)
+     --subset {all,dev,eval,train}
+                           Speaker-disjoint split from the CodecFake paper. The
+                           source metadata split field is ignored because all
+                           rows are marked train. (default: all)
 
 hyperion-prepare-data gigaspeech
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

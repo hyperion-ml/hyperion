@@ -294,7 +294,7 @@ class JanusMultimediaDataPrep(DataPrep):
             df_trial_full.to_csv(output_file_full, sep="\t", index=False)
             return {"trials_core": output_file_core, "trials_full": output_file_full}
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Runs the full data preparation pipeline:
         - Loads metadata

@@ -24,11 +24,11 @@ from ..np.metrics import (
     compute_stoi,
     compute_wer,
 )
-from ..text_norm import EnglishTextNormalizer
+from ..text_norm import MultilingualTextNormalizer
 from ..torch.tpm.dnsmos import DNSMOS
 from ..torch.tpm.hf import WhisperTranscriber
 from ..torch.tpm.utmos import UTMOSV2
-from ..utils import RecordingSet, SegmentSet
+from ..utils import HyperDataset, RecordingSet, SegmentSet
 from ..utils.misc import PathLike
 
 MOS_METRIC_COLUMNS = [
@@ -70,12 +70,19 @@ class SpeechQualityEvaluator:
       - Support sharding (splitting) for parallel or distributed evaluation.
 
     Attributes:
+        dataset (Optional[HyperDataset]):
+            Dataset containing segments and recordings, if supplied.
         segments (SegmentSet):
-            The segmented speech metadata used for evaluation. If a path is provided, it will be loaded automatically.
+            Segmented speech metadata used for evaluation.
         recordings (RecordingSet):
-            The set of audio recordings. If a path is provided, it will be loaded automatically.
+            Audio recordings used for evaluation.
         whisper (dict):
             Configuration dictionary passed to the WhisperTranscriber instance.
+        use_segment_language (bool):
+            Whether to use each segment's configured language column for Whisper.
+        language_column (str):
+            Segment column used for transcript normalization and, optionally,
+            Whisper language selection.
         transcript_name (str):
             Name of the column in `segments` containing the reference transcription.
         use_whisper (bool):
@@ -100,11 +107,11 @@ class SpeechQualityEvaluator:
     Example::
 
         from hyperion.metrics import SpeechQualityEvaluator
+        from hyperion.utils import HyperDataset
 
         evaluator = SpeechQualityEvaluator(
-            segments="data/eval_segments.csv",
-            recordings="data/eval_recordings.csv",
-            whisper={"model_id": "openai/whisper-large-v3"},
+            dataset=HyperDataset.load("data/eval"),
+            whisper={"pretrained_model_path": "openai/whisper-large-v3-turbo"},
             transcript_name="transcript",
             use_whisper=True,
             use_utmos=True,
@@ -118,9 +125,10 @@ class SpeechQualityEvaluator:
 
     def __init__(
         self,
-        segments: Union[SegmentSet, PathLike],
-        recordings: Union[RecordingSet, PathLike],
-        whisper: Dict[str, Any],
+        dataset: Union[HyperDataset, PathLike, None] = None,
+        segments: Union[SegmentSet, PathLike, None] = None,
+        recordings: Union[RecordingSet, PathLike, None] = None,
+        whisper: Optional[Dict[str, Any]] = None,
         transcript_name: str = "transcript",
         use_whisper: bool = True,
         use_utmos: bool = True,
@@ -131,17 +139,32 @@ class SpeechQualityEvaluator:
         ref_column: str = "id",
         part_idx: int = 1,
         num_parts: int = 1,
+        use_segment_language: bool = False,
+        language_column: str = "language",
+        utmos_max_batch_size: int = 16,
     ):
         """
         Initialize a SpeechQualityEvaluator for evaluating ASR and speech quality metrics.
 
         Args:
-            segments (SegmentSet or PathLike): Segment metadata or path to it.
-            recordings (RecordingSet or PathLike): Recording metadata or path to it.
+            dataset (HyperDataset or PathLike, optional): Dataset containing
+                segments and recordings, or path to a dataset manifest/directory.
+                Cannot be combined with ``segments`` or ``recordings``.
+            segments (SegmentSet or PathLike, optional): Segment metadata or path to it.
+                Required with ``recordings`` when ``dataset`` is not provided.
+            recordings (RecordingSet or PathLike, optional): Recording metadata or path
+                to it. Required with ``segments`` when ``dataset`` is not provided.
             whisper (dict): Configuration for the WhisperTranscriber.
             transcript_name (str): Name of the reference transcript column in the segments file.
+            use_segment_language (bool): Use the configured language column in the
+                segments table for Whisper instead of its configured language when a
+                value is present.
+            language_column (str): Name of the segment language column used for text
+                normalization and, when ``use_segment_language=True``, Whisper input.
             use_whisper (bool): Whether to transcribe using Whisper.
             use_utmos (bool): Whether to compute MOS scores using UTMOSv2.
+            utmos_max_batch_size (int): Maximum number of three-second UTMOS
+                windows sent to the GPU in one batch.
             use_dnsmos (bool): Whether to compute MOS scores using DNSMOS.
             dnsmos (dict, optional): Configuration dictionary passed to the DNSMOS wrapper.
             ref_segments (SegmentSet or PathLike, optional): Reference segments used to
@@ -158,6 +181,22 @@ class SpeechQualityEvaluator:
             ``segments`` and is used to map each evaluated segment to a
             reference segment id.
         """
+        if dataset is not None:
+            if segments is not None or recordings is not None:
+                raise ValueError(
+                    "provide either dataset or both segments and recordings"
+                )
+            if isinstance(dataset, (str, Path)):
+                dataset = HyperDataset.load(dataset)
+            elif not isinstance(dataset, HyperDataset):
+                raise TypeError("dataset must be a HyperDataset or a path")
+            segments = dataset.segments()
+            if not dataset.has_recordings:
+                raise ValueError("dataset does not contain a recordings manifest")
+            recordings = dataset.recordings()
+        elif segments is None or recordings is None:
+            raise ValueError("provide either dataset or both segments and recordings")
+
         if isinstance(segments, (str, Path)):
             segments = SegmentSet.load(segments)
 
@@ -169,7 +208,8 @@ class SpeechQualityEvaluator:
 
         self.segments = segments
         self.recordings = recordings
-        self.whisper = whisper
+        self.whisper = whisper or {}
+        self.dataset = dataset
         if transcript_name not in segments:
             if use_whisper:
                 logging.warning(
@@ -177,9 +217,37 @@ class SpeechQualityEvaluator:
                 )
             use_whisper = False
 
+        if use_whisper and use_segment_language and language_column not in segments:
+            raise ValueError(
+                f"use_segment_language=True requires a {language_column!r} column "
+                "in segments"
+            )
+
+        whisper_language = self.whisper.get("language")
+        if use_whisper and not whisper_language:
+            if language_column not in segments:
+                raise ValueError(
+                    "text normalization requires a language in whisper config "
+                    f"or a {language_column!r} column in segments"
+                )
+            segment_languages = segments[language_column]
+            missing_language = segment_languages.isna() | (
+                segment_languages.astype(str).str.strip() == ""
+            )
+            if missing_language.any():
+                missing_ids = segments.index[missing_language].tolist()[:5]
+                raise ValueError(
+                    "text normalization requires a language for every segment "
+                    "when whisper config has no language; missing for segment(s) "
+                    f"{missing_ids}"
+                )
+
         self.transcript_name = transcript_name
+        self.use_segment_language = use_segment_language
+        self.language_column = language_column
         self.use_whisper = use_whisper
         self.use_utmos = use_utmos
+        self.utmos_max_batch_size = utmos_max_batch_size
         self.use_dnsmos = use_dnsmos
         self.dnsmos_args = dnsmos or {}
         self.ref_column = ref_column
@@ -312,6 +380,47 @@ class SpeechQualityEvaluator:
 
         return metrics
 
+    def _normalize_transcript(
+        self,
+        text: str,
+        segment_id: str,
+        text_normalizer: MultilingualTextNormalizer,
+    ) -> str:
+        """Normalize a transcript using its segment's language metadata.
+
+        Args:
+            text: Transcript text.
+            segment_id: Segment row identifier.
+            text_normalizer: Cached multilingual text normalizer.
+
+        Returns:
+            The normalized transcript.
+        """
+
+        def metadata_value(column: str) -> str | None:
+            if column not in self.segments:
+                return None
+            value = self.segments.at[segment_id, column]
+            if pd.isna(value):
+                return None
+            value = str(value).strip()
+            return value or None
+
+        language = metadata_value(self.language_column) or self.whisper.get("language")
+        if language is None:
+            raise ValueError(
+                f"cannot normalize transcript for segment {segment_id!r}: "
+                "language is absent from both whisper config and segment metadata"
+            )
+        dialect = metadata_value("dialect")
+        dialect_detail = metadata_value("dialect_detail")
+        return text_normalizer(
+            text,
+            language,
+            dialect=dialect,
+            dialect_detail=dialect_detail,
+        )
+
     def __call__(self, return_df: bool = True):
         """
         Run speech quality and ASR evaluation on the current dataset slice.
@@ -330,7 +439,7 @@ class SpeechQualityEvaluator:
                 ``pd.DataFrame`` when ``return_df=True``.
         """
         segments = self.segments
-        text_normalizer = EnglishTextNormalizer()
+        text_normalizer = MultilingualTextNormalizer()
         stats = {}
         if self.use_whisper:
             whisper = WhisperTranscriber(**self.whisper)
@@ -339,7 +448,7 @@ class SpeechQualityEvaluator:
             whisper_utt_ids = []
 
         if self.use_utmos:
-            utmos = UTMOSV2()
+            utmos = UTMOSV2(max_batch_size=self.utmos_max_batch_size)
 
         if self.use_dnsmos:
             dnsmos = DNSMOS(**self.dnsmos_args)
@@ -365,11 +474,20 @@ class SpeechQualityEvaluator:
                 segment_id, x, fs = seg_data[0][0], seg_data[1][0], seg_data[2][0]
                 logging.info("Processing segment %s", segment_id)
                 if self.use_whisper:
-                    whisper_result = whisper(x, fs)
-                    hyp = text_normalizer(whisper_result["text"])
+                    whisper_kwargs = {}
+                    if self.use_segment_language:
+                        language = segments.at[segment_id, self.language_column]
+                        if pd.notna(language):
+                            whisper_kwargs["language"] = str(language)
+                    whisper_result = whisper(x, fs, **whisper_kwargs)
+                    hyp = self._normalize_transcript(
+                        whisper_result["text"], segment_id, text_normalizer
+                    )
                     ref = segments.at[segment_id, self.transcript_name]
                     if pd.notna(ref):
-                        ref = text_normalizer(ref)
+                        ref = self._normalize_transcript(
+                            ref, segment_id, text_normalizer
+                        )
                         whisper_hyp.append(hyp)
                         whisper_ref.append(ref)
                         whisper_utt_ids.append(segment_id)
@@ -664,6 +782,28 @@ class SpeechQualityEvaluator:
                 help="Column name in the segments file containing the reference transcript.",
             )
 
+        if "use_segment_language" not in skip:
+            parser.add_argument(
+                "--use-segment-language",
+                default=False,
+                action=ActionYesNo,
+                help=(
+                    "Use the configured language column in the segments table to "
+                    "set Whisper's language for each segment."
+                ),
+            )
+
+        if "language_column" not in skip:
+            parser.add_argument(
+                "--language-column",
+                type=str,
+                default="language",
+                help=(
+                    "Segment column used for text normalization and, optionally, "
+                    "Whisper language selection."
+                ),
+            )
+
         if "use_whisper" not in skip:
             parser.add_argument(
                 "--use-whisper",
@@ -678,6 +818,14 @@ class SpeechQualityEvaluator:
                 default=True,
                 action=ActionYesNo,
                 help="Use UTMOSv2 to evaluate speech quality.",
+            )
+
+        if "utmos_max_batch_size" not in skip:
+            parser.add_argument(
+                "--utmos-max-batch-size",
+                type=int,
+                default=16,
+                help="Maximum number of three-second UTMOS windows per GPU batch.",
             )
 
         if "use_dnsmos" not in skip:

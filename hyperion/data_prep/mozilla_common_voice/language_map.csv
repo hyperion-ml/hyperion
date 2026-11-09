@@ -1,0 +1,64 @@
+directory,language_name,language_alpha3,dialect
+an,Aragonese,arg,arg-esp
+ast,Asturian,ast,ast-esp
+ba,Bashkir,bak,bak-rus
+br,Breton,bre,bre-fra
+cy,Welsh,cym,cym-gbr
+dar,Dargwa,dar,dar-rus
+fry,West Frisian,fry,fry-nld
+gl,Galician,glg,glg-esp
+gv,Manx,glv,glv-imn
+gwc,Gawri,gwc,gwc-pak
+id,Indonesian,ind,ind-idn
+is,Icelandic,isl,isl-isl
+ja,Japanese,jpn,jpn-jpn
+ka,Georgian,kat,kat-geo
+kab,Kabyle,kab,kab-dza
+khw,Khowar,khw,khw-pak
+kjh,Khakas,kjh,kjh-rus
+ko,Korean,kor,kor-kor
+ltg,Latgalian,ltg,ltg-lva
+lv,Latvian,lav,lav-lva
+mhr,Meadow Mari,mhr,mhr-rus
+mk,Macedonian,mkd,mkd-mkd
+ml,Malayalam,mal,mal-ind
+mvy,Indus Kohistani,mvy,mvy-pak
+myv,Erzya,myv,myv-rus
+nan-tw,Taiwanese Hokkien,nan,nan-twn
+nb-NO,Norwegian Bokmal,nob,nob-nor
+ncx,Central Nahuatl,ncx,ncx-mex
+ne-NP,Nepali,nep,nep-npl
+nn-NO,Norwegian Nynorsk,nno,nno-nor
+or,Odia,ory,ory-ind
+pa-IN,Punjabi India,pan,pan-ind
+pl,Polish,pol,pol-pol
+qxp,Puno Quechua,qxp,qxp-per
+rm-sursilv,Romansh Sursilvan,roh,roh-che
+sah,Sakha,sah,sah-rus
+sc,Sardinian,srd,srd-ita
+sei,Seri,sei,sei-mex
+sk,Slovak,slk,slk-svk
+sl,Slovenian,slv,slv-svn
+sv-SE,Swedish Sweden,swe,swe-swe
+sva,Svan,sva,sva-geo
+szy,Sakizaya,szy,szy-twn
+tar,Tarahumara,tar,tar-mex
+tay,Atayal,tay,tay-twn
+te,Telugu,tel,tel-ind
+th,Thai,tha,tha-tha
+tig,Tigre,tig,tig-eri
+tk,Turkmen,tuk,tuk-tkm
+tr,Turkish,tur,tur-tur
+tt,Tatar,tat,tat-rus
+tw,Twi,twi,twi-gha
+ug,Uyghur,uig,uig-chn
+uk,Ukrainian,ukr,ukr-ukr
+uz,Uzbek,uzb,uzb-uzb
+var,Huarijio,var,var-mex
+vi,Vietnamese,vie,vie-vnm
+xmf,Mingrelian,xmf,xmf-geo
+zh-CN,Chinese,cmn,cmn-chn
+zh-HK,Chinese HK,yue,yue-hkg
+zh-TW,Chinese Taiwan,cmn,cmn-twn
+zu,Zulu,zul,zul-zaf
+zza,Zazaki,zza,zza-tur

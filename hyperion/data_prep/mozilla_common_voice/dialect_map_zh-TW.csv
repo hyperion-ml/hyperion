@@ -1,0 +1,42 @@
+accents,dialect,dialect_detail,status,notes
+中性語調|柔和,cmn-twn,,review,No more specific region identified; using the Taiwan locale default.
+出生地：南投縣,cmn-twn,cmn-twn-nantou,review,Regional detail inferred from the reported birthplace; review.
+出生地：嘉義市,cmn-twn,cmn-twn-chiayi-city,review,Regional detail inferred from the reported birthplace; review.
+出生地：嘉義市|會講台語,cmn-twn,cmn-twn-chiayi-city,review,Regional detail inferred from the reported birthplace; review.
+出生地：嘉義縣,cmn-twn,cmn-twn-chiayi,review,Regional detail inferred from the reported birthplace; review.
+出生地：基隆市,cmn-twn,cmn-twn-keelung,review,Regional detail inferred from the reported birthplace; review.
+出生地：宜蘭縣,cmn-twn,cmn-twn-yilan,review,Regional detail inferred from the reported birthplace; review.
+出生地：屏東縣,cmn-twn,cmn-twn-pingtung,review,Regional detail inferred from the reported birthplace; review.
+出生地：屏東縣|屏東|新竹,cmn-twn,,review,Multiple places listed; using the Taiwan locale default without a regional detail.
+出生地：彰化縣,cmn-twn,cmn-twn-changhua,review,Regional detail inferred from the reported birthplace; review.
+出生地：新北市,cmn-twn,cmn-twn-new-taipei,review,Regional detail inferred from the reported birthplace; review.
+出生地：新北市|無兒化音|ㄣㄥ難分,cmn-twn,cmn-twn-new-taipei,review,Regional detail inferred from the reported birthplace; review.
+出生地：新竹市,cmn-twn,cmn-twn-hsinchu-city,review,Regional detail inferred from the reported birthplace; review.
+出生地：新竹縣,cmn-twn,cmn-twn-hsinchu,review,Regional detail inferred from the reported birthplace; review.
+出生地：桃園市,cmn-twn,cmn-twn-taoyuan,review,Regional detail inferred from the reported birthplace; review.
+出生地：桃園市|正常,cmn-twn,cmn-twn-taoyuan,review,Regional detail inferred from the reported birthplace; review.
+出生地：桃園市|馬祖福州人|馬祖人混合客家人家庭,cmn-twn,,review,Mixed family background; using the Taiwan locale default without a regional detail.
+出生地：臺中市,cmn-twn,cmn-twn-taichung,review,Regional detail inferred from the reported birthplace; review.
+出生地：臺中市|出生地：彰化縣,cmn-twn,,review,Multiple places listed; using the Taiwan locale default without a regional detail.
+出生地：臺北市,cmn-twn,cmn-twn-taipei,review,Regional detail inferred from the reported birthplace; review.
+出生地：臺北市|一般腔調|較少ㄦ 化韻,cmn-twn,cmn-twn-taipei,review,Regional detail inferred from the reported birthplace; review.
+出生地：臺北市|低沈,cmn-twn,cmn-twn-taipei,review,Regional detail inferred from the reported birthplace; review.
+出生地：臺北市|出生地：新北市,cmn-twn,,review,Multiple places listed; using the Taiwan locale default without a regional detail.
+出生地：臺北市|出生地：臺中市|出生地：南投縣,cmn-twn,,review,Multiple places listed; using the Taiwan locale default without a regional detail.
+出生地：臺南市,cmn-twn,cmn-twn-tainan,review,Regional detail inferred from the reported birthplace; review.
+出生地：臺南市|台灣狗語,cmn-twn,cmn-twn-tainan,review,Unclear colloquial phrase; regional detail comes from the stated Tainan birthplace.
+出生地：臺東縣,cmn-twn,cmn-twn-taitung,review,Regional detail inferred from the reported birthplace; review.
+出生地：臺東縣|我出生在台灣最多原住民的城市，所以我口音很重，小時候被原住民影響的，跟傳統台灣年輕人相比，我的口音有點重而且不清楚。,cmn-twn,cmn-twn-taitung,review,"Taitung birthplace reported with Indigenous influence; detail identifies location, not a separate language."
+出生地：花蓮縣,cmn-twn,cmn-twn-hualien,review,Regional detail inferred from the reported birthplace; review.
+出生地：花蓮縣|無,cmn-twn,cmn-twn-hualien,review,Regional detail inferred from the reported birthplace; review.
+出生地：苗栗縣,cmn-twn,cmn-twn-miaoli,review,Regional detail inferred from the reported birthplace; review.
+出生地：金門縣,cmn-twn,cmn-twn-kinmen,review,Regional detail inferred from the reported birthplace; review.
+出生地：雲林縣,cmn-twn,cmn-twn-yunlin,review,Regional detail inferred from the reported birthplace; review.
+出生地：高雄市,cmn-twn,cmn-twn-kaohsiung,review,Regional detail inferred from the reported birthplace; review.
+可以很正經也可以很溫柔|可以很俏皮|可以很撒嬌,cmn-twn,,review,No more specific region identified; using the Taiwan locale default.
+台南市,cmn-twn,cmn-twn-tainan,review,Regional detail inferred from the reported birthplace; review.
+字正腔圓的國語,cmn-twn,,review,No more specific region identified; using the Taiwan locale default.
+屏東市,cmn-twn,cmn-twn-pingtung,review,Regional detail inferred from the reported birthplace; review.
+細柔,cmn-twn,,review,No more specific region identified; using the Taiwan locale default.
+自然|輕鬆|正經不嚴肅,cmn-twn,,review,No more specific region identified; using the Taiwan locale default.
+香港,cmn-hkg,,review,Hong Kong is explicitly named; mapped as Hong Kong Mandarin.

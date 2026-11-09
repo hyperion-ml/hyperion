@@ -125,10 +125,11 @@ class ASVSpoof2024DataPrep(DataPrep):
         df_meta["language"] = "english"
 
         def get_voco(x):
+            if pd.isna(x):
+                return None
             if x in spoof_system_dict:
                 return spoof_system_dict[x][1]
-            else:
-                return "human"
+            return None
 
         df_meta.loc[:, "vocoder"] = df_meta["spoof_system"].apply(get_voco)
 
@@ -296,7 +297,7 @@ class ASVSpoof2024DataPrep(DataPrep):
         segments["spoof_det"] = "bonafide"
         return segments, enrollments
 
-    def prepare(self):
+    def _prepare(self):
         """Dispatches preparation based on subset type."""
         logging.info(
             "Peparing ASVSpoof 2024 %s corpus_dir:%s -> data_dir:%s",
@@ -358,6 +359,7 @@ class ASVSpoof2024DataPrep(DataPrep):
             recs["target_sample_freq"] = self.target_sample_freq
 
         df_meta["duration"] = recs.loc[df_meta["id"], "duration"].values
+        df_meta["original_bandwidth"] = 8000
         logging.info("making SegmentsSet")
         segments = df_meta
         segments = SegmentSet(segments)
@@ -448,6 +450,7 @@ class ASVSpoof2024DataPrep(DataPrep):
             recs["target_sample_freq"] = self.target_sample_freq
 
         df_meta["duration"] = recs.loc[df_meta["id"], "duration"].values
+        df_meta["original_bandwidth"] = 8000
         logging.info("making SegmentsSet")
         segments = df_meta
         segments["language"] = "eng"
@@ -573,6 +576,7 @@ class ASVSpoof2024DataPrep(DataPrep):
             recs["target_sample_freq"] = self.target_sample_freq
 
         df_meta["duration"] = recs.loc[df_meta["id"], "duration"].values
+        df_meta["original_bandwidth"] = 8000
         logging.info("making SegmentsSet")
         segments = df_meta
         segments = SegmentSet(segments)

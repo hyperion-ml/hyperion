@@ -16,6 +16,7 @@ from jsonargparse import ActionYesNo, ArgumentParser
 from tqdm import tqdm
 
 from ..utils import ClassInfo, HyperDataset, RecordingSet, SegmentSet
+from ..utils.langcodes import language_to_alpha3
 from ..utils.misc import PathLike, urlretrieve_progress
 from .data_prep import DataPrep
 
@@ -99,7 +100,7 @@ class VoxCeleb2DataPrep(DataPrep):
 
         df_meta = pd.read_csv(file_path, sep="\t")
         df_meta.rename(columns=str.strip, inplace=True)
-        df_meta = df_meta.applymap(lambda x: str.strip(x) if isinstance(x, str) else x)
+        df_meta = df_meta.map(lambda x: str.strip(x) if isinstance(x, str) else x)
         df_meta.set_index("VoxCeleb2 ID", inplace=True)
         return df_meta
 
@@ -123,8 +124,7 @@ class VoxCeleb2DataPrep(DataPrep):
         subprocess.run(["git", "clone", repo_url, str(target_dir)], check=True)
 
         ext_table = pd.read_csv(
-            "voxceleb_enrichment_age_gender/dataset/final_dataframe_extended.csv",
-            sep=",",
+            target_dir / "dataset" / "final_dataframe_extended.csv", sep=","
         )
         """Ext table columns:
         Name,gender_wiki,birth_date_wiki,nationality_wiki,
@@ -238,7 +238,13 @@ class VoxCeleb2DataPrep(DataPrep):
         df_lang.drop(["filename"], axis=1, inplace=True)
         df_lang.drop_duplicates(inplace=True)
         df_lang.set_index("id", inplace=True)
-        df_lang["lang"] = df_lang["lang"].apply(str.lower)
+        df_lang["lang"] = df_lang["lang"].apply(
+            lambda language: language_to_alpha3(
+                "abkhazian"
+                if str(language).strip().lower() == "bkhazian"
+                else str(language).strip().lower()
+            )
+        )
         return df_lang
 
     @staticmethod
@@ -275,7 +281,7 @@ class VoxCeleb2DataPrep(DataPrep):
         )
         return file_path
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Runs the full preparation pipeline:
         - Scans audio files

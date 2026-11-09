@@ -200,7 +200,7 @@ class MLSDataPrep(DataPrep):
         df["id"] = df["id"].apply(lambda x: f"mls-{x}")
         return df
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Executes the full MLS data preparation pipeline:
 

@@ -1,0 +1,12 @@
+accents,dialect,dialect_detail,status,notes
+hebrew accent,,,review,No country or regional variety specified.
+israeli,heb-isr,,mapped,
+israeli native,heb-isr,,mapped,
+Natibe,,,review,Likely a typo for “Native”; no country or regional variety specified.
+native|israeli|Formal,heb-isr,,mapped,
+Russian|רוסית,heb-isr,heb-isr-rus,mapped,
+ישראלי,heb-isr,,mapped,
+ישראלי|ילידי,heb-isr,,mapped,
+ישראלי|צבר|מרכז,heb-isr,heb-isr-central-israel,mapped,
+מבטא ישראלי,heb-isr,,mapped,
+קצת רוסי,heb-isr,heb-isr-rus,mapped,

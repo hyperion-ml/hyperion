@@ -1,0 +1,14 @@
+accents,dialect,dialect_detail,status,notes
+Amerikas Forente Stater,nno-usa,,review,"United States of America; identifies location, not a specific Norwegian accent."
+Bergen,nno-nor,nno-nor-bergen,mapped,Bergen dialect.
+bokmål,nno-nor,,mapped,Bokmål is a written standard and does not identify a specific spoken accent.
+Hardanger|Vestland,nno-nor,nno-nor-hardanger,mapped,Hardanger / Vestland; Hardanger is the more specific regional clue.
+"Litt uvanna sognedialekt, med skarre-R",nno-nor,nno-nor-sogn,mapped,"A somewhat diluted Sogn dialect, with a uvular R."
+Nordhordland,nno-nor,nno-nor-nordhordland,mapped,Nordhordland dialect.
+sunnhordland,nno-nor,nno-nor-sunnhordland,mapped,Sunnhordland dialect.
+Sørlandet|Sørlænding|Southern|Southern Norway,nno-nor,nno-nor-sorlandet,mapped,Sørlandet / Southern Norway; Sørlænding means a person from Sørlandet.
+Sørvestlandsk,nno-nor,nno-nor-southwest-norway,mapped,Southwestern Norwegian dialect.
+Tromsmål,nno-nor,nno-nor-tromso,mapped,Tromsø dialect.
+Trøndersk|Romsdalsk|Kysttrøndersk,nno-nor,,review,Names multiple varieties; no single detail label assigned.
+Ungarsk Norsk,nno-hun,,review,"Hungarian Norwegian; likely Norwegian with Hungarian influence, but interpretation is uncertain."
+Østlandsk,nno-nor,nno-nor-eastern-norway,mapped,Eastern Norwegian dialect.

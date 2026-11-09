@@ -294,7 +294,7 @@ class SRE18DataPrep(DataPrep):
 
         return trials
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Executes the full SRE18 data preparation pipeline:
         - Loads segment metadata

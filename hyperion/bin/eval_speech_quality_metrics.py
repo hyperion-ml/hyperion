@@ -22,26 +22,42 @@ from hyperion.metrics import SpeechQualityEvaluator as SQE
 
 
 def eval_speech_quality_metrics(
-    segments_file: Union[str, Path],
-    recordings_file: Union[str, Path],
-    global_metrics_file: Union[str, Path],
-    segments_metrics_file: Union[str, Path],
+    dataset: Union[str, Path, None] = None,
+    segments_file: Union[str, Path, None] = None,
+    recordings_file: Union[str, Path, None] = None,
+    global_metrics_file: Union[str, Path, None] = None,
+    segments_metrics_file: Union[str, Path, None] = None,
     **kwargs: Any,
 ) -> None:
     """
     Evaluate speech-quality metrics for a set of segments and recordings.
 
     Args:
-        segments_file: Path to the manifest containing segment metadata.
-        recordings_file: Path to the recordings manifest used by the evaluator.
+        dataset: Path to a HyperDataset manifest or directory. Replaces
+            ``segments_file`` and ``recordings_file``.
+        segments_file: Path to the segment manifest, used with ``recordings_file``.
+        recordings_file: Path to the recordings manifest, used with ``segments_file``.
         global_metrics_file: Output path for aggregated (global) metrics.
         segments_metrics_file: Output path for per-segment metrics.
         **kwargs: Additional keyword arguments forwarded to the evaluator.
     """
-    logging.info(
-        "Evaluating segments: %s recordings: %s", segments_file, recordings_file
+    if global_metrics_file is None or segments_metrics_file is None:
+        raise ValueError("both metrics output paths are required")
+
+    if dataset is not None:
+        logging.info("Evaluating speech quality using dataset %s", dataset)
+    else:
+        logging.info(
+            "Evaluating speech quality using segments %s and recordings %s",
+            segments_file,
+            recordings_file,
+        )
+    evaluator = SQE(
+        dataset,
+        segments=segments_file,
+        recordings=recordings_file,
+        **kwargs,
     )
-    evaluator = SQE(segments_file, recordings_file, **kwargs)
     stats, segments = evaluator()
     logging.info("saving segments metrics to %s", segments_metrics_file)
     segments.save(segments_metrics_file)
@@ -65,13 +81,18 @@ def main() -> None:
         help="Load command-line options from the provided configuration file",
     )
     parser.add_argument(
+        "--dataset",
+        default=None,
+        help="Path to a HyperDataset manifest or dataset directory",
+    )
+    parser.add_argument(
         "--segments-file",
-        required=True,
+        default=None,
         help="Path to the segments manifest used for evaluation",
     )
     parser.add_argument(
         "--recordings-file",
-        required=True,
+        default=None,
         help="Path to the recordings manifest consumed by the evaluator",
     )
     SQE.add_class_args(parser)

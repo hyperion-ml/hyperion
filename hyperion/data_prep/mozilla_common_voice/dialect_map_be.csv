@@ -1,0 +1,15 @@
+accents,dialect,dialect_detail,status,notes
+Belarusian is my native language; I’ve actively used it since 5th grade. I speak the literary standard with a Western accent (Brest Region).,bel-blr,bel-blr-brest,proposed,The speaker reports a Western accent and explicitly names Brest Region.
+middle-normal male,bel-blr,,review,Unclear self-description; no region or dialect identified.
+Natural,bel-blr,,review,Generic description; no region or dialect identified.
+"North-East|a bit mispronouncing ""r"" and ""l""",bel-blr,bel-blr-northeast,proposed,Northeastern region is identified; the r/l pronunciation note is not treated as a separate label.
+Polesian,bel-blr,bel-blr-west-polesian,proposed,Polesian varieties in Belarus are grouped here as West Polesian.
+South/Palesian,bel-blr,bel-blr-west-polesian,proposed,Likely South Polesian; normalized with the other Polesian labels as West Polesian.
+Без акцэнту,bel-blr,,review,Belarusian means “without an accent”; no region or dialect identified.
+Без акцэнту.,bel-blr,,review,Belarusian means “without an accent”; no region or dialect identified.
+Беларуска-расейскі,bel-blr,bel-blr-trasianka,proposed,Belarusian–Russian mixed speech; grouped with the explicit Trasianka label.
+Палескі,bel-blr,bel-blr-west-polesian,proposed,Belarusian means “Polesian”; normalized with the other Polesian labels as West Polesian.
+северный,bel-blr,bel-blr-north,proposed,Russian means “northern”; retained as a broad northern regional label.
+трасянка,bel-blr,bel-blr-trasianka,proposed,"Belarusian names Trasianka, a Belarusian–Russian mixed-speech variety."
+Усходняя Беларусь,bel-blr,bel-blr-east,proposed,Belarusian means “Eastern Belarus”; retained as a broad regional label.
+Цэнтральна-беларуская (Менск),bel-blr,bel-blr-minsk,proposed,Belarusian means “Central Belarusian (Minsk)”; Minsk is the reported region.

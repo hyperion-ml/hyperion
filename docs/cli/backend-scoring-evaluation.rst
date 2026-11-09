@@ -54,6 +54,24 @@ Adversarial scoring/evaluation and attack-generation commands are stable PyTorch
 workflows; preserve the model, attack, and perturbation configuration with every
 report.
 
+Speech quality evaluation accepts either a saved HyperDataset manifest/directory
+or separate segment and recording manifests. For example:
+
+.. code-block:: bash
+
+   hyperion-eval-speech-quality-metrics \
+     --dataset data/eval \
+     --use-segment-language \
+     --global-metrics-file exp/eval/quality.csv \
+     --segments-metrics-file exp/eval/segments_scored.csv
+
+``--use-segment-language`` reads a ``language`` value from each segment and uses
+it for that Whisper transcription, overriding the configured Whisper language.
+Without the option, Whisper uses its configured language or detects one. To use
+separate manifests, pass both ``--segments-file`` and ``--recordings-file`` in
+place of ``--dataset``. See :doc:`../metrics` for the Python API and fallback
+behavior for empty language values.
+
 See also
 --------
 

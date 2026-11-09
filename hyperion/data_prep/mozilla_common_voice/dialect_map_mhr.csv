@@ -1,0 +1,16 @@
+accents,dialect,dialect_detail,status,notes
+Горномарийский,mrj-rus,,mapped,"Hill Mari; ISO language code mrj, not Meadow Mari (mhr)."
+Идеальный,mhr-rus,,review,“Ideal/perfect”; does not identify a dialect. Locale default applied: mhr-rus.
+"Кутырымаште акцентем уке. А тыгеже, ударений, йонгалтме шотышто Морко могыр шижалт кертеш.",mhr-rus,mhr-rus-morko,mapped,No clear accent in Kutyrmash; possible Morko influence in stress and intonation.
+луговой,mhr-rus,,mapped,"Meadow Mari; broad language variety, no finer region specified."
+"Марий улам, марла ойлем",mhr-rus,,review,"“I am Mari; I speak Mari”; identity/language statement, not a dialect. Locale default applied: mhr-rus."
+"Марла яндарын мутланем,акцент деч посна",mhr-rus,,review,"“I speak Mari clearly, without an accent”; no regional variety specified. Locale default applied: mhr-rus."
+Олыкмарий,mhr-rus,,mapped,"Meadow Mari; broad language variety, no finer region specified."
+Оршанский,mhr-rus,mhr-rus-orsha,mapped,Orsha district variety.
+Праньга район|Олык марий,mhr-rus,mhr-rus-pranginsky,mapped,Pranginsky district; Meadow Mari.
+Провой кундем,mhr-rus,mhr-rus-zvenigovo,mapped,Zvenigovo district.
+Сайын марла кутырем,mhr-rus,,review,"“I speak Mari well”; fluency description, not a dialect. Locale default applied: mhr-rus."
+Сылнымут йылме,mhr-rus,,review,Literary Mari; does not identify a regional accent. Locale default applied: mhr-rus.
+тунемше|поляк,mhr-rus,,review,"“Learner|Polish”; learner/background information, not a dialect. Locale default applied: mhr-rus."
+Уральский,mhr-rus,mhr-rus-ural,mapped,Ural variety.
+Шыман и лыжган,mhr-rus,,review,"Appears to describe voice quality (“soft/gentle”), not a regional variety. Locale default applied: mhr-rus."

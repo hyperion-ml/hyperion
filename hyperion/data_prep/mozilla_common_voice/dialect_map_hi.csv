@@ -1,0 +1,19 @@
+accents,dialect,dialect_detail,status,notes
+awadh,hin-ind,hin-ind-awadh,mapped,
+Bihari Hindi,hin-ind,hin-ind-bihari,mapped,
+Goa,hin-ind,hin-ind-goa,mapped,
+Hindi|Indian Accent|soft spoken,hin-ind,,mapped,
+I have an Indian accent,hin-ind,,mapped,
+India,hin-ind,,mapped,
+Indian,hin-ind,,mapped,
+it is fluent and havy,,,review,Unclear description; “heavy” does not identify a region or variety.
+Malwiii,hin-ind,hin-ind-malwi,mapped,
+Native,,,review,"Native speaker, but no region specified."
+natural and clear,,,review,"General description, not a regional variety."
+North Indian,hin-ind,hin-ind-north-india,mapped,
+"Odisha, India",hin-ind,hin-ind-odisha,mapped,
+Puneri,hin-ind,hin-ind-pune,mapped,
+pure|Agra,hin-ind,hin-ind-agra,mapped,
+Urban Hindi,hin-ind,,mapped,
+uttar-bharat-hindi,hin-ind,hin-ind-north-india,mapped,
+हिन्दी,,,review,Names Hindi only; no country or regional variety specified.

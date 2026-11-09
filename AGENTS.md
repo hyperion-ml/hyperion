@@ -255,15 +255,48 @@ Prefer commands such as:
     .venv/bin/python -m black ...
     .venv/bin/python -m isort ...
 
-If `.venv/bin/python` does not exist, continue using the available `python3`
-or `python` executable and do not treat the missing project environment as an
-error. Do not create or install a new environment automatically unless the
-user explicitly requests it or the project setup configuration is being run.
+If `.venv/bin/python` does not exist, read `CONDA_ROOT` and `HYP_ENV` from
+`tools/path.sh`, relative to this repository's root. These settings are the
+source of truth for the project's Conda environment; do not hardcode their
+values in instructions or scripts. Use the interpreter at:
+
+    <CONDA_ROOT>/envs/<HYP_ENV>/bin/python
+
+For the current plain assignment format in `tools/path.sh`, resolve it from
+the repository root with:
+
+```bash
+project_conda_root=$(sed -n 's/^CONDA_ROOT=//p' tools/path.sh)
+project_conda_env=$(sed -n 's/^HYP_ENV=//p' tools/path.sh)
+project_python="$project_conda_root/envs/$project_conda_env/bin/python"
+```
+
+Check that both settings are nonempty and `"$project_python"` is executable
+before using it. If the assignment format changes (for example, quoted values
+or shell expressions), inspect and resolve the settings correctly instead of
+blindly using this extraction. Do not use `eval`.
+
+Use `"$project_python"` for Python scripts and `"$project_python" -m pytest`,
+`-m pip`, `-m black`, and `-m isort`. Resolve the interpreter again in each
+new shell, or pass its resolved absolute path; shell variables and activation
+do not necessarily persist between tool calls.
+
+Do not source the whole `tools/path.sh` merely to select Python. That script
+also configures recipe tools and computes `HYP_ROOT` relative to the working
+directory, assuming a recipe directory rather than the repository root.
+If Conda activation is needed for a particular command, source
+`<CONDA_ROOT>/etc/profile.d/conda.sh` and activate `HYP_ENV` in the same shell
+that runs that command.
+
+If neither a local environment nor a usable configured Conda environment is
+available, report that limitation before falling back to `python3` or `python`.
+Do not create or install a new environment automatically unless the user
+explicitly requests it or the project setup configuration is being run.
 
 When running a script from a subdirectory, resolve the repository root first
-and use the environment at:
-
-    <repository-root>/.venv/bin/python
+and apply the same environment selection there.
 
 Do not use a shared editable installation from another worktree. Each
-worktree's `.venv`, when present, belongs only to that worktree.
+worktree's `.venv`, when present, belongs only to that worktree. When using
+the shared Conda environment, run from this repository and ensure imports
+resolve to this checkout rather than an editable installation elsewhere.

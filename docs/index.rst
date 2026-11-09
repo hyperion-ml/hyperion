@@ -88,6 +88,7 @@ including:
    trials
    data_prep
    text_norm
+   text_norm_language_support
    cli
 
 Indices and tables

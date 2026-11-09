@@ -1,0 +1,32 @@
+accents,dialect,dialect_detail,status,notes
+Algerien|magherbine,ara-arq,,proposed,ISO 639-3 arq is Algerian Arabic. Algerian Arabic is explicitly identified; the description also says Maghrebi.
+darija,,,review,Colloquial Arabic label without a specific regional variety.
+Egyptian|مصري|فصحى,ara-arz,,proposed,ISO 639-3 arz is Egyptian Arabic. Egyptian Arabic is explicitly identified; the row also mentions Standard Arabic.
+Egyptian|مصرية|nasal breathing issues,ara-arz,,proposed,ISO 639-3 arz is Egyptian Arabic. Egyptian Arabic is explicitly identified.
+Exellent,,,review,"Fluency/quality description, not a dialect."
+Fluent,,,review,"Fluency description, not a dialect."
+fluent Arabic|Syrian,ara-apc,,proposed,ISO 639-3 apc is North Levantine Arabic; NIST LRE17 uses ara-apc for Levantine Arabic. Syrian Arabic is identified; ISO 639-3 apc covers North Levantine Arabic.
+Fusha,ara-arb,,proposed,ISO 639-3 arb is Standard Arabic. Fusha refers to Standard Arabic.
+Israeli|Foreigner|Jewish,,,review,Does not identify a specific Arabic variety.
+Levantine,ara-apc,,proposed,ISO 639-3 apc is North Levantine Arabic; NIST LRE17 uses ara-apc for Levantine Arabic. Levantine Arabic; ISO 639-3 apc.
+Levantine |MSA,ara-apc,,proposed,ISO 639-3 apc is North Levantine Arabic; NIST LRE17 uses ara-apc for Levantine Arabic. Levantine Arabic is identified alongside Modern Standard Arabic.
+Modern Standard Arabic,ara-arb,,proposed,ISO 639-3 arb is Standard Arabic. Modern Standard Arabic.
+North African,,,review,Broad regional label; no specific variety identified.
+Saudi Arabia,,,review,Country label only; Saudi Arabia has multiple Arabic varieties.
+Saudi Arabia |arabic,,,review,Country and language labels only; no specific variety identified.
+Saudi Arabic|Iraqi Arabic,,,review,Mixed varieties; Saudi Arabic is broad and no single variety is identified.
+Standard Arabic|العربية الفصحى|الفصحى,ara-arb,,proposed,ISO 639-3 arb is Standard Arabic. Arabic-script text means Standard Arabic.
+Syrian|Standard,ara-apc,,proposed,ISO 639-3 apc is North Levantine Arabic; NIST LRE17 uses ara-apc for Levantine Arabic. Syrian Arabic is identified; ISO 639-3 apc covers North Levantine Arabic.
+السعودية,,,review,"Arabic text means Saudi Arabia; country label only, not a specific variety."
+العربية,,,review,Arabic text means Arabic; no specific variety identified.
+اللهجة العراقية|الفصحة,ara-acm,,proposed,ISO 639-3 acm is Mesopotamian Arabic. Arabic text means Iraqi dialect | Standard Arabic; Iraqi Arabic is identified.
+بلاد الشام,,,review,Arabic text means the Levant; this broad region does not identify one specific variety.
+تطوانية مغربية,ara-ary,,proposed,ISO 639-3 ary is Moroccan Arabic; NIST LRE17 uses ara-ary as its Maghrebi Arabic class. Arabic text means Tetouan Moroccan; mapped to Moroccan Arabic.
+سعودية,,,review,Arabic text means Saudi; no specific variety identified.
+سورية|بيضاء,ara-apc,,proposed,ISO 639-3 apc is North Levantine Arabic; NIST LRE17 uses ara-apc for Levantine Arabic. Arabic text means Syrian | neutral/white; Syrian Arabic is identified.
+عراقي,ara-acm,,proposed,ISO 639-3 acm is Mesopotamian Arabic. Arabic text means Iraqi.
+فصحى,ara-arb,,proposed,ISO 639-3 arb is Standard Arabic. Arabic text means Standard Arabic.
+مصر|الفصحى|تونس,,,review,Arabic text means Egypt | Standard Arabic | Tunisia; the accent variety is ambiguous.
+مصري|عربية فصحى,ara-arz,,proposed,ISO 639-3 arz is Egyptian Arabic. Arabic text means Egyptian | Standard Arabic; Egyptian Arabic is identified.
+مصريه,ara-arz,,proposed,ISO 639-3 arz is Egyptian Arabic. Arabic text means Egyptian.
+نجدية|سعودية|خليجية,ara-ars,,proposed,ISO 639-3 ars is Najdi Arabic. Arabic text means Najdi | Saudi | Gulf; the specific Najdi label supports ISO 639-3 ars.

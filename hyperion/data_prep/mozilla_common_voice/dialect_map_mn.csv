@@ -1,0 +1,12 @@
+accents,dialect,dialect_detail,status,notes
+I do not know.,,,review,No accent information provided.
+killer voice,,,review,"Voice-quality comment, not a dialect."
+mongol,mon-mng,,mapped,Mongolian language/variety; no region specified.
+Mongolian,mon-mng,,mapped,Mongolian language/variety; no region specified.
+native,,,review,Native-speaker status only.
+Native speaker,,,review,Native-speaker status only.
+Normal,,,review,Normal/ordinary; no regional variety specified.
+Normal mongolian.,mon-mng,,mapped,Normal Mongolian; no region specified.
+Ulaanbaatar,mon-mng,mon-mng-ulaanbaatar,mapped,Ulaanbaatar variety.
+Монгол,mon-mng,,mapped,"“Mongolian”; language or broad variety, no region specified."
+Халх,mon-mng,mon-mng-khalkha,mapped,Khalkha Mongolian.

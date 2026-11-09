@@ -81,7 +81,7 @@ class RAVDESSPrep(DataPrep):
         """
         DataPrep.add_class_args(parser)
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Executes the full RAVDESS data preparation pipeline.
 

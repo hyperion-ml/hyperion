@@ -282,10 +282,10 @@ fi
 
 if [ $stage -le 14 ];then
   echo "prepare fake codec data"
-  hyperion-prepare-data fake_codec \
+  hyperion-prepare-data codec_fake_wu \
 			--hf-data-path $codec_fake_hf_root \
 			--corpus-dir $codec_fake_root \
-			--output-dir data/codec_fake
+			--output-dir data/codec_fake_wu
   
 fi
 
@@ -293,6 +293,6 @@ if [ $stage -le 15 ];then
   echo "Merge ASVSpoof data with Codec Fake"
   hyperion-dataset merge \
 		   --dataset data/train_open_la_cf \
-		   --input-datasets data/train_open_la data/codec_fake
+		   --input-datasets data/train_open_la data/codec_fake_wu
   
 fi

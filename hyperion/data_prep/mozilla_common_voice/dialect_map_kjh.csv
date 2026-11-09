@@ -1,0 +1,6 @@
+accents,dialect,dialect_detail,status,notes
+"Акцент есть, так как в жизни не разгрвариваю на хакасском",kjh-rus,,review,No specific regional variety identified. Locale default applied: kjh-rus.
+"Литературный, сагайский",kjh-rus,kjh-rus-sagay,mapped,Literary/standard Khakas identified as Sagay.
+Русский,kjh-rus,,review,No specific regional variety identified. Locale default applied: kjh-rus.
+Сагайском,kjh-rus,kjh-rus-sagay,mapped,Sagay dialect.
+Сағай,kjh-rus,kjh-rus-sagay,mapped,Sagay variety.

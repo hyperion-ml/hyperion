@@ -1,0 +1,66 @@
+accents,dialect,dialect_detail,status,notes
+taipei,nan-twn,nan-twn-taipei,mapped,Taipei/Taipei accent.
+Taipei City,nan-twn,nan-twn-taipei,mapped,Taipei/Taipei accent.
+Tâi-pak khiuⁿ,nan-twn,nan-twn-taipei,mapped,Taipei/Taipei accent.
+Tâi-tiong,nan-twn,nan-twn-taichung,mapped,Taichung variety; “dominant” is a broad descriptor.
+Tâi-tiong-khiuⁿ,nan-twn,nan-twn-taichung,mapped,Taichung variety; “dominant” is a broad descriptor.
+Tâilâm,nan-twn,nan-twn-tainan,mapped,Tainan/Tainan accent.
+中部+南部,nan-twn,,mapped,Central and southern Taiwan; broad mixed regional description.
+倚泉腔|北部通行腔|南部通行腔,nan-twn,,mapped,"Quanzhou-leaning, northern common, and southern common accents; multiple descriptions."
+偏泉腔|熟漢文|台北人,nan-twn,nan-twn-taipei,mapped,Quanzhou-leaning accent; fluent/familiar with written Chinese; Taipei person.
+偏漳腔,nan-twn,nan-twn-zhangzhou-leaning,mapped,Zhangzhou-leaning Taiwanese variety.
+偏漳腔|桃園,nan-twn,nan-twn-taoyuan,mapped,Zhangzhou-leaning variety; Taoyuan identified.
+優勢腔為主，部分詞彙偏泉,nan-twn,,mapped,"Mainly the common/prestige accent, with some Quanzhou-leaning vocabulary."
+出生地：其他|高雄市,nan-twn,nan-twn-kaohsiung,mapped,Kaohsiung identified; some entries state birthplace or residence rather than accent directly.
+出生地：嘉義縣,nan-twn,nan-twn-chiayi,mapped,Birthplace: Chiayi County.
+出生地：宜蘭縣,nan-twn,nan-twn-yilan,mapped,Yilan/Yilan City variety.
+出生地：屏東縣,nan-twn,nan-twn-pingtung,mapped,Birthplace: Pingtung County.
+出生地：彰化縣,nan-twn,nan-twn-changhua,mapped,Birthplace: Changhua County.
+出生地：臺北市,nan-twn,nan-twn-taipei,mapped,Birthplace: Taipei City.
+出生地：雲林縣,nan-twn,nan-twn-yunlin,mapped,Birthplace: Yunlin County.
+出生地：高雄市,nan-twn,nan-twn-kaohsiung,mapped,Kaohsiung identified; some entries state birthplace or residence rather than accent directly.
+北港新泉海,nan-twn,nan-twn-beigang,mapped,Beigang “new Quanzhou-Hai” variety; subtype wording is uncertain.
+北部口音混彰化海口音,nan-twn,,mapped,Northern accent mixed with Changhua coastal/Haikou accent; no single locality dominates.
+北部腔,nan-twn,nan-twn-northern-taiwan,mapped,Northern Taiwan variety.
+南部混合腔,nan-twn,nan-twn-southern-taiwan,mapped,Southern Taiwan mixed/unspecified variety.
+南部腔,nan-twn,nan-twn-southern-taiwan,mapped,Southern Taiwan mixed/unspecified variety.
+台中|優勢,nan-twn,nan-twn-taichung,mapped,Taichung variety; “dominant” is a broad descriptor.
+台北市|華語母語者,nan-twn,nan-twn-taipei,mapped,Taipei variety; Mandarin is the speaker’s native language.
+台北腔,nan-twn,nan-twn-taipei,mapped,Taipei/Taipei accent.
+台北萬華混南投魚池腔。,nan-twn,,mapped,"Taipei Wanhua mixed with Nantou Yuchi; multiple regions, no single variety assigned."
+台南,nan-twn,nan-twn-tainan,mapped,Tainan/Tainan accent.
+台南|臺南腔,nan-twn,nan-twn-tainan,mapped,Tainan/Tainan accent.
+台南溪北,nan-twn,nan-twn-tainan-xibei,mapped,Tainan Xibei variety.
+台南腔,nan-twn,nan-twn-tainan,mapped,Tainan/Tainan accent.
+台南腔|關廟腔,nan-twn,nan-twn-guanmiao,mapped,Tainan and Guanmiao varieties; Guanmiao is the more specific locality.
+台南腔口,nan-twn,nan-twn-tainan,mapped,Tainan/Tainan accent.
+台灣台語台北腔,nan-twn,nan-twn-taipei,mapped,Taipei/Taipei accent.
+大漢才學臺語|電視腔|教典腔,,,review,Learned Taiwanese as an adult; TV-style and dictionary/teaching-standard styles; no region identified.
+安溪腔,nan-chn,nan-chn-anxi,mapped,"Anxi variety, named for Anxi in Fujian, China."
+宜蘭,nan-twn,nan-twn-yilan,mapped,Yilan/Yilan City variety.
+宜蘭|南部|學院系統,nan-twn,nan-twn-yilan,mapped,"Yilan, southern, and academic/formal descriptors; Yilan is the specific location."
+宜蘭市,nan-twn,nan-twn-yilan,mapped,Yilan/Yilan City variety.
+宜蘭市|五結|員山仔,nan-twn,nan-twn-yilan,mapped,"Yilan City, Wujie, and Yuanshan; all are in Yilan County."
+宜蘭腔,nan-twn,nan-twn-yilan,mapped,Yilan/Yilan City variety.
+屏東萬丹人，可能是高雄腔,nan-twn,nan-twn-kaohsiung,mapped,"From Wandan, Pingtung; possibly a Kaohsiung accent."
+年輕,,,review,Young / young male; demographic information only.
+年輕|男生,,,review,Young / young male; demographic information only.
+新漳腔,nan-twn,nan-twn-new-zhangzhou,mapped,New Zhangzhou-influenced variety.
+新竹腔,nan-twn,nan-twn-hsinchu,mapped,Hsinchu variety.
+泉州腔|晉江腔,nan-twn,nan-twn-quanzhou,mapped,Quanzhou/Jinjiang source varieties; grouped under the broader Quanzhou influence.
+泉州話臺北腔|同安話|泉州腔,nan-twn,nan-twn-taipei,mapped,Taipei accent with Quanzhou and Tong’an source-variety references.
+海口|中部,nan-twn,,mapped,Coastal/Haikou and central Taiwan descriptors; no single region identified.
+混合腔,,,review,Mixed accent with no region specified.
+漳州腔,nan-twn,nan-twn-zhangzhou,mapped,Zhangzhou influence in a Taiwanese variety.
+漳泉,nan-twn,nan-twn-zhangzhou-quanzhou-mixed,mapped,Zhangzhou–Quanzhou mixed variety.
+漳泉相濫,nan-twn,nan-twn-zhangzhou-quanzhou-mixed,mapped,Zhangzhou–Quanzhou mixed variety.
+臺南腔(漳泉濫偏漳),nan-twn,nan-twn-tainan,mapped,Tainan variety; Zhangzhou–Quanzhou mixture leaning Zhangzhou.
+臺灣北部偏漳州腔,nan-twn,nan-twn-northern-taiwan-zhangzhou-leaning,mapped,Northern Taiwan variety leaning Zhangzhou.
+馬來西亞,nan-mys,,mapped,Malaysia/Malaysian variety; no specific locality.
+高雄,nan-twn,nan-twn-kaohsiung,mapped,Kaohsiung identified; some entries state birthplace or residence rather than accent directly.
+高雄|芬園（？,nan-twn,,mapped,"Kaohsiung and possibly Fenyuan, Changhua; mixed/uncertain locations."
+高雄人,nan-twn,nan-twn-kaohsiung,mapped,Kaohsiung identified; some entries state birthplace or residence rather than accent directly.
+高雄優勢腔,nan-twn,nan-twn-kaohsiung,mapped,Kaohsiung identified; some entries state birthplace or residence rather than accent directly.
+高雄市,nan-twn,nan-twn-kaohsiung,mapped,Kaohsiung identified; some entries state birthplace or residence rather than accent directly.
+高雄混合腔|嘉義腔,nan-twn,nan-twn-southern-taiwan,mapped,Kaohsiung mixed and Chiayi varieties; both are southern Taiwan varieties.
+高雄腔,nan-twn,nan-twn-kaohsiung,mapped,Kaohsiung identified; some entries state birthplace or residence rather than accent directly.

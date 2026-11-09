@@ -85,7 +85,7 @@ class GigaSpeechDataPrep(DataPrep):
             help="GigaSpeech subset to prepare (e.g., 'XL', 'M', 'S').",
         )
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Runs the complete data preparation pipeline for GigaSpeech:
         - Parses GigaSpeech.json

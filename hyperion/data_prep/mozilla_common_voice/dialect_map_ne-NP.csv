@@ -1,0 +1,7 @@
+accents,dialect,dialect_detail,status,notes
+Common Nepali Brahmin or Kshetri Accent,nep-npl,,mapped,Community-associated accent without a specific region.
+Jhapali,nep-npl,nep-npl-jhapa,review,Tentatively interpreted as speech associated with Jhapa; the label is ambiguous.
+Kathmandu Central,nep-npl,nep-npl-kathmandu,mapped,Central Kathmandu variety.
+native,,,review,Native-speaker status only; no dialect specified.
+nepali,nep-npl,,mapped,General Nepali; no specific variety specified.
+Nepali Devanagari,nep-npl,,mapped,Nepali identified by script; no specific spoken variety specified.

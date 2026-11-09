@@ -1,0 +1,18 @@
+accents,dialect,dialect_detail,status,notes
+Afriaans pretorianer,afr-zaf,afr-zaf-pretoria,proposed,Pretoria region named; spelling retained as supplied.
+Afrikaner,afr-zaf,,review,"Ethnic/community label, not a specific region."
+Bolands|Brei,afr-zaf,afr-zaf-boland,proposed,"Boland named; brei refers to a guttural r pronunciation, associated especially with the Western Cape."
+Capetonian,afr-zaf,afr-zaf-cape-town,proposed,Cape Town region named.
+Huistaal; geen aksent,afr-zaf,,review,Home language; no accent. No regional detail.
+Kaapse Afrikaans,afr-zaf,afr-zaf-western-cape,proposed,Cape Afrikaans; regional variety associated with the Western Cape.
+Midlandse Afrikaans,afr-zaf,,review,Midlands Afrikaans; region is unclear from this label.
+onkenmerkend,afr-zaf,,review,Indistinct or uncharacteristic; no regional detail.
+Pretoriaans,afr-zaf,afr-zaf-pretoria,proposed,Pretoria region named.
+Pretoria|Eerstetaal,afr-zaf,afr-zaf-pretoria,proposed,Pretoria region named; first-language label adds no separate region.
+SA Afrikaans,afr-zaf,,review,South African Afrikaans; country-level label only.
+standaard,afr-zaf,,review,Standard; no regional detail.
+Standaard Afrikaans,afr-zaf,,review,Standard Afrikaans; no regional detail.
+Transvaal,afr-zaf,afr-zaf-transvaal,proposed,Transvaal region named.
+"Transvaal, white",afr-zaf,afr-zaf-transvaal,proposed,Transvaal region named; social descriptor does not add a region.
+Vrystaat,afr-zaf,afr-zaf-free-state,proposed,Free State region named.
+Weskus|Kaapstad,afr-zaf,afr-zaf-western-cape,proposed,West Coast and Cape Town both identify the Western Cape.

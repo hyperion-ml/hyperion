@@ -1,0 +1,36 @@
+accents,dialect,dialect_detail,status,notes
+Belga,epo-bel,,proposed,Belgian Esperanto accent/influence.
+Brazila,epo-bra,,proposed,Brazilian Esperanto accent/influence.
+Franca,epo-fra,,proposed,French Esperanto accent/influence.
+Franca de Francio,epo-fra,,proposed,French from France.
+franca el svislando,epo-che,epo-che-fra,proposed,French from Switzerland.
+Franca|French|Man|Viro,epo-fra,,proposed,French; “man” refers to gender.
+Gepatra lingvo: Rusa|Native language: Russian |17 jaro|17-year-old,epo-rus,,proposed,Native language Russian; 17 years old.
+Germana akĉento|Sudgermana akĉento|Alemana akĉento,epo-deu,epo-deu-alemannic,proposed,"German, South German, and Alemannic accent influence."
+Germanic,,,review,“Germanic”; too broad to identify a specific language or region.
+Hispaneca,epo-esp,,proposed,Spanish-like accent/influence.
+hungara,epo-hun,,proposed,Hungarian accent/influence.
+Internacia,,,review,“International”; no specific accent influence reported.
+"Internacia, denaske el Nederlando",epo-nld,,proposed,International Esperanto; native speaker from the Netherlands.
+"Internacia, sed ankaux tre influencis pro la hispana lingvo.",epo-esp,,proposed,"International Esperanto, strongly influenced by Spanish."
+Internacia|Brazila,epo-bra,,proposed,International Esperanto; Brazilian influence.
+Internacia|Brazilano,epo-bra,,proposed,International Esperanto; Brazilian speaker.
+Internacia|Finna,epo-fin,,proposed,International Esperanto; Finnish influence.
+Internacia|Germana|Pola|Juna|Virina,,,review,“International; German; Polish; young; female.” Competing influences; age and gender do not identify a variety.
+Internacia|hispana,epo-esp,,proposed,International Esperanto; Spanish influence.
+Internacia|Itala,epo-ita,,proposed,International Esperanto; Italian influence.
+Internacia|Itala|Franca,,,review,“International; Italian; French.” Competing influences with no primary variety specified.
+Internacia|Meksika,epo-mex,,proposed,International Esperanto; Mexican influence.
+Internacia|Rusa,epo-rus,,proposed,International Esperanto; Russian influence.
+Internacia|Russa akcento,epo-rus,,proposed,International Esperanto; Russian accent.
+Internacia|Usona,epo-usa,,proposed,International Esperanto; American influence.
+Itala,epo-ita,,proposed,Italian accent/influence.
+Kanada|Angla,epo-can,epo-can-eng,proposed,Canadian English influence.
+Kataluna,epo-esp,epo-esp-cat,proposed,Catalan accent/influence.
+"Komencantoj, kiuj ne povas flue paroli",,,review,“Beginners who cannot speak fluently”; no accent variety specified.
+"Mi naskiĝis kaj pasigis plej grandan parton de mia vivo en Katalunio, tiel do mia akĉento plej probable estas influata de la sonoj uzataj en la kataluna lingvo.",epo-esp,epo-esp-cat,proposed,Born and spent most of life in Catalonia; accent likely influenced by Catalan sounds.
+Neutrala Kaj iomete rapida,,,review,“Neutral and a little fast”; no geographic variety specified.
+Pola,epo-pol,,proposed,Polish accent/influence.
+sotaque de esperanto braziliano,epo-bra,,proposed,Brazilian Esperanto accent.
+"United States, primarily tapped rhotic, mostly stress-timed",epo-usa,,proposed,United States; primarily tapped rhotic and mostly stress-timed.
+Usonano,epo-usa,,proposed,American speaker/accent influence.

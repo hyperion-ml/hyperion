@@ -64,12 +64,13 @@ class LibriSpeechDataPrep(DataPrep):
                 "train-clean-100",
                 "train-clean-360",
                 "train-other",
+                "train-other-500",
                 "dev-clean",
                 "dev-other",
                 "test-clean",
                 "test-other",
             ],
-            help="""if we prepare the data for ["train-clean-100", "train-clean-360", "train-other", "dev-clean", "dev-other", "test-clean", "test-other"]""",
+            help="""if we prepare the data for a standard LibriSpeech split""",
             required=True,
         )
 
@@ -85,6 +86,16 @@ class LibriSpeechDataPrep(DataPrep):
             return docs_dir
         else:
             return self.corpus_dir
+
+    @staticmethod
+    def _metadata_subset(subset: str) -> str:
+        """Map the corpus directory name to its SPEAKERS.TXT subset label."""
+        return "train-other-500" if subset == "train-other" else subset
+
+    def _corpus_subset_dir(self) -> Path:
+        """Resolve legacy and standard names to the corpus directory."""
+        subset = "train-other-500" if self.subset == "train-other" else self.subset
+        return self.corpus_dir / subset
 
     def _get_spks_metadata(self) -> pd.DataFrame:
         """
@@ -121,7 +132,7 @@ class LibriSpeechDataPrep(DataPrep):
         df2.drop(columns=["d1", "d2"], inplace=True)
         df = pd.concat([df, df2], ignore_index=True)
         df["id"] = df["id"].apply(lambda x: f"libri-{x}")
-        df = df.loc[df["subset"] == self.subset]
+        df = df.loc[df["subset"] == self._metadata_subset(self.subset)]
         df["gender"] = df["gender"].apply(lambda x: x.lower())
         df.drop(columns=["subset", "min", "name"], inplace=True)
         return df
@@ -199,7 +210,7 @@ class LibriSpeechDataPrep(DataPrep):
         df_trans["id"] = df_trans["id"].apply(lambda x: f"librispeech-{x}")
         return df_trans
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Executes the full LibriSpeech preparation pipeline:
         - Loads audio files and metadata (speakers, chapters, books, transcripts)
@@ -217,7 +228,7 @@ class LibriSpeechDataPrep(DataPrep):
         df_spks = self._get_spks_metadata()
         df_books, df_chapters = self._get_chapters_metadata()
 
-        rec_dir = self.corpus_dir / self.subset
+        rec_dir = self._corpus_subset_dir()
         logging.info("searching audio files in %s", str(rec_dir))
         rec_files = list(rec_dir.glob("**/*.flac"))
         if not rec_files:

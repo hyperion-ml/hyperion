@@ -119,7 +119,6 @@ autodoc_mock_imports = [
     "librosa",
     "langcodes",
     "onnxruntime",
-    "regex",
     "transformers",
     "datasets",
     "einops",

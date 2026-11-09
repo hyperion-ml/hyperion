@@ -46,9 +46,11 @@ Speech-quality and profile evaluators
    :members: __call__, add_class_args
 
 DNSMOS retrieves or consumes ONNX checkpoints and scores mono audio after
-resampling to 16 kHz. UTMOS v2 uses its external runtime and a temporary audio
-directory. VoxProfile evaluator subclasses run an externally supplied PyTorch
-model on bounded-length 16 kHz chunks. These scores are model outputs, not a
+resampling to 16 kHz. UTMOS v2 uses its external runtime, scores clips longer
+than three seconds over non-overlapping windows, and averages window scores.
+Its maximum inference batch size is configurable. VoxProfile evaluator
+subclasses run an externally supplied PyTorch model on bounded-length 16 kHz
+chunks. These scores are model outputs, not a
 replacement for a task-appropriate human evaluation. Keep model assets,
 licenses, cache locations, optional runtime versions, and device settings in
 the evaluation record.

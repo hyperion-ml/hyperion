@@ -51,6 +51,22 @@ class DataPrep:
         super().__init_subclass__(**kwargs)
         cls.registry[cls.dataset_name()] = cls
 
+    def prepare(self) -> None:
+        """Prepare the dataset and mark successful completion in ``output_dir``.
+
+        Remove any stale marker before starting so a failed rerun cannot appear
+        complete. This method always runs preparation; recipes may skip calls
+        when ``output_dir/.done`` already exists.
+        """
+        done_file = self.output_dir / ".done"
+        done_file.unlink(missing_ok=True)
+        self._prepare()
+        done_file.touch()
+
+    def _prepare(self) -> None:
+        """Implement corpus-specific preparation and save all dataset outputs."""
+        raise NotImplementedError
+
     @staticmethod
     def dataset_name() -> str:
         """Returns a unique identifier for the dataset."""

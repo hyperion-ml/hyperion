@@ -155,9 +155,9 @@ translate, or modify an input file unless the caller writes the returned text.
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 :class:`hyperion.text_norm.EnglishTextNormalizer` adds supported English text
-rules. :class:`hyperion.text_norm.EnglishNumberNormalizer` converts recognized
+rules. :class:`hyperion.text_norm.EnglishWordToDigitsNumberNormalizer` converts recognized
 written/numeric number expressions to normalized Arabic-number forms;
-:class:`hyperion.text_norm.EnglishReverseNumberNormalizer` performs the reverse
+:class:`hyperion.text_norm.EnglishDigitsToWordsNumberNormalizer` performs the reverse
 direction where supported. ``SpellingNormalizer`` applies configured spelling
 normalizations.
 

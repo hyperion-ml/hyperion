@@ -158,7 +158,7 @@ class LDC2025E05DataPrep(DataPrep):
             "source_type": sources,
         }
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Runs the full LDC2025E05 preparation pipeline:
         - Loads and parses segment metadata.

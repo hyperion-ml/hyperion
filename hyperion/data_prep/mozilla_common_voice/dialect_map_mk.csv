@@ -1,0 +1,56 @@
+accents,dialect,dialect_detail,status,notes
+Closest to the standard macedonian language (Veles),mkd-mkd,mkd-mkd-veles,mapped,"Veles variety, identified as closest to standard Macedonian."
+Literaturen makedonski.,mkd-mkd,,mapped,Standard/literary Macedonian; no regional detail specified.
+Literaturen makedonski|Codified Macedonian language,mkd-mkd,,mapped,Standard/literary Macedonian; no regional detail specified.
+Prilep,mkd-mkd,mkd-mkd-prilep,mapped,Prilep variety.
+Skopje,mkd-mkd,mkd-mkd-skopje,mapped,"Skopje variety; accompanying standard, voice-quality, or background wording does not identify another region."
+Skopje accent,mkd-mkd,mkd-mkd-skopje,mapped,"Skopje variety; accompanying standard, voice-quality, or background wording does not identify another region."
+Skopje|Native,mkd-mkd,mkd-mkd-skopje,mapped,"Skopje variety; accompanying standard, voice-quality, or background wording does not identify another region."
+skopski,mkd-mkd,mkd-mkd-skopje,mapped,"Skopje variety; accompanying standard, voice-quality, or background wording does not identify another region."
+"Skopski, star",mkd-mkd,mkd-mkd-skopje,mapped,"Skopje variety; accompanying standard, voice-quality, or background wording does not identify another region."
+Standarden,mkd-mkd,,mapped,Standard/literary Macedonian; no regional detail specified.
+Tikveski,mkd-mkd,mkd-mkd-tikvesh,mapped,Tikveš variety.
+"Акцент, првиот казик ѓи беше хрватски",,,review,"First language was Croatian; background information, not a Macedonian regional accent."
+Акцентот е според правописот на македонски јазик,,,review,Accent follows Macedonian orthography; no regional variety identified.
+битолск-демирхисарски,mkd-mkd,mkd-mkd-bitola-demir-hisar,mapped,Bitola–Demir Hisar variety.
+Битолски дијалект,mkd-mkd,mkd-mkd-bitola,mapped,Bitola dialect.
+Битолски|Стандарден|Југо-западен,mkd-mkd,mkd-mkd-bitola,mapped,"Bitola, standard, and southwestern descriptors; Bitola is the specific variety named."
+Благо интониран,,,review,"Mildly intoned; voice description, not a regional variety."
+"Во формален контекст говорам на стандарден/литературен македонски јазик (на пр., кога предавам/објаснувам на студентите или општо во академска средина). Во неформален конетекст говорам на скопски дијалект (на пр., во разговор со пријатели).",mkd-mkd,mkd-mkd-skopje,mapped,"Skopje variety; accompanying standard, voice-quality, or background wording does not identify another region."
+Говорам литературно македонски,mkd-mkd,,mapped,Standard/literary Macedonian; no regional detail specified.
+Делумно Охридски,mkd-mkd,mkd-mkd-ohrid,mapped,Partly Ohrid variety.
+западен,mkd-mkd,mkd-mkd-west-macedonian,mapped,Broad Western Macedonian variety.
+Западномакедонски,mkd-mkd,mkd-mkd-west-macedonian,mapped,Broad Western Macedonian variety.
+Кавадаречки,mkd-mkd,mkd-mkd-kavadarci,mapped,Kavadarci variety.
+Кумановски,mkd-mkd,mkd-mkd-kumanovo,mapped,Kumanovo variety.
+литературен,mkd-mkd,,mapped,Standard/literary Macedonian; no regional detail specified.
+литературен акцент,mkd-mkd,,mapped,Standard/literary Macedonian; no regional detail specified.
+литературен македонски,mkd-mkd,,mapped,Standard/literary Macedonian; no regional detail specified.
+Литературен македонски со можни примеси на велешки акцент,mkd-mkd,mkd-mkd-veles,mapped,Literary Macedonian with possible Veles influence.
+Литературен македонски јазик,mkd-mkd,,mapped,Standard/literary Macedonian; no regional detail specified.
+"Литературен македонски, со благ скопски нагласок",mkd-mkd,mkd-mkd-skopje,mapped,"Skopje variety; accompanying standard, voice-quality, or background wording does not identify another region."
+Литературен јазик со примеси на велешки и скопски дијалект.,,,review,Literary speech with mixed Veles and Skopje influences; no single regional detail assigned.
+литературен|правилен,mkd-mkd,,mapped,Standard/literary Macedonian; no regional detail specified.
+"Македонец роден во Македонија а живее во Америка од своја 26та година, веќе 20 години е во Америка",,,review,Background information only; no specific regional variety identified.
+мешавина од скопски и литературно,mkd-mkd,mkd-mkd-skopje,mapped,"Skopje variety; accompanying standard, voice-quality, or background wording does not identify another region."
+Мешан - источен со југоисточен дијалект со примеси на човек кој живеел во странство долго време,,,review,Mixed eastern and southeastern varieties with foreign residence influence; no single region assigned.
+Мешан источен и југосточен акцент,,,review,Mixed eastern and southeastern accents; no single region assigned.
+Охридски,mkd-mkd,mkd-mkd-ohrid,mapped,Ohrid variety.
+"Охридски, централно македонски, чист за разбирање со правилно акцентирање",mkd-mkd,mkd-mkd-ohrid,mapped,Ohrid and central Macedonian; the specific Ohrid variety is named.
+"Просечен, не многу музикален.",,,review,"“Average, not very melodic”; voice description, not a regional variety."
+"Родена во Струга, живеев во Битола, па сега во Скопје. Во зависност од тоа каде се наоѓам го бирам дијалектот. Другарите ми викаат дека зборувам македонски есперанто, проценете самите",,,review,Reports using different dialects depending on location; no single stable variety assigned.
+Свети Николски,mkd-mkd,mkd-mkd-sveti-nikole,mapped,Sveti Nikole variety.
+Скопски,mkd-mkd,mkd-mkd-skopje,mapped,"Skopje variety; accompanying standard, voice-quality, or background wording does not identify another region."
+Скопски и литературен македонски акцент,mkd-mkd,mkd-mkd-skopje,mapped,"Skopje variety; accompanying standard, voice-quality, or background wording does not identify another region."
+Скопски|Битолски,,,review,Mixed Skopje and Bitola varieties; no single dominant variety identified.
+Скопски|литературен,mkd-mkd,mkd-mkd-skopje,mapped,"Skopje variety; accompanying standard, voice-quality, or background wording does not identify another region."
+Скопски|Назален,mkd-mkd,mkd-mkd-skopje,mapped,"Skopje variety; accompanying standard, voice-quality, or background wording does not identify another region."
+Скопски|Чист,mkd-mkd,mkd-mkd-skopje,mapped,"Skopje variety; accompanying standard, voice-quality, or background wording does not identify another region."
+Скопско говорно подрачје,mkd-mkd,mkd-mkd-skopje,mapped,"Skopje variety; accompanying standard, voice-quality, or background wording does not identify another region."
+"Скопје, живеење во странство со честа посета на Скопје",mkd-mkd,mkd-mkd-skopje,mapped,"Skopje variety; accompanying standard, voice-quality, or background wording does not identify another region."
+Стандарден,mkd-mkd,,mapped,Standard/literary Macedonian; no regional detail specified.
+Тетовски дијалект,mkd-mkd,mkd-mkd-tetovo,mapped,Tetovo dialect.
+Тиквешки,mkd-mkd,mkd-mkd-tikvesh,mapped,Tikveš variety.
+Типичен скопски акцент,mkd-mkd,mkd-mkd-skopje,mapped,"Skopje variety; accompanying standard, voice-quality, or background wording does not identify another region."
+Централна Македонија,mkd-mkd,,mapped,Broad central region; no specific local variety identified.
+Централно-западен|Чист,mkd-mkd,mkd-mkd-central-western,mapped,Central-western variety; “clear” is a voice-quality description.

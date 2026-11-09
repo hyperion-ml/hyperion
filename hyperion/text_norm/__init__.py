@@ -3,5 +3,116 @@ Copyright 2025 Johns Hopkins University  (Author: Jesus Villalba)
 Apache 2.0  (http://www.apache.org/licenses/LICENSE-2.0)
 """
 
+from .afrikaans_text_normalizer import AfrikaansTextNormalizer
+from .albanian_text_normalizer import AlbanianTextNormalizer
+from .amharic_text_normalizer import AmharicTextNormalizer
+from .arabic_text_normalizer import ArabicTextNormalizer
+from .armenian_text_normalizer import ArmenianTextNormalizer
+from .assamese_text_normalizer import AssameseTextNormalizer
+from .azerbaijani_text_normalizer import AzerbaijaniTextNormalizer
+from .base_number_normalizer import (
+    BaseNumberNormalizer,
+    CharacterToDigitsNumberNormalizer,
+    DigitsToWordsNumberNormalizer,
+    WordToDigitsNumberNormalizer,
+    WordTokenToDigitsNumberNormalizer,
+)
+from .bashkir_text_normalizer import BashkirTextNormalizer
+from .basque_text_normalizer import BasqueTextNormalizer
+from .belarusian_text_normalizer import BelarusianTextNormalizer
+from .bengali_text_normalizer import BengaliTextNormalizer
+from .bosnian_text_normalizer import BosnianTextNormalizer
+from .breton_text_normalizer import BretonTextNormalizer
+from .bulgarian_text_normalizer import BulgarianTextNormalizer
+from .burmese_text_normalizer import BurmeseTextNormalizer
+from .catalan_text_normalizer import CatalanTextNormalizer
+from .chinese_text_normalizer import ChineseTextNormalizer
+from .croatian_text_normalizer import CroatianTextNormalizer
+from .czech_text_normalizer import CzechTextNormalizer
+from .danish_text_normalizer import DanishTextNormalizer
+from .dutch_text_normalizer import DutchTextNormalizer
 from .english_text_normalizer import EnglishTextNormalizer
+from .estonian_text_normalizer import EstonianTextNormalizer
+from .faroese_text_normalizer import FaroeseTextNormalizer
+from .finnish_text_normalizer import FinnishTextNormalizer
+from .french_text_normalizer import FrenchTextNormalizer
+from .galician_text_normalizer import GalicianTextNormalizer
+from .georgian_text_normalizer import GeorgianTextNormalizer
+from .german_text_normalizer import GermanTextNormalizer
+from .greek_text_normalizer import GreekTextNormalizer
+from .gujarati_text_normalizer import GujaratiTextNormalizer
+from .haitian_creole_text_normalizer import HaitianCreoleTextNormalizer
+from .hausa_text_normalizer import HausaTextNormalizer
+from .hawaiian_text_normalizer import HawaiianTextNormalizer
+from .hebrew_text_normalizer import HebrewTextNormalizer
+from .hindi_text_normalizer import HindiTextNormalizer
+from .hungarian_text_normalizer import HungarianTextNormalizer
+from .icelandic_text_normalizer import IcelandicTextNormalizer
+from .indonesian_text_normalizer import IndonesianTextNormalizer
+from .italian_text_normalizer import ItalianTextNormalizer
+from .japanese_text_normalizer import JapaneseTextNormalizer
+from .javanese_text_normalizer import JavaneseTextNormalizer
+from .kannada_text_normalizer import KannadaTextNormalizer
+from .kazakh_text_normalizer import KazakhTextNormalizer
+from .khmer_text_normalizer import KhmerTextNormalizer
+from .korean_text_normalizer import KoreanTextNormalizer
+from .lao_text_normalizer import LaoTextNormalizer
+from .latin_text_normalizer import LatinTextNormalizer
+from .latvian_text_normalizer import LatvianTextNormalizer
+from .lingala_text_normalizer import LingalaTextNormalizer
+from .lithuanian_text_normalizer import LithuanianTextNormalizer
+from .luxembourgish_text_normalizer import LuxembourgishTextNormalizer
+from .macedonian_text_normalizer import MacedonianTextNormalizer
+from .malagasy_text_normalizer import MalagasyTextNormalizer
+from .malay_text_normalizer import MalayTextNormalizer
+from .malayalam_text_normalizer import MalayalamTextNormalizer
+from .maltese_text_normalizer import MalteseTextNormalizer
+from .maori_text_normalizer import MaoriTextNormalizer
+from .marathi_text_normalizer import MarathiTextNormalizer
+from .mongolian_text_normalizer import MongolianTextNormalizer
+from .nepali_text_normalizer import NepaliTextNormalizer
+from .norwegian_text_normalizer import (
+    NnoTextNormalizer,
+    NobTextNormalizer,
+    NorwegianTextNormalizer,
+)
+from .occitan_text_normalizer import OccitanTextNormalizer
+from .pashto_text_normalizer import PashtoTextNormalizer
+from .persian_text_normalizer import PersianTextNormalizer
+from .polish_text_normalizer import PolishTextNormalizer
+from .portuguese_text_normalizer import PortugueseTextNormalizer
+from .punjabi_text_normalizer import PunjabiTextNormalizer
+from .romanian_text_normalizer import RomanianTextNormalizer
+from .russian_text_normalizer import RussianTextNormalizer
+from .sanskrit_text_normalizer import SanskritTextNormalizer
+from .serbian_text_normalizer import SerbianTextNormalizer
+from .shona_text_normalizer import ShonaTextNormalizer
+from .sindhi_text_normalizer import SindhiTextNormalizer
+from .sinhala_text_normalizer import SinhalaTextNormalizer
+from .slovak_text_normalizer import SlovakTextNormalizer
+from .slovenian_text_normalizer import SlovenianTextNormalizer
+from .somali_text_normalizer import SomaliTextNormalizer
+from .spanish_text_normalizer import SpanishTextNormalizer
+from .sundanese_text_normalizer import SundaneseTextNormalizer
+from .swahili_text_normalizer import SwahiliTextNormalizer
+from .swedish_text_normalizer import SwedishTextNormalizer
+from .tagalog_text_normalizer import TagalogTextNormalizer
+from .tajik_text_normalizer import TajikTextNormalizer
+from .tamil_text_normalizer import TamilTextNormalizer
+from .tatar_text_normalizer import TatarTextNormalizer
+from .telugu_text_normalizer import TeluguTextNormalizer
 from .text_normalizer import BasicTextNormalizer
+from .thai_text_normalizer import ThaiTextNormalizer
+from .tibetan_text_normalizer import TibetanTextNormalizer
+from .turkish_text_normalizer import TurkishTextNormalizer
+from .turkmen_text_normalizer import TurkmenTextNormalizer
+from .ukrainian_text_normalizer import UkrainianTextNormalizer
+from .urdu_text_normalizer import UrduTextNormalizer
+from .uzbek_text_normalizer import UzbekTextNormalizer
+from .vietnamese_text_normalizer import VietnameseTextNormalizer
+from .welsh_text_normalizer import WelshTextNormalizer
+from .yiddish_text_normalizer import YiddishTextNormalizer
+from .yoruba_text_normalizer import YorubaTextNormalizer
+
+from .text_normalizer_factory import TextNormalizerFactory  # isort: skip
+from .multilingual_text_normalizer import MultilingualTextNormalizer  # isort: skip

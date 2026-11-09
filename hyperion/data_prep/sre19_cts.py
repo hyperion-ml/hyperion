@@ -27,7 +27,7 @@ class SRE19CTSDataPrep(DataPrep):
 
     Attributes:
         corpus_dir (PathLike): Root directory of the dataset.
-        partition (str): One of 'enrollment', 'test', or 'unlabeled'.
+        partition (str): One of 'enrollment' or 'test'.
         output_dir (PathLike): Directory where the prepared dataset is saved.
         use_kaldi_ids (bool): If True, use Kaldi-style IDs (<speaker>-<segment>).
         target_sample_freq (Optional[int]): Resample recordings to this frequency (Hz).
@@ -47,6 +47,11 @@ class SRE19CTSDataPrep(DataPrep):
             corpus_dir, output_dir, use_kaldi_ids, target_sample_freq, num_threads
         )
 
+        if partition not in ["enrollment", "test"]:
+            raise ValueError(
+                "SRE19 CTS supports only the enrollment and test partitions; "
+                "the corpus does not contain an unlabeled partition."
+            )
         self.partition = partition
         # self.use_ldc_langs = use_ldc_langs
 
@@ -61,8 +66,8 @@ class SRE19CTSDataPrep(DataPrep):
         DataPrep.add_class_args(parser)
         parser.add_argument(
             "--partition",
-            choices=["unlabeled", "enrollment", "test"],
-            help="""sre19 trial side in [unlabeled, enroll, test]""",
+            choices=["enrollment", "test"],
+            help="""SRE19 CTS partition: enrollment or test""",
             required=True,
         )
         # parser.add_argument(
@@ -96,6 +101,11 @@ class SRE19CTSDataPrep(DataPrep):
             inplace=True,
         )
         df_segs = df_segs.loc[(df_segs["partition"] == self.partition)]
+        if df_segs.empty:
+            raise ValueError(
+                f"No SRE19 CTS segments found for partition {self.partition!r} "
+                f"in {segments_file}."
+            )
 
         df_segs["gender"] = df_segs["gender"].apply(
             lambda x: "m" if x == "male" else "f"
@@ -270,7 +280,7 @@ class SRE19CTSDataPrep(DataPrep):
 
         return trials
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Executes the full SRE19 CTS preparation pipeline:
         - Loads metadata

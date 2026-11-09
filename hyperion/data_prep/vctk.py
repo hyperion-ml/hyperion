@@ -5,6 +5,7 @@ Apache 2.0  (http://www.apache.org/licenses/LICENSE-2.0)
 
 import glob
 import logging
+import re
 from pathlib import Path
 from typing import Optional
 
@@ -17,14 +18,88 @@ from ..utils.misc import PathLike
 from ..utils.scp_list import SCPList
 from .data_prep import DataPrep
 
+_VCTK_DIALECTS = {
+    "english": "eng-gbr",
+    "englishse": "eng-gbr",
+    "englishsurrey": "eng-gbr",
+    "scottish": "eng-gbr",
+    "welsh": "eng-gbr",
+    "northernirish": "eng-gbr",
+    "irish": "eng-irl",
+    "american": "eng-usa",
+    "canadian": "eng-can",
+    "australian": "eng-aus",
+    "newzealand": "eng-nzl",
+    "southafrican": "eng-zaf",
+    "indian": "eng-ind",
+}
+
+_VCTK_REGION_DETAILS = {
+    ("english", "birmingham"): "eng-gbr-midlands",
+    ("english", "cheshire"): "eng-gbr-cheshire",
+    ("english", "cumbria"): "eng-gbr-cumbria",
+    ("english", "essex"): "eng-gbr-southeast-england",
+    ("english", "leicester"): "eng-gbr-east-midlands",
+    ("english", "london"): "eng-gbr-london",
+    ("english", "manchester"): "eng-gbr-manchester",
+    ("english", "ne-england"): "eng-gbr-north-england",
+    ("english", "newcastle"): "eng-gbr-tyneside",
+    ("english", "nottingham"): "eng-gbr-nottinghamshire",
+    ("english", "oxford"): "eng-gbr-midlands",
+    ("english", "sw-england"): "eng-gbr-west-country",
+    ("english", "southern-england"): "eng-gbr-south-england",
+    ("english", "staffordshire"): "eng-gbr-midlands",
+    ("english", "stockton-on-tees"): "eng-gbr-north-england",
+    ("english", "suffolk"): "eng-gbr-east-anglia",
+    ("english", "surrey"): "eng-gbr-surrey",
+    ("english", "york"): "eng-gbr-yorkshire",
+    ("english", "yorkshire"): "eng-gbr-yorkshire",
+    ("englishse", "england"): "eng-gbr-southeast-england",
+    ("englishsurrey", ""): "eng-gbr-surrey",
+    ("scottish", ""): "eng-gbr-scotland",
+    ("welsh", "cardiff"): "eng-gbr-wales",
+    ("northernirish", "belfast"): "eng-gbr-belfast",
+    ("northernirish", "derry"): "eng-gbr-northern-ireland",
+    ("irish", "county-down"): "eng-gbr-northern-ireland",
+    ("american", "alabama"): "eng-usa-alabama",
+    ("american", "california"): "eng-usa-california",
+    ("american", "chicago"): "eng-usa-chicago",
+    ("american", "florida"): "eng-usa-florida",
+    ("american", "indiana"): "eng-usa-indiana",
+    ("american", "iowa"): "eng-usa-midwest",
+    ("american", "new-england"): "eng-usa-new-england",
+    ("american", "new-jersey"): "eng-usa-new-jersey",
+    ("american", "new-york"): "eng-usa-new-york",
+    ("american", "north-carolina"): "eng-usa-north-carolina",
+    ("american", "ohio"): "eng-usa-ohio",
+    ("american", "pennsylvania"): "eng-usa-pennsylvania",
+    ("american", "philadelphia"): "eng-usa-philadelphia",
+    ("american", "san-francisco"): "eng-usa-san-francisco-bay-area",
+    ("american", "tennessee"): "eng-usa-south",
+    ("american", "napa"): "eng-usa-california",
+    ("canadian", "alberta"): "eng-can-western-canada",
+    ("canadian", "hamilton"): "eng-can-ontario",
+    ("canadian", "ontario"): "eng-can-ontario",
+    ("canadian", "toronto"): "eng-can-toronto",
+}
+
+
+def _normalize_region(region: Optional[str]) -> str:
+    """Normalize VCTK region names for dialect-detail lookup."""
+    if not region:
+        return ""
+    region = re.sub(r"(?<=[A-Z])(?=[A-Z][a-z])", "-", region.strip())
+    region = re.sub(r"(?<=[a-z])(?=[A-Z])", "-", region.strip())
+    return re.sub(r"[^a-z0-9]+", "-", region.lower()).strip("-")
+
 
 class VCTKDataPrep(DataPrep):
     """
     Data preparation class for the VCTK dataset.
 
     Converts the raw VCTK corpus into structured metadata tables for training and evaluation,
-    including speaker information, audio segment durations, language/dialect/region metadata,
-    and text transcripts.
+    including speaker information, audio segment durations, text transcripts, and
+    language, dialect, and dialect-detail metadata.
 
     Attributes:
         corpus_dir (PathLike): Path to the base VCTK directory.
@@ -61,7 +136,7 @@ class VCTKDataPrep(DataPrep):
 
         Returns:
             pd.DataFrame: DataFrame containing speaker attributes including gender,
-            accent, dialect, region, and country codes.
+            accent, dialect, dialect detail, region, and country codes.
         """
 
         file_path = self.corpus_dir / "speaker-info.txt"
@@ -116,25 +191,17 @@ class VCTKDataPrep(DataPrep):
         )
         df["id"] = df["id"].apply(lambda x: f"vctk-{x}")
         df["language"] = "eng"
+        region_keys = df["region"].map(_normalize_region)
         df["accent"] = df["accent"].apply(lambda x: x.lower())
         df["region"] = df["region"].apply(lambda x: x.lower() if x else None)
-        df["country"] = df["accent"].apply(
-            lambda x: (
-                "gbr"
-                if x
-                in [
-                    "english",
-                    "englishse",
-                    "englishsurrey",
-                    "scottish",
-                    "welsh",
-                    "northernirish",
-                ]
-                else x
-            )
-        )
-        df["country"] = df["country"].replace(
+        df["country"] = df["accent"].map(
             {
+                "english": "gbr",
+                "englishse": "gbr",
+                "englishsurrey": "gbr",
+                "scottish": "gbr",
+                "welsh": "gbr",
+                "northernirish": "gbr",
                 "irish": "irl",
                 "american": "usa",
                 "canadian": "can",
@@ -144,26 +211,17 @@ class VCTKDataPrep(DataPrep):
                 "indian": "ind",
             }
         )
-        df["dialect"] = df["accent"].apply(
-            lambda x: (
-                "eng-gbr"
-                if x in ["english", "englishse", "englishsurrey", "scottish", "welsh"]
-                else x
+        county_down = (df["accent"] == "irish") & (region_keys == "county-down")
+        df.loc[county_down, "country"] = "gbr"
+
+        df["dialect"] = df["accent"].map(_VCTK_DIALECTS)
+        df.loc[county_down, "dialect"] = "eng-gbr"
+        df["dialect_detail"] = [
+            _VCTK_REGION_DETAILS.get(
+                (accent, region), "eng-gbr-scotland" if accent == "scottish" else pd.NA
             )
-        )
-        df["dialect"] = df["dialect"].apply(
-            lambda x: "eng-irl" if x in ["irish", "northernirish"] else x
-        )
-        df["dialect"] = df["dialect"].replace(
-            {
-                "canadian": "eng-can",
-                "american": "eng-usa",
-                "australian": "eng-aus",
-                "newzealand": "eng-nzl",
-                "southafrican": "eng-zaf",
-                "indian": "eng-ind",
-            }
-        )
+            for accent, region in zip(df["accent"], region_keys)
+        ]
         df["gender"] = df["gender"].apply(lambda x: x.lower())
 
         return df
@@ -198,7 +256,7 @@ class VCTKDataPrep(DataPrep):
         df_trans = pd.DataFrame({"id": ids, "transcript": trans})
         return df_trans
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Runs the full data preparation pipeline for VCTK:
         - Loads speaker metadata and transcripts
@@ -264,6 +322,8 @@ class VCTKDataPrep(DataPrep):
         languages = ClassInfo(pd.DataFrame({"id": ["eng"]}))
         dialects = np.sort(df_spks["dialect"].dropna().unique())
         dialects = ClassInfo(pd.DataFrame({"id": dialects}))
+        dialect_details = np.sort(df_spks["dialect_detail"].dropna().unique())
+        dialect_details = ClassInfo(pd.DataFrame({"id": dialect_details}))
         accents = np.sort(df_spks["accent"].dropna().unique())
         accents = ClassInfo(pd.DataFrame({"id": accents}))
         regions = np.sort(df_spks["region"].dropna().unique())
@@ -275,6 +335,7 @@ class VCTKDataPrep(DataPrep):
             "speaker": speakers,
             "language": languages,
             "dialect": dialects,
+            "dialect_detail": dialect_details,
             "accent": accents,
             "region": regions,
             "country": countries,

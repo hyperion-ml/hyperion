@@ -70,7 +70,7 @@ class RIRSDataPrep(DataPrep):
         """
         DataPrep.add_class_args(parser)
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Executes the full RIRS preparation pipeline:
         - Loads file list from rir_list or recursively finds all .wav files

@@ -767,7 +767,10 @@ class InfoTable:
         else:
             _, idx1 = split_list_group_by_key(self.df[group_by], idx, num_parts)
 
-        df = self.df.iloc[idx1]
+        # A split table is often updated by evaluators with per-row metrics.
+        # Own the selected data so those writes cannot target a view of the
+        # original table (which triggers pandas SettingWithCopyWarning).
+        df = self.df.iloc[idx1].copy()
         return self.__class__(df)
 
     @classmethod

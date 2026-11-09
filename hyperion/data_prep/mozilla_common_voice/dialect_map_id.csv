@@ -1,0 +1,27 @@
+accents,dialect,dialect_detail,status,notes
+A native from Jakarta,ind-idn,ind-idn-jakarta,mapped,
+Betawi,ind-idn,ind-idn-bew,mapped,
+Celat,,,review,Unclear description; no accent label assigned.
+Central Java,ind-idn,ind-idn-central-java,mapped,
+gaul,,,review,"Describes informal/slang style, not a regional accent."
+indonesian sundanese,ind-idn,ind-idn-sun,mapped,
+Indonesian|Balinese,ind-idn,ind-idn-ban,mapped,
+Indonesian|Jakarta,ind-idn,ind-idn-jakarta,mapped,
+Jakartan Standard,ind-idn,ind-idn-jakarta,mapped,
+Javanese,ind-idn,ind-idn-jav,mapped,
+Javanese|Arabic,,,review,Ambiguous mixture; no single influence selected.
+Javanese|Balinese,,,review,Multiple regional-language influences; left unmapped.
+Javanese|general bahasa indonesia,ind-idn,ind-idn-jav,mapped,
+Javanese|medhok|East java,ind-idn,ind-idn-east-java,mapped,
+Javanese|sundanese,,,review,Multiple regional-language influences; left unmapped.
+jawa,ind-idn,ind-idn-jav,mapped,
+Jawa Tengah,ind-idn,ind-idn-central-java,mapped,
+Jawa Tengah|medhok|surakarta|tionghoa|bindeng,ind-idn,ind-idn-surakarta,mapped,
+jawa|Indonesia|Fasih,ind-idn,ind-idn-jav,mapped,
+jawa|It's kind of the essensial of Javanese language,ind-idn,ind-idn-jav,mapped,
+jawa|Ngapak,ind-idn,ind-idn-ngapak,mapped,
+KBBI,,,review,Refers to the Indonesian dictionary; not an accent description.
+Medan,ind-idn,ind-idn-medan,mapped,
+"normal conversation indonesia, male",,,review,Conversational style and speaker description; no region identified.
+rhotachism with east sumateran accent,,,review,East Sumatran accent is underspecified; rhotacism is a speech characteristic.
+tegal,ind-idn,ind-idn-tegal,mapped,

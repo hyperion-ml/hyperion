@@ -42,6 +42,35 @@ The project defines optional extras to pin specific
 Other available extras are ``torch24``, ``torch25``, ``torch26``, ``torch27``,
 ``torch28``, ``torch29``.
 
+ONNX Runtime GPU defaults to the latest PyPI release, which uses CUDA 13 in
+current releases. On CUDA 12.2/12.4 nodes, select the compatible CUDA 12 build
+with the ``onnx-cuda12`` extra (ONNX Runtime 1.20.2):
+
+.. code-block:: bash
+
+   pip install -e .[onnx-cuda12]
+
+The ``onnx-cuda12`` extra pins ONNX Runtime to 1.20.2 while satisfying the
+project's minimum ONNX Runtime version. Use this extra instead of the default
+runtime selection when installing on CUDA 12 nodes.
+CUDA 13 requires an NVIDIA driver version 580 or newer and does not support
+Pascal GPUs such as the GTX 1080; those systems must use the CUDA 12 extra.
+
+ONNX Runtime must be able to locate CUDA and cuDNN shared libraries at process
+startup. When these libraries are supplied by PyTorch's pip packages, add
+their directories to ``LD_LIBRARY_PATH`` after activating the environment:
+
+.. code-block:: bash
+
+   nvidia_lib_dirs=$(python -c 'import site; from pathlib import Path; dirs = [p for s in site.getsitepackages() for p in Path(s, "nvidia").glob("*/lib")]; print(":".join(map(str, dirs)))')
+   export LD_LIBRARY_PATH="${nvidia_lib_dirs}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+   unset nvidia_lib_dirs
+
+If CUDA or cuDNN is installed outside the Python environment, add its
+``lib64``/``lib`` directory to ``LD_LIBRARY_PATH`` as well. Set this variable
+in the shell or job script before launching Hyperion; changing it after Python
+starts does not update the dynamic linker's search path for that process.
+
 CUDA wheel examples (from README)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -50,16 +79,16 @@ Valid install commands by CUDA/PyTorch combo include:
 .. code-block:: bash
 
    pip install --extra-index-url https://download.pytorch.org/whl/cu130 -e .[torch29]
-   pip install --extra-index-url https://download.pytorch.org/whl/cu128 -e .[torch29]
-   pip install --extra-index-url https://download.pytorch.org/whl/cu126 -e .[torch29]
-   pip install --extra-index-url https://download.pytorch.org/whl/cu129 -e .[torch28]
-   pip install --extra-index-url https://download.pytorch.org/whl/cu128 -e .[torch28]
-   pip install --extra-index-url https://download.pytorch.org/whl/cu126 -e .[torch28]
-   pip install --extra-index-url https://download.pytorch.org/whl/cu128 -e .[torch27]
-   pip install --extra-index-url https://download.pytorch.org/whl/cu126 -e .[torch27]
-   pip install --extra-index-url https://download.pytorch.org/whl/cu124 -e .[torch26]
-   pip install --extra-index-url https://download.pytorch.org/whl/cu121 -e .[torch25]
-   pip install --extra-index-url https://download.pytorch.org/whl/cu121 -e .[torch24]
+   pip install --extra-index-url https://download.pytorch.org/whl/cu128 -e .[torch29,onnx-cuda12]
+   pip install --extra-index-url https://download.pytorch.org/whl/cu126 -e .[torch29,onnx-cuda12]
+   pip install --extra-index-url https://download.pytorch.org/whl/cu129 -e .[torch28,onnx-cuda12]
+   pip install --extra-index-url https://download.pytorch.org/whl/cu128 -e .[torch28,onnx-cuda12]
+   pip install --extra-index-url https://download.pytorch.org/whl/cu126 -e .[torch28,onnx-cuda12]
+   pip install --extra-index-url https://download.pytorch.org/whl/cu128 -e .[torch27,onnx-cuda12]
+   pip install --extra-index-url https://download.pytorch.org/whl/cu126 -e .[torch27,onnx-cuda12]
+   pip install --extra-index-url https://download.pytorch.org/whl/cu124 -e .[torch26,onnx-cuda12]
+   pip install --extra-index-url https://download.pytorch.org/whl/cu121 -e .[torch25,onnx-cuda12]
+   pip install --extra-index-url https://download.pytorch.org/whl/cu121 -e .[torch24,onnx-cuda12]
 
 VoxProfile extra
 ~~~~~~~~~~~~~~~~

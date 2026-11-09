@@ -80,7 +80,7 @@ class LibriLightDataPrep(DataPrep):
             required=True,
         )
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Executes the full LibriLight data preparation pipeline:
         - Discovers audio files in the given subset

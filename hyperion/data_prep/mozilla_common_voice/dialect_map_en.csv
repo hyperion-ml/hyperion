@@ -1,0 +1,870 @@
+accents,dialect,dialect_detail,status,notes
+2nd Language,,,review,No single country assigned.
+"2nd language, South African (first language Afrikaans)",eng-zaf,,proposed,
+"A bit country, not too far southern of a dialect, with obvious manners",,,review,No single country assigned.
+accents,,,review,No single country assigned.
+African Accent,,,review,No single country assigned.
+African-America,eng-usa,eng-usa-afr-am,proposed,African American community detail; takes precedence over regional detail.
+African Kenyan,eng-ken,,proposed,
+Afrikaans English,eng-zaf,,proposed,
+Alabama black American,eng-usa,eng-usa-afr-am,proposed,African American community detail; takes precedence over regional detail.
+Algeria|Algerian,eng-dza,,proposed,
+A'lo,,,review,No single country assigned.
+american,eng-usa,,proposed,
+american|American Southern English|Sounthern English,eng-usa,eng-usa-south,proposed,
+american english,eng-usa,,proposed,
+American English with Swedish accent,eng-usa,eng-usa-swe,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+American South East Georgia Dialect,eng-usa,eng-usa-georgia,review,"Several regional terms occur; proposed most-specific region needs review: georgia, southeast, south."
+american|Spanish,eng-usa,eng-usa-hispanic,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+"A mix - A Thai native, non-native English speaker, initially educated under British system in Thailand then later educated in the US",,,review,Mixed countries or residence narrative; primary accent requires review. No single country assigned.
+Angliche avec un accent franchouillard,eng-fra,,proposed,
+Arabic English,,,review,No single country assigned.
+Argentina,eng-arg,,proposed,
+Argentine English,eng-arg,,proposed,
+Argentinian English,eng-arg,,proposed,
+A Savage Texas Gentleman,eng-usa,eng-usa-texas,review,Country inferred from a named regional accent.
+Australian English,eng-aus,,proposed,
+Australian English|Canadian English,eng-aus,eng-aus-can,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Australian English|East Africa (Uganda),eng-aus,eng-aus-african,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Australian English|Educated Australian Accent,eng-aus,,proposed,
+Australian English|England English,eng-aus,eng-aus-gbr,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+"Australian English|England English|India and South Asia (India, Pakistan, Sri Lanka)",eng-aus,eng-aus-ind,proposed,Explicit mapping requested during review.
+Australian English|England English|Japanese,eng-aus,eng-aus-jpn,proposed,Explicit mapping requested during review.
+Australian English|England English|New Zealand English,eng-aus,eng-aus-nzl,proposed,Explicit mapping requested during review.
+Australian English|General Australian,eng-aus,,proposed,
+Australian English|Hong Kong English,eng-aus,eng-aus-hkg,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Australian English|Hybrid United States and Australian,eng-aus,eng-aus-usa,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Australian English|New Zealand English,eng-aus,eng-aus-nzl,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Australian English|Russian|Ukrainian,eng-aus,eng-aus-ukr,proposed,Explicit mapping requested during review.
+Australian English|Sydney - middle eastern seaboard Australian,eng-aus,eng-aus-sydney,proposed,
+Australian English|teenager,eng-aus,,proposed,
+Austrian,eng-aut,,proposed,
+A variety of Texan English with some German influence that has undergone the cot-caught merger,eng-usa,eng-usa-deu,proposed,Texan English is the base; German is the explicitly stated influence.
+Awful,,,review,No single country assigned.
+Azerbaijani,eng-aze,,proposed,
+Balkan,,,review,No single country assigned.
+Bangladeshi,eng-bgd,,proposed,
+Bangladeshi|Bangladesh English,eng-bgd,,proposed,
+Bangladeshi English,eng-bgd,,proposed,
+belgian-american,eng-usa,eng-usa-bel,proposed,Explicit mapping requested during review.
+Bengali English,eng-ind,eng-ind-bengali,proposed,Project convention requested during review: Bengali maps to India; the label alone does not establish the country.
+Bengali|Rohingya,eng-ind,eng-ind-bengali,proposed,Explicit mapping requested during review.
+Blurpy,,,review,No single country assigned.
+Born and raised in Greece. English is a second language. I was taught British English but I think my accent has shifted to American English.,eng-grc,,proposed,Greece is the stated origin.
+"Born in West Germany in 1966, lived in Toronto, Ontario from 1985 to 2004, now in Central America.",eng-deu,,proposed,
+Brazilian,eng-bra,,proposed,
+Brazilian Accent,eng-bra,,proposed,
+Brazilian Accent|slight british accent,eng-bra,eng-bra-gbr,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Brazilian|Latino,eng-bra,,proposed,
+Brazillian,eng-bra,,proposed,
+Brazillian Accent,eng-bra,,proposed,
+British,eng-gbr,,proposed,
+British accent,eng-gbr,,proposed,
+British Americanized english,eng-gbr,,proposed,
+British English,eng-gbr,,proposed,
+British|English,eng-gbr,,proposed,
+British English|Chinese English,eng-gbr,eng-gbr-chn,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+British English|Cornish English,eng-gbr,eng-gbr-cornwall,proposed,
+British English|London English,eng-gbr,eng-gbr-london,proposed,
+British English - North West,eng-gbr,eng-gbr-northwest-england,proposed,
+British English / Received Pronunciation (RP),eng-gbr,,proposed,
+British midlands,eng-gbr,eng-gbr-midlands,proposed,
+British with slightly Brazilian accent|British and slightly Brazilian,eng-gbr,eng-gbr-bra,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Brooklyn,eng-usa,eng-usa-new-york,review,Country inferred from a named regional accent.
+Bruneian English,eng-brn,,proposed,
+Bulgarian,eng-bgr,,proposed,
+bulgarian english|non-native speaker,eng-bgr,,proposed,
+cajun french,eng-fra,eng-fra-cajun,proposed,Explicit mapping requested during review.
+California,eng-usa,eng-usa-california,review,Country inferred from a named regional accent.
+Californian Accent,eng-usa,eng-usa-california,review,Country inferred from a named regional accent.
+California Okie,eng-usa,eng-usa-california,review,"Country inferred from a named regional accent. Several regional terms occur; proposed most-specific region needs review: california, oklahoma."
+Canadian English,eng-can,,proposed,
+Canadian English|canadian - toronto english,eng-can,eng-can-toronto,proposed,
+Canadian English|English Hungarian,eng-can,eng-can-hun,proposed,Explicit mapping requested during review.
+Canadian English|Filipino,eng-can,eng-can-phl,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Canadian English|French,eng-can,eng-can-fra,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Canadian English|French Canadian,eng-can,eng-can-fra,proposed,Explicit mapping requested during review.
+Canadian English|German English,eng-can,eng-can-deu,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Canadian English|Hispanic,eng-can,eng-can-hispanic,proposed,Explicit mapping requested during review.
+"Canadian English|India and South Asia (India, Pakistan, Sri Lanka)",eng-can,eng-can-ind,review,Broad multi-country group ignored; use only specific remaining evidence.
+Canadian English|Irish English,eng-can,eng-can-irl,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Canadian English|Kenyan English,eng-can,eng-can-ken,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Canadian English|latin American person,eng-can,eng-can-hispanic,proposed,Explicit mapping requested during review.
+Canadian English|Lisp,eng-can,,proposed,
+Canadian English|Ontario,eng-can,eng-can-ontario,proposed,
+Canadian English|Pacific Northwest English,eng-can,eng-can-pacific-northwest,proposed,
+Canadian English|SerpentX,eng-can,,proposed,
+Canadian English|Swedish English,eng-can,eng-can-swe,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Canadian English|Toronto English,eng-can,eng-can-toronto,proposed,
+Canadian English|Welsh English,eng-can,eng-can-gbr,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Canadian English|Western Canada,eng-can,eng-can-western-canada,proposed,
+Canadian Latino immigrant,eng-can,eng-can-hispanic,proposed,Explicit mapping requested during review.
+Caribbean Canadian,eng-can,eng-can-hispanic,proposed,Explicit mapping requested during review.
+Catalan,eng-spa,eng-spa-cat,proposed,Explicit mapping requested during review.
+Central Midwestern United States with a Southern US Influence,eng-usa,eng-usa-midwest,review,"Several regional terms occur; proposed most-specific region needs review: midwest, south, west."
+Central Scottish,eng-gbr,eng-gbr-central-scotland,review,"Several regional terms occur; proposed most-specific region needs review: central-scotland, scotland."
+chicago italian,eng-usa,eng-usa-ita,proposed,Explicit mapping requested during review.
+Chichester,eng-gbr,eng-gbr-chichester,review,Country inferred from a named regional accent.
+chilean non native english,eng-chl,,proposed,
+Chinese,eng-chn,,proposed,
+chinese accent,eng-chn,,proposed,
+Chinese accent of English,eng-chn,,proposed,
+Chinese-Australian English,,,review,Mixed countries or residence narrative; primary accent requires review. No single country assigned.
+Chinese English,eng-chn,,proposed,
+Chinese-English,eng-chn,,proposed,
+Chinglish,eng-chn,,proposed,
+colombian,eng-col,,proposed,
+Colombian Accent,eng-col,,proposed,
+Colombian living in Brazil for 20 years,eng-col,eng-col-bra,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Connecticut/Western Massachusetts,eng-usa,eng-usa-western-new-england,review,Country inferred from a named regional accent.
+Cowdengelly,eng-gbr,eng-gbr-scotland,proposed,
+"""Cretan_Accent""",eng-grc,eng-grc-crete,proposed,
+Croatian English,eng-hrv,,proposed,
+cypriot bilingual english,eng-cyp,,proposed,
+Czech,eng-cze,,proposed,
+Czech accent,eng-cze,,proposed,
+Danish,eng-dnk,,proposed,
+Danish/British/American blend,,,review,Mixed countries or residence narrative; primary accent requires review. No single country assigned.
+Danish English,eng-dnk,,proposed,
+Danish English|Transatlantic,eng-dnk,,proposed,
+Deformato,,,review,No single country assigned.
+Deutsch English,eng-deu,,proposed,
+Domincian,eng-dom,,proposed,
+Dutch,eng-nld,,proposed,
+"dutch, but spent a lot of time in australia and the USA",,,review,Mixed countries or residence narrative; primary accent requires review. No single country assigned.
+Dutch English,eng-nld,,proposed,
+Dutch frysian accent,eng-nld,,proposed,
+Dutch modern English,eng-nld,,proposed,
+East African,,,review,No single country assigned.
+East African Khoja,,,review,Community name alone does not uniquely identify a country. No single country assigned.
+East Asian,,,review,No single country assigned.
+Eastern Africa,,,review,No single country assigned.
+Eastern European,,,review,No single country assigned.
+Eastern European English,,,review,No single country assigned.
+Eastern European English|bulgarian english,eng-bgr,,proposed,
+Eastern European heavily influenced by the Greek clear pronounciation of vowels and consonants.,eng-grc,,proposed,
+East Indian,eng-ind,,proposed,
+East London,eng-gbr,eng-gbr-east-london,review,"Country inferred from a named regional accent. Several regional terms occur; proposed most-specific region needs review: east-london, london."
+Egyptian,eng-egy,,proposed,
+Egyptian English,eng-egy,,proposed,
+England English,eng-gbr,,proposed,
+England English|Academic southern English,eng-gbr,eng-gbr-south-england,proposed,
+England English|A mix of England English and Northeastern United Sates,eng-gbr,,proposed,
+England English|Bedford English|Cambridge English,eng-gbr,,proposed,
+England English|Black Country|west midlands,eng-gbr,eng-gbr-black-country,review,"Several regional terms occur; proposed most-specific region needs review: black-country, west-midlands, midlands."
+England English|British,eng-gbr,,proposed,
+England English|British English|Manchester|Mancunian| Speech Impediment,eng-gbr,eng-gbr-manchester,proposed,
+England English|British Indian,eng-gbr,eng-gbr-ind,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|British|South England,eng-gbr,eng-gbr-south-england,proposed,
+England English|Canadian English,eng-gbr,eng-gbr-can,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|Central European,eng-gbr,,proposed,
+England English|Cheshire Accent,eng-gbr,eng-gbr-cheshire,proposed,
+England English|Dutch,eng-gbr,eng-gbr-nld,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|Dutch English,eng-gbr,eng-gbr-nld,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|East Anglian English,eng-gbr,eng-gbr-east-anglia,proposed,
+England English|East Anglian English|East Midlands English|Fenland English,eng-gbr,eng-gbr-east-midlands,review,"Several regional terms occur; proposed most-specific region needs review: east-midlands, fenland, east-anglia, midlands."
+England English|East Midlands,eng-gbr,eng-gbr-east-midlands,review,"Several regional terms occur; proposed most-specific region needs review: east-midlands, midlands."
+"England English|East Midland, United Kingdom",eng-gbr,eng-gbr-east-midlands,proposed,
+England English|Eastury English,eng-gbr,eng-gbr-thames-estuary,proposed,
+"England English|Educated,non regional",eng-gbr,,proposed,
+England English|Educated rural UK English,eng-gbr,,proposed,
+England English|English RP,eng-gbr,,proposed,
+"England English|Esturine, from the region around the Thames Estuary in England",eng-gbr,eng-gbr-thames-estuary,proposed,
+"England English|femalepublic school accent, quiet and under articualted finals",eng-gbr,,proposed,
+England English|Finnish,eng-gbr,eng-gbr-fin,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|geordie,eng-gbr,eng-gbr-tyneside,proposed,
+England English|German English,eng-gbr,eng-gbr-deu,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|Hong Kong English,eng-gbr,eng-gbr-hkg,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+"England English|India and South Asia (India, Pakistan, Sri Lanka)",eng-gbr,eng-gbr-ind,proposed,Explicit mapping requested during review.
+"England English|India and South Asia (India, Pakistan, Sri Lanka)|Essex",eng-gbr,eng-gbr-ind,proposed,Explicit mapping requested during review.
+"England English|India and South Asia (India, Pakistan, Sri Lanka)|Nepalese",eng-gbr,eng-gbr-npl,proposed,Explicit mapping requested during review.
+"England English|India and South Asia (India, Pakistan, Sri Lanka)|Southern African (South Africa, Zimbabwe, Namibia)",eng-gbr,,proposed,Explicit mapping requested during review.
+England English|International Southern/London,eng-gbr,eng-gbr-london,proposed,
+England English|Irish English,eng-gbr,eng-gbr-irl,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+"England English| I speak like a typical South East England, in a soft South London accent.",eng-gbr,eng-gbr-south-london,review,"Several regional terms occur; proposed most-specific region needs review: south-london, london, southeast-england."
+"England English|I speak like a typical South East England, South London accent",eng-gbr,eng-gbr-south-london,review,"Several regional terms occur; proposed most-specific region needs review: south-london, london, southeast-england."
+England English|Israeli,eng-gbr,eng-gbr-isr,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|Italian,eng-gbr,eng-gbr-ita,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|I think I speak clearly with an accent that is easy to understand.,eng-gbr,,proposed,
+England English|Kent,eng-gbr,eng-gbr-kent,proposed,
+"England English|Lancashire, England",eng-gbr,eng-gbr-lancashire,proposed,
+England English|Liverpool English|Lancashire English,eng-gbr,eng-gbr-liverpool,review,"Several regional terms occur; proposed most-specific region needs review: liverpool, lancashire."
+England English|London/Cockney Accent,eng-gbr,eng-gbr-london,proposed,
+England English|London English,eng-gbr,eng-gbr-london,proposed,
+England English|london|South England,eng-gbr,eng-gbr-london,review,"Several regional terms occur; proposed most-specific region needs review: london, south-england."
+England English|Luton|Dunstable,eng-gbr,eng-gbr-luton,proposed,
+England English|Malaysian English,eng-gbr,eng-gbr-mys,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|male|southern UK,eng-gbr,eng-gbr-south-england,proposed,
+England English|Mancunian|West Yorkshire,eng-gbr,eng-gbr-manchester,review,"Several regional terms occur; proposed most-specific region needs review: manchester, west-yorkshire, yorkshire."
+England English|Mancunion,eng-gbr,eng-gbr-manchester,proposed,
+England English|Midatlantic,eng-gbr,,proposed,
+England English|Middle-class London English accent with a very slight west-country twang,eng-gbr,eng-gbr-london,review,"Several regional terms occur; proposed most-specific region needs review: london, west-country."
+England English|Midlands English,eng-gbr,eng-gbr-midlands,proposed,
+England English|My accent in particular is regional - specifically Shropshire - identified in other parts of the UK as a West Midlands accent.,eng-gbr,eng-gbr-shropshire,review,"Several regional terms occur; proposed most-specific region needs review: shropshire, west-midlands, midlands."
+England English|New Zealand English,eng-gbr,eng-gbr-nzl,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|Nigerian English,eng-gbr,eng-gbr-nga,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|Northern,eng-gbr,eng-gbr-north-england,proposed,
+England English|Northern England,eng-gbr,eng-gbr-north-england,proposed,
+England English|northern England like the game of throne.like the north wall,eng-gbr,eng-gbr-north-england,proposed,
+England English|Northern English,eng-gbr,eng-gbr-north-england,proposed,
+England English|Northern English|yorkshire,eng-gbr,eng-gbr-yorkshire,review,"Several regional terms occur; proposed most-specific region needs review: yorkshire, north-england."
+England English|North of England|Lancashire|Mild scouse,eng-gbr,eng-gbr-liverpool,review,"Several regional terms occur; proposed most-specific region needs review: liverpool, lancashire, north-england."
+England English|North-Western English after 40 years in Surrey,eng-gbr,eng-gbr-surrey,review,"Several regional terms occur; proposed most-specific region needs review: surrey, northwest-england."
+England English| north yorkshire,eng-gbr,eng-gbr-north-yorkshire,review,"Several regional terms occur; proposed most-specific region needs review: north-yorkshire, yorkshire."
+England English|Norwegian,eng-gbr,eng-gbr-nor,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|Polish English,eng-gbr,eng-gbr-pol,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|Porto des dels 3 anys aprenent anglès a l'escola i actualment m'estic preparant per a l'examen del B2.,,,proposed,Explicit mapping requested during review.
+"England English|Received English, tempered by 45 years living in the USA",eng-gbr,eng-gbr-usa,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|Received Pronunciation,eng-gbr,,proposed,
+England English|Received Pronunciation|London Accent,eng-gbr,eng-gbr-london,proposed,
+England English|RP,eng-gbr,,proposed,
+England English|Russian,eng-gbr,eng-gbr-rus,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|Scottish English,eng-gbr,eng-gbr-scotland,proposed,
+England English|Singaporean English,eng-gbr,eng-gbr-sgp,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|Slightly lazy Midlands English |Oxford English,eng-gbr,eng-gbr-midlands,review,"Several regional terms occur; proposed most-specific region needs review: midlands, oxford."
+England English|Sore throat|Masculine,eng-gbr,,proposed,
+"England English|Souther English, long-term resident in Scotland",eng-gbr,eng-gbr-south-england,proposed,Explicit mapping requested during review.
+"England English|Southern African (South Africa, Zimbabwe, Namibia)",eng-gbr,eng-gbr-zaf,review,Broad multi-country group ignored; use only specific remaining evidence.
+England English|Southern England,eng-gbr,eng-gbr-south-england,proposed,
+England English|Southern England English,eng-gbr,eng-gbr-south-england,proposed,
+England English|Southern England English with a subtle hint of Irish English.,eng-gbr,eng-gbr-south-england,proposed,Explicit mapping requested during review.
+England English|south German / Swiss accent,eng-deu,,proposed,Explicit mapping requested during review.
+England English|South London,eng-gbr,eng-gbr-south-london,review,"Several regional terms occur; proposed most-specific region needs review: south-london, london."
+England English|South London and Essex,eng-gbr,eng-gbr-south-london,review,"Several regional terms occur; proposed most-specific region needs review: south-london, london, essex."
+England English|Spanglish,eng-gbr,,proposed,
+England English|Standard English,eng-gbr,,proposed,
+England English|Suburban London,eng-gbr,eng-gbr-london,proposed,
+"England English|Surrey accent, Southern English.",eng-gbr,eng-gbr-surrey,review,"Several regional terms occur; proposed most-specific region needs review: surrey, south-england."
+England English|Swedish,eng-gbr,eng-gbr-swe,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|Very British,eng-gbr,,proposed,
+England English|very subtle german/non native accent,eng-gbr,eng-gbr-deu,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|Well spoken softly spoken Home Counties gay|gay male|softly spoken male|well spoken male,eng-gbr,eng-gbr-home-counties,proposed,
+England English|Welsh English,eng-gbr,eng-gbr-wales,proposed,
+England English|Western European non-native English,eng-gbr,,proposed,
+England English with a touch of Canadian,eng-gbr,eng-gbr-can,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+England English|yorkshire,eng-gbr,eng-gbr-yorkshire,proposed,
+England English|Yorkshire English,eng-gbr,eng-gbr-yorkshire,proposed,
+england|london|academic,eng-gbr,eng-gbr-london,proposed,
+England non-native,eng-gbr,,proposed,
+England West County,eng-gbr,eng-gbr-west-country,proposed,
+English as second language (russian as first),eng-rus,,proposed,
+English County Durham,eng-gbr,eng-gbr-durham,review,Country inferred from a named regional accent.
+English Cumbrian|English Northern,eng-gbr,eng-gbr-cumbria,review,"Country inferred from a named regional accent. Several regional terms occur; proposed most-specific region needs review: cumbria, north-england."
+English Ghanaian,eng-gha,,proposed,
+English (Native Greek speaker),eng-grc,,proposed,
+English north of England,eng-gbr,eng-gbr-north-england,proposed,
+english norwegian,eng-nor,,proposed,
+English Russia,eng-rus,,proposed,
+English (UK),eng-gbr,,proposed,
+English Welsh,eng-gbr,eng-gbr-wales,proposed,
+English with a French accent,eng-fra,,proposed,
+English with Swiss german accent,eng-che,,proposed,Explicit mapping requested during review.
+European,,,review,No single country assigned.
+european 2nd language english,,,review,No single country assigned.
+European accent,,,review,No single country assigned.
+European|Dutch|Adjustable,eng-nld,,proposed,
+European|eastern europe|pronounced r's|heavy consonants,,,review,No single country assigned.
+European English,,,review,No single country assigned.
+European English|French|Romanian,eng-fra,eng-fra-rou,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+European|German|Non-native|Foreign,eng-deu,,proposed,
+Filipino,eng-phl,,proposed,
+Filipino|Bisaya,eng-phl,,proposed,
+Filipino|Eastern European|ukrainian anglosax,eng-phl,eng-phl-ukr,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Filipino English,eng-phl,,proposed,
+Filipino|Waray-waray dialect,eng-phl,,proposed,
+Finnish,eng-fin,,proposed,
+flemish,eng-bel,,proposed,
+fluent|European|ESL,,,review,No single country assigned.
+Foreign|Finnish foreign accent,eng-fin,,proposed,
+France English|Germany English,eng-fra,eng-fra-deu,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+French,eng-fra,,proposed,
+french accent,eng-fra,,proposed,
+french accent|French mid level accent,eng-fra,,proposed,
+French Canadian,eng-can,,proposed,
+french english,eng-fra,,proposed,
+french-origins english,eng-fra,,proposed,
+French speaking english,eng-fra,,proposed,
+General American English|Southern U.S. English|Alabama English,eng-usa,eng-usa-alabama,review,"Several regional terms occur; proposed most-specific region needs review: alabama, south."
+General American with Southern (Low Country) Influences.,eng-usa,eng-usa-south,proposed,
+Generic European,,,review,No single country assigned.
+geordie |England Northern,eng-gbr,eng-gbr-tyneside,proposed,
+Georgian English,eng-geo,,proposed,
+German,eng-deu,,proposed,
+German Accent,eng-deu,,proposed,
+German Accent|Non-native,eng-deu,,proposed,
+German English,eng-deu,,proposed,
+"German English|""denglish""",eng-deu,,proposed,
+German English|German native speaker,eng-deu,,proposed,
+German English|I am German and speak English as learned at school,eng-deu,,proposed,
+German English|Sick,eng-deu,,proposed,
+German native,eng-deu,,proposed,
+German|south-west German|South German accent|Alemannic German Accent,eng-deu,eng-deu-southwest-germany,review,"Several regional terms occur; proposed most-specific region needs review: southwest-germany, south-germany."
+Ghanaian,eng-gha,,proposed,
+Ghanaian English,eng-gha,,proposed,
+Ghanaian english Accent|african regular reader,eng-gha,,proposed,
+Good,,,review,No single country assigned.
+Greek,eng-grc,,proposed,
+Haitian Creole,eng-hti,,proposed,
+hello my friend|i love you|hey you are you ok |ho are you|yes i am,,,review,No single country assigned.
+Hispanic,,,review,No single country assigned.
+Hispanic/Latino,,,review,No single country assigned.
+Hong Kong English,eng-hkg,,proposed,
+Hong Kong English|Scottish English,eng-hkg,,proposed,Explicit mapping requested during review.
+Hong Kong English|Singaporean English,eng-hkg,eng-hkg-sgp,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Hungarian,eng-hun,,proposed,
+Hungarian English,eng-hun,,proposed,
+Hunglish,eng-hun,,proposed,
+Hybrid Indian/Australian/American,,,review,Mixed countries or residence narrative; primary accent requires review. No single country assigned.
+i am ethiopian,eng-eth,,proposed,
+I am Hispanic,,,review,No single country assigned.
+I am |Kenyan influenced by British english,eng-ken,eng-ken-gbr,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+I am Spanish but I lived in France for 14 years which changed even my Spanish accent. So I have also a French language influence from,,,review,Mixed countries or residence narrative; primary accent requires review. No single country assigned.
+Icelandic,eng-isl,,proposed,
+I have a London/Esssex UK accent.,eng-gbr,eng-gbr-london,review,"Several regional terms occur; proposed most-specific region needs review: london, essex."
+I have a mild Brooklyn accent.,eng-usa,eng-usa-new-york,review,Country inferred from a named regional accent.
+I have none that I can tell.,,,review,No single country assigned.
+I have Pakistan neutral accent,eng-pak,,proposed,
+I love all these humanitarian roles.,,,review,No single country assigned.
+"I'm from Brazil,  my Native language is portuguese",eng-bra,,proposed,
+"India and South Asia (India, Pakistan, Sri Lanka)",,,review,Broad multi-country group ignored; use only specific remaining evidence. No single country assigned.
+"India and South Asia (India, Pakistan, Sri Lanka)|Assamese",eng-ind,eng-ind-assam,proposed,Explicit mapping requested during review.
+"India and South Asia (India, Pakistan, Sri Lanka)|bangladesh",eng-bgd,,proposed,Explicit mapping requested during review.
+"India and South Asia (India, Pakistan, Sri Lanka)|Bangladeshi English",eng-bgd,,proposed,Explicit mapping requested during review.
+"India and South Asia (India, Pakistan, Sri Lanka)|Basic",,,review,Broad multi-country group ignored; use only specific remaining evidence. No single country assigned.
+"India and South Asia (India, Pakistan, Sri Lanka)|Bengali English",eng-ind,eng-ind-bengali,proposed,Project convention requested during review: Bengali maps to India; the label alone does not establish the country.
+"India and South Asia (India, Pakistan, Sri Lanka)|Calm and fluent",,,review,Broad multi-country group ignored; use only specific remaining evidence. No single country assigned.
+"India and South Asia (India, Pakistan, Sri Lanka)|indian",eng-ind,,proposed,Explicit mapping requested during review.
+"India and South Asia (India, Pakistan, Sri Lanka)|Indian English",eng-ind,,proposed,Explicit mapping requested during review.
+"India and South Asia (India, Pakistan, Sri Lanka)|Indian with a tinge of an RP accent",eng-ind,,proposed,Explicit mapping requested during review.
+"India and South Asia (India, Pakistan, Sri Lanka)|International Indian Accent",eng-ind,,proposed,Explicit mapping requested during review.
+"India and South Asia (India, Pakistan, Sri Lanka)|I think mine accent is influenced by Indian Accent |Yes Please.",eng-ind,,proposed,Explicit mapping requested during review.
+"India and South Asia (India, Pakistan, Sri Lanka)|Malaysian English",eng-mys,,proposed,Explicit mapping requested during review.
+"India and South Asia (India, Pakistan, Sri Lanka)|Marwadi, rajasthani",eng-ind,eng-ind-rajasthan,proposed,Explicit mapping requested during review.
+"India and South Asia (India, Pakistan, Sri Lanka)|Nepali",eng-npl,,proposed,Explicit mapping requested during review.
+"India and South Asia (India, Pakistan, Sri Lanka)|Singaporean English",eng-sgp,eng-sgp-ind,proposed,Explicit mapping requested during review.
+"India and South Asia (India, Pakistan, Sri Lanka)|South India|Kannadiga",eng-ind,eng-ind-karnataka,proposed,Explicit mapping requested during review.
+"India and South Asia (India, Pakistan, Sri Lanka)|South Indian",eng-ind,eng-ind-south-india,proposed,Explicit mapping requested during review.
+"India and South Asia (India, Pakistan, Sri Lanka)|Tamilnadu English",eng-ind,eng-ind-tamil-nadu,proposed,Explicit mapping requested during review.
+"India and South Asia (India, Pakistan, Sri Lanka)|try to maintain originality",,,review,Broad multi-country group ignored; use only specific remaining evidence. No single country assigned.
+"India and South Asia (India, Pakistan, Sri Lanka)|West Indies and Bermuda (Bahamas, Bermuda, Jamaica, Trinidad)",,,review,Broad multi-country group ignored; use only specific remaining evidence. No single country assigned.
+indian,eng-ind,,proposed,
+Indian English,eng-ind,,proposed,
+indian|Neutral|slow,eng-ind,,proposed,
+indonesia,eng-idn,,proposed,
+Indonesian,eng-idn,,proposed,
+Indonesian English,eng-idn,,proposed,
+Indonesian|indonesia,eng-idn,,proposed,
+international,,,review,No single country assigned.
+international school|Indonesian,eng-idn,,proposed,
+Irish English,eng-irl,,proposed,
+Irish English|English,eng-irl,eng-irl-gbr,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Irish English|Northern Irish English|belfast,eng-gbr,eng-gbr-belfast,review,"Several regional terms occur; proposed most-specific region needs review: belfast, northern-ireland."
+I speak as if I am there.,,,review,No single country assigned.
+Israeli,eng-isr,,proposed,
+Israeli accent,eng-isr,,proposed,
+Israeli English,eng-isr,,proposed,
+Israeli-russian-mixed english,,,review,Mixed countries or residence narrative; primary accent requires review. No single country assigned.
+Israeli's accent,eng-isr,,proposed,
+Israeli-USA-MIX,,,review,Mixed countries or residence narrative; primary accent requires review. No single country assigned.
+Israely English,eng-isr,,proposed,
+Italian,eng-ita,,proposed,
+Italian accent from Northern Italy (Milan),eng-ita,eng-ita-milan,proposed,
+Italian English,eng-ita,,proposed,
+Italian|Sicilian,eng-ita,eng-ita-sicily,proposed,
+Italian/US-English,,,review,Mixed countries or residence narrative; primary accent requires review. No single country assigned.
+"I've been told I sound as if I come from NYC, but I grew up in the US midwest and have lived in the US southwest for over 30 years. the",eng-usa,,review,"Several regional terms occur; proposed most-specific region needs review: new-york-city, midwest, southwest. Regional history/blend is unclear; detailed region left missing."
+"I was born in England and have lived in Australia, Canada and France.",,,review,Mixed countries or residence narrative; primary accent requires review. No single country assigned.
+Japan English,eng-jpn,,proposed,
+Japanese English,eng-jpn,,proposed,
+Kalenjin,,,review,No single country assigned.
+Kazakhstan English,eng-kaz,,proposed,
+Kenyan,eng-ken,,proposed,
+Kenyan accent,eng-ken,,proposed,
+"kenyan, and english",eng-ken,,proposed,
+Kenyan |East African,eng-ken,,proposed,
+Kenyan English,eng-ken,,proposed,
+Kenyan English accent,eng-ken,,proposed,
+Kiwi,eng-nzl,,proposed,
+Korean,eng-kor,,proposed,
+Korean American English,eng-kor,eng-kor-usa,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Korean American|Korean American English,eng-kor,eng-kor-usa,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+L2,,,review,No single country assigned.
+Lancashire,eng-gbr,eng-gbr-lancashire,review,Country inferred from a named regional accent.
+Latinamerican,,,review,No single country assigned.
+Latin American accent,,,review,No single country assigned.
+Latin American accent influenced by American English,eng-usa,,proposed,
+Latin American English,,,review,No single country assigned.
+Latin English,,,review,No single country assigned.
+Latino,,,review,No single country assigned.
+Latino English (Mexico),eng-mex,,proposed,
+Latvian,eng-lva,,proposed,
+Latvian English,eng-lva,,proposed,
+Lebanese accent,eng-lbn,,proposed,
+light french accent,eng-fra,,proposed,
+Lithuanian|Non-native,eng-ltu,,proposed,
+Liverpudlian English,eng-gbr,eng-gbr-liverpool,review,Country inferred from a named regional accent.
+"London, England",eng-gbr,eng-gbr-london,proposed,
+Malaysian English,eng-mys,,proposed,
+Malaysian English|Indonesian English,eng-mys,eng-mys-idn,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Malaysian English|Singaporean English,eng-mys,eng-mys-sgp,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Manchester| English English| Mancunian| British English,eng-gbr,eng-gbr-manchester,proposed,
+Mandarin English,,,review,Language or community spans countries; country needs review. No single country assigned.
+mexican accent,eng-mex,,proposed,
+Mexican English,eng-mex,,proposed,
+Mexican-German Canadian,,,review,Mixed countries or residence narrative; primary accent requires review. No single country assigned.
+Midatlantic,,,review,Country inferred from a named regional accent. Could mean a geographic region or a transatlantic accent. No single country assigned.
+Mid Atlantic United States - Philadelphia Suburbs,eng-usa,eng-usa-philadelphia,review,"Several regional terms occur; proposed most-specific region needs review: philadelphia, mid-atlantic."
+Midwestern,eng-usa,eng-usa-midwest,review,Country inferred from a named regional accent.
+midwestern united states,eng-usa,eng-usa-midwest,review,"Several regional terms occur; proposed most-specific region needs review: midwest, west."
+Mild Northern England English,eng-gbr,eng-gbr-north-england,proposed,
+minor french accent,eng-fra,,proposed,
+Mixed accent,,,review,No single country assigned.
+Mixed european,,,review,No single country assigned.
+mixed middle eastern and european accent,,,review,No single country assigned.
+Mixed United States and England,,,review,Mixed countries or residence narrative; primary accent requires review. No single country assigned.
+Mix of american and british accent,,,review,Mixed countries or residence narrative; primary accent requires review. No single country assigned.
+mix of american and british |native polish,,,review,Mixed countries or residence narrative; primary accent requires review. No single country assigned.
+mongolian,eng-mng,,proposed,
+mostly American with some British and Australian inflections,eng-usa,,review,Multiple country influences; dialect_detail intentionally left empty.
+Nasal|Belgian,eng-bel,,proposed,
+native Dutch speaking,eng-nld,,proposed,
+native Finnish speaker|English as a second language|learner|was exchenge student in the US Midwest|learned RP (received pronunciation) in school,eng-fin,eng-fin-usa,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Native Lithuanian English Speaker,eng-ltu,,proposed,
+Nepalese,eng-npl,,proposed,
+Nepali,eng-npl,,proposed,
+Nepali English,eng-npl,,proposed,
+Nepali English Male,eng-npl,,proposed,
+Nepali|Nepali American|Nepali English,eng-npl,eng-npl-usa,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+New Jerseyan,eng-usa,eng-usa-new-jersey,review,Country inferred from a named regional accent.
+New York City,eng-usa,eng-usa-new-york,proposed,Explicit mapping requested during review.
+New Zealand English,eng-nzl,,proposed,
+"New Zealand English|I don't really speak english, just practicing",eng-nzl,,proposed,
+nigeria english,eng-nga,,proposed,
+Nigerian,eng-nga,,proposed,
+nigerian accent,eng-nga,,proposed,
+Nigerian English,eng-nga,,proposed,
+nIGERIAN ENGLISH ACCENT,eng-nga,,proposed,
+Nigerian English|British|Nigerian,eng-nga,eng-nga-gbr,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Nigerian |West African,eng-nga,,proposed,
+Nigerian-Yoruba,eng-nga,,proposed,
+Non native,,,review,No single country assigned.
+Non-native,,,review,No single country assigned.
+Non native English,,,review,No single country assigned.
+non native French speaker,eng-fra,,proposed,
+Non Native - French speaker,eng-fra,,proposed,
+Non-native|Spanish|Foreign,eng-esp,,proposed,
+Non native speaker from France,eng-fra,,proposed,
+Non native speaker|German English,eng-deu,,proposed,
+North Africa,,,review,No single country assigned.
+North African,,,review,No single country assigned.
+North American southeastern dialect,,,review,No single country assigned.
+northen united states,eng-usa,eng-usa-north,proposed,
+Northern Africa Accent,,,review,No single country assigned.
+northern cali,eng-usa,eng-usa-northern-california,review,"Country inferred from a named regional accent. Several regional terms occur; proposed most-specific region needs review: northern-california, north."
+Northern English,eng-gbr,eng-gbr-north-england,review,Country inferred from a named regional accent.
+Northern English|yorkshire,eng-gbr,eng-gbr-yorkshire,review,"Country inferred from a named regional accent. Several regional terms occur; proposed most-specific region needs review: yorkshire, north-england."
+Northern Irish,eng-gbr,eng-gbr-northern-ireland,proposed,
+Northern Irish|belfast,eng-gbr,eng-gbr-belfast,review,"Several regional terms occur; proposed most-specific region needs review: belfast, northern-ireland."
+Northern Irish|culchie,eng-gbr,eng-gbr-northern-ireland,proposed,
+Northern Irish English,eng-gbr,eng-gbr-northern-ireland,proposed,
+"Northern Irish, English",eng-gbr,eng-gbr-northern-ireland,proposed,
+Northern Irish|Norwegian|yorkshire,eng-gbr,eng-gbr-northern-ireland,review,Northern Ireland detail retained; Norwegian influence omitted per review.
+North European English,,,review,No single country assigned.
+Northumbrian British English,eng-gbr,eng-gbr-northumberland,proposed,
+North Wales 1st language Welsh English,eng-gbr,eng-gbr-north-wales,review,"Several regional terms occur; proposed most-specific region needs review: north-wales, wales."
+Norwegian,eng-nor,,proposed,
+not a native speaker,,,review,No single country assigned.
+Not bad,,,review,No single country assigned.
+"not native English, originally French native language",eng-fra,,proposed,
+Nottinghamshire|East Midlands,eng-gbr,eng-gbr-nottinghamshire,review,"Country inferred from a named regional accent. Several regional terms occur; proposed most-specific region needs review: nottinghamshire, east-midlands, midlands."
+Of Afrikan Kenyan descent with some American influence,eng-ken,eng-ken-usa,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Perceived pronunciation English with no accent|None,,,review,No single country assigned.
+Persian British,eng-irn,eng-irn-gbr,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Persian|Iranian,eng-irn,,proposed,
+Personal idiolect,,,review,No single country assigned.
+polish,eng-pol,,proposed,
+polish accent,eng-pol,,proposed,
+Polish English,eng-pol,,proposed,
+Polish/Nordic English,eng-pol,,proposed,
+Problema alla corte vocali,,,review,No single country assigned.
+"Queenslandish, lived with my grandfather for a time who has a mix between the australian and an english accent.",eng-aus,,review,Regional history/blend is unclear; detailed region left missing.
+Raised in Ireland with English as my first language,eng-irl,,proposed,
+Rhode Island New England Accent,eng-usa,eng-usa-rhode-island,proposed,Explicit mapping requested during review.
+Romanian,eng-rou,,proposed,
+Romanian|Eastern European,eng-rou,,proposed,
+Russian,eng-rus,,proposed,
+Russian Accent,eng-rus,,proposed,
+Russian|Eastern European,eng-rus,,proposed,
+Russian|East Ukrainian,eng-rus,eng-rus-ukr,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Russian English,eng-rus,,proposed,
+Russian|I don't know|Kazakh,eng-rus,eng-rus-kaz,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Russian|Slavic,eng-rus,,proposed,
+Russian|Slavic|Cyrilic,eng-rus,,proposed,
+Russian|Slavic|Ukrainian,eng-rus,eng-rus-ukr,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Rwanda,eng-rwa,,proposed,
+Scottish English,eng-gbr,eng-gbr-scotland,proposed,
+"Scottish English|Clackmannnnanshire, Scotland",eng-gbr,eng-gbr-clackmannanshire,review,"Several regional terms occur; proposed most-specific region needs review: clackmannanshire, scotland."
+Scottish English|Cowdengelly,eng-gbr,eng-gbr-scotland,proposed,
+Scottish English|Dundonian Scottish,eng-gbr,eng-gbr-dundee,review,"Several regional terms occur; proposed most-specific region needs review: dundee, scotland."
+Scottish English|Glaswegian,eng-gbr,eng-gbr-glasgow,review,"Several regional terms occur; proposed most-specific region needs review: glasgow, scotland."
+Scottish English|highland|east highland,eng-gbr,eng-gbr-scottish-highlands,review,"Several regional terms occur; proposed most-specific region needs review: scottish-highlands, scotland."
+Scottish English|I have stayed in the Scottish Borders all my life.,eng-gbr,eng-gbr-scottish-borders,review,"Several regional terms occur; proposed most-specific region needs review: scottish-borders, scotland."
+Scottish English|Posh Scottish English,eng-gbr,eng-gbr-scotland,proposed,
+Scottish English|Renfrewshire. Scotland,eng-gbr,eng-gbr-renfrewshire,review,"Several regional terms occur; proposed most-specific region needs review: renfrewshire, scotland."
+Scottish English|Scottish,eng-gbr,eng-gbr-scotland,proposed,
+Scottish English|Scottish English (West Coast)|Scottish English (Ayrshire),eng-gbr,eng-gbr-ayrshire,review,"Several regional terms occur; proposed most-specific region needs review: ayrshire, scotland."
+Scottish English|spanish english,eng-gbr,,review,Mixed regional and Hispanic detail intentionally left empty per review.
+Second tongue,,,review,No single country assigned.
+serbian,eng-srb,,proposed,
+Singaporean English,eng-sgp,,proposed,
+Singaporean English|Thai English,eng-sgp,eng-sgp-tha,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+Slavic,,,review,No single country assigned.
+slavic accent|Russian Accent,eng-rus,,proposed,
+Slavic English,,,review,No single country assigned.
+Slavic|polish,eng-pol,,proposed,
+Slavic|polish|East European,eng-pol,,proposed,
+Slavic|polish|Foreign|Easter European,eng-pol,,proposed,
+slightly slurred due to age and alcohol consumption.,,,review,No single country assigned.
+slightly southern,,,review,No single country assigned.
+Slight spanish accent when speaking english,eng-esp,,proposed,
+"slighty Southern affected by decades in the Midwest, 4 years in Spain and Germany, speak some German, Spanish, Polish. Have lived in nine states.",,,review,Mixed countries or residence narrative; primary accent requires review. No single country assigned.
+Slovak,eng-svk,,proposed,
+So its a dialect of its own Mississippi and Bama based the southern twang gets deeper in the right setting and such a unique language is the best way to put it yall,,,review,No single country assigned.
+South African,eng-zaf,,proposed,
+South African English,eng-zaf,,proposed,
+South African  English accent,eng-zaf,,proposed,
+South African English Accent,eng-zaf,,proposed,
+South America,,,review,No single country assigned.
+South Asia (Bangladesh),eng-bgd,,proposed,
+"South Atlantic (Falkland Islands, Saint Helena)",,,review,Broad multi-country group ignored; use only specific remaining evidence. No single country assigned.
+South Australia,eng-aus,eng-aus-south-australia,proposed,
+South Dublin English|Dublin South English,eng-irl,eng-irl-south-dublin,review,"Several regional terms occur; proposed most-specific region needs review: south-dublin, dublin."
+South East England,eng-gbr,eng-gbr-southeast-england,proposed,
+"southeastern U.S. with some Mississippi, Virginia, Rhode Island, and coastal South",eng-usa,eng-usa-rhode-island,review,"Several regional terms occur; proposed most-specific region needs review: rhode-island, southeast, south."
+"Southern African (South Africa, Zimbabwe, Namibia)",,,review,Broad multi-country group ignored; use only specific remaining evidence. No single country assigned.
+"Southern African (South Africa, Zimbabwe, Namibia)|Durban",eng-zaf,eng-zaf-durban,review,Broad multi-country group ignored; use only specific remaining evidence. Country inferred from a named regional accent.
+"Southern African (South Africa, Zimbabwe, Namibia)|My accent is influenced by the phones of all letters within a sentence.",,,review,Broad multi-country group ignored; use only specific remaining evidence. No single country assigned.
+"Southern African (South Africa, Zimbabwe, Namibia)|South African accent",eng-zaf,,review,Broad multi-country group ignored; use only specific remaining evidence.
+"Southern African (South Africa, Zimbabwe, Namibia)|Xhosa|male|black",,,review,Broad multi-country group ignored; use only specific remaining evidence. No single country assigned.
+"Southern California, Los Angeles native for 30+ years with another 7 years spent living in the Rocky Mountains of Colorado. |Southern-Californian",eng-usa,,review,"Country inferred from a named regional accent. Several regional terms occur; proposed most-specific region needs review: southern-california, california, colorado, south. Regional history/blend is unclear; detailed region left missing."
+Southern Californian,eng-usa,eng-usa-southern-california,review,"Country inferred from a named regional accent. Several regional terms occur; proposed most-specific region needs review: southern-california, california, south."
+Southern counties English,,,review,No single country assigned.
+Southern drawl,,,review,No single country assigned.
+Southern Texas Spanish American,eng-esp,eng-esp-usa,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+South Indian,eng-ind,eng-ind-south-india,proposed,
+Spanish,eng-esp,,proposed,
+Spanish bilingual,eng-esp,,proposed,
+spanish english,eng-esp,,proposed,
+Spanish influenced,eng-esp,,proposed,
+spanish native with a good level of proficiency in english|colombian,eng-col,,proposed,Explicit mapping requested during review.
+Standard British English,eng-gbr,,proposed,
+strong Latvian accent,eng-lva,,proposed,
+Strong Russian accent,eng-rus,,proposed,
+Sunderland English,eng-gbr,eng-gbr-sunderland,review,Country inferred from a named regional accent.
+Swedish,eng-swe,,proposed,
+Swedish accent,eng-swe,,proposed,
+Swedish English,eng-swe,,proposed,
+Swiss English,eng-che,,proposed,
+Taiwanese English,eng-twn,,proposed,
+Tatar English,,,review,Language or community spans countries; country needs review. No single country assigned.
+telugu,eng-ind,,proposed,
+Thai,eng-tha,,proposed,
+Thai English,eng-tha,,proposed,
+Third Culture Kid / South American English,,,review,No single country assigned.
+Tibetan,,,review,Language or community spans countries; country needs review. No single country assigned.
+Tibetan American,eng-usa,,proposed,
+Tinged with southern accent|Midwestern United States - Chicago,eng-usa,eng-usa-chicago,review,"Several regional terms occur; proposed most-specific region needs review: chicago, midwest, south, west."
+Transnational englishes blend,,,review,No single country assigned.
+Trinidad and Tobago,eng-tto,,proposed,
+Tunisian English,eng-tun,,proposed,
+Turkey English,eng-tur,,proposed,
+Turkish,eng-tur,,proposed,
+Turkish Accent,eng-tur,,proposed,
+Turkish-accented English,eng-tur,,proposed,
+Turkish English|Russian English|Azerbaijani English,eng-tur,eng-tur-aze,proposed,Explicit mapping requested during review.
+Turkmen,eng-tkm,,proposed,
+"typical British accent, twinge of Yorkshire",eng-gbr,eng-gbr-yorkshire,proposed,
+Uganda - English,eng-uga,,proposed,
+Ugandan,eng-uga,,proposed,
+U.K. English,eng-gbr,,proposed,
+UK English,eng-gbr,,proposed,
+Uk English West Country,eng-gbr,eng-gbr-west-country,proposed,
+Ukrainian,eng-ukr,,proposed,
+ukrainian accent,eng-ukr,,proposed,
+UK south coast,eng-gbr,eng-gbr-south-coast,proposed,
+UK Southern English,eng-gbr,eng-gbr-south-england,proposed,
+United States English,eng-usa,,proposed,
+"United States English|According to APTIS, I've got a C1 level",eng-usa,,proposed,
+United States English|a combination of Michigan and New England,eng-usa,,proposed,Explicit mapping requested during review.
+United States English|Am an African that is all I can say,eng-usa,,proposed,
+United States English|american,eng-usa,,proposed,
+United States English|American english with austrian accent,eng-usa,eng-usa-aut,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|American Midwest,eng-usa,eng-usa-midwest,proposed,
+United States English|American Midwestern,eng-usa,eng-usa-midwest,proposed,
+United States English|American Midwest|United States English : American MidWest,eng-usa,eng-usa-midwest,proposed,
+"United States English|A midwestern accent, specific to the St. Louis area.",eng-usa,eng-usa-st-louis,review,"Several regional terms occur; proposed most-specific region needs review: st-louis, midwest."
+United States English|Appalachian English,eng-usa,eng-usa-southern-appalachian,proposed,Explicit mapping requested during review.
+United States English|Arabic,eng-usa,,proposed,
+United States English|Asian-American English,eng-usa,,proposed,
+United States English|Australian English,eng-usa,eng-usa-aus,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Australian English|England English,eng-usa,,review,Multiple mixed accent descriptions; detail intentionally left empty per review.
+"United States English|Australian English|England English|Canadian English|Filipino|Hong Kong English|India and South Asia (India, Pakistan, Sri Lanka)|Irish English|Malaysian English|New Zealand English|Scottish English|Singaporean English|South Atlantic (Falkland Islands, Saint Helena)|Welsh English|West Indies and Bermuda (Bahamas, Bermuda, Jamaica, Trinidad)|just like us accent",eng-usa,,review,Multiple mixed accent descriptions; detail intentionally left empty per review.
+United States English|Australian English|England English|Canadian English|Hong Kong English|Greek-made|gaming-english,eng-usa,,review,Multiple mixed accent descriptions; detail intentionally left empty per review.
+"United States English|Australian English|England English|India and South Asia (India, Pakistan, Sri Lanka)|New Zealand English|international|Slovak",eng-usa,,review,Multiple mixed accent descriptions; detail intentionally left empty per review.
+United States English|Australian English|England English|Irish English,eng-usa,,review,Multiple mixed accent descriptions; detail intentionally left empty per review.
+United States English|Australian English|England English|Irish English|Scottish English|Welsh English,eng-usa,,review,Multiple mixed accent descriptions; detail intentionally left empty per review.
+United States English|Australian English|England English|New Zealand English|Welsh English|Mixed-Accent English,eng-usa,,review,Multiple mixed accent descriptions; detail intentionally left empty per review.
+United States English|Australian English|International English,eng-usa,eng-usa-aus,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Australian English|United Kingdom English,eng-usa,,review,Multiple country influences; dialect_detail intentionally left empty.
+"United States English|Born and lived in eastern VA for 8 years. Then lived in southern CA for 13 years.  Lived in MD, NC, WA, HI  for 1-3 years each.  Spent 30 years in Washington DC area and 17 years in Northern KY/Cincinnati OH area",eng-usa,,review,"Several regional terms occur; proposed most-specific region needs review: south, north. Regional history/blend is unclear; detailed region left missing."
+United States English|Boston,eng-usa,eng-usa-boston,proposed,
+United States English|Boston|Like a Kennedy,eng-usa,eng-usa-boston,proposed,
+United States English|Brazilian|latin,eng-usa,eng-usa-bra,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|British English,eng-usa,eng-usa-gbr,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|British|iowa,eng-usa,,proposed,Explicit mapping requested during review.
+"United States English, but with better than typical diction.",eng-usa,,proposed,
+United States English|cajun,eng-usa,eng-usa-new-orleans,proposed,
+United States English|California,eng-usa,eng-usa-california,proposed,
+United States English|California|30 year old adult male,eng-usa,eng-usa-california,proposed,
+United States English|California English,eng-usa,eng-usa-california,proposed,
+United States English|California English|Riverside County English|Temecula English,eng-usa,eng-usa-california,proposed,
+United States English|California English|Southern US English,eng-usa,eng-usa-california,review,"Several regional terms occur; proposed most-specific region needs review: california, south."
+United States English|Californian,eng-usa,eng-usa-california,proposed,
+United States English|Californian Accent,eng-usa,eng-usa-california,proposed,
+United States English|California Native,eng-usa,eng-usa-california,proposed,
+United States English|California|Transgender,eng-usa,eng-usa-california,proposed,
+United States English|California|Valley,eng-usa,eng-usa-california,proposed,
+United States English|Canadian English,eng-usa,eng-usa-can,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Canadian English|Indo-Canadian English,eng-usa,eng-usa-can,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Canadian English|international,eng-usa,eng-usa-can,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Canadian English|slight Brooklyn Accent,eng-usa,,proposed,Explicit mapping requested during review.
+"United States English|Canadian English|Southern African (South Africa, Zimbabwe, Namibia)",,,proposed,Explicit mapping requested during review.
+United States English|CARIBBEAN AND BRITISH MIXED WITH SOME NEW YORK ACCENTS,,,proposed,Explicit mapping requested during review.
+United States English|Central American,eng-usa,,proposed,
+United States English|Central New York accent,eng-usa,eng-usa-central-new-york,review,"Several regional terms occur; proposed most-specific region needs review: central-new-york, new-york."
+United States English|Chicago,eng-usa,eng-usa-chicago,proposed,
+United States English|Chicago/Midwestern,eng-usa,eng-usa-chicago,review,"Several regional terms occur; proposed most-specific region needs review: chicago, midwest."
+"United States English|Chicano English|""Valley Girl"" English",eng-usa,eng-usa-mex,proposed,Explicit mapping requested during review.
+United States English|Coastal Elite English,eng-usa,,proposed,
+United States English|Colombia,eng-usa,eng-usa-col,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Colorado,eng-usa,eng-usa-colorado,proposed,
+United States English combined with European English,eng-usa,,proposed,
+United States English|Cool,eng-usa,,proposed,
+United States English|country,eng-usa,,proposed,
+United States English|country|midwesterern,eng-usa,eng-usa-midwest,proposed,
+United States English|Cuban,eng-usa,eng-usa-caribbean,proposed,Explicit mapping requested during review.
+United States English|Danish,eng-usa,eng-usa-dnk,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Deep South US,eng-usa,eng-usa-deep-south,review,"Several regional terms occur; proposed most-specific region needs review: deep-south, south."
+"United States English|Delaware Valley, Pennsylvania",eng-usa,eng-usa-pennsylvania,proposed,
+United States English|Dutch,eng-usa,eng-usa-nld,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Dutch English,eng-usa,eng-usa-nld,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Dutch|Wonky,eng-usa,eng-usa-nld,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Eastern United States,eng-usa,eng-usa-east,proposed,
+United States English|East Texas,eng-usa,eng-usa-east-texas,review,"Several regional terms occur; proposed most-specific region needs review: east-texas, texas."
+United States English|East Texas|Texan,eng-usa,eng-usa-east-texas,review,"Several regional terms occur; proposed most-specific region needs review: east-texas, texas."
+United States English|England English,eng-usa,eng-usa-gbr,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|England English|Brazilian Accent|EFL,eng-usa,eng-usa-bra,review,Preferred country influence retained; British component omitted per review.
+United States English|England English|Canadian English,eng-usa,eng-usa-can,review,Preferred country influence retained; British component omitted per review.
+United States English|England English|English with Polish accent|Slavic English,eng-usa,eng-usa-pol,review,Preferred country influence retained; British component omitted per review.
+United States English|England English|Filipino,eng-usa,eng-usa-phl,review,Preferred country influence retained; British component omitted per review.
+United States English|England English|Hong Kong English,eng-usa,eng-usa-hkg,review,Preferred country influence retained; British component omitted per review.
+"United States English|England English|India and South Asia (India, Pakistan, Sri Lanka)",eng-usa,eng-usa-ind,review,Preferred country influence retained; British component omitted per review.
+United States English|England English|Irish English,eng-usa,eng-usa-irl,review,Preferred country influence retained; British component omitted per review.
+United States English|England English|Irish English|Mid-atlantic,eng-usa,,proposed,Explicit mapping requested during review.
+United States English|England English|Irish English|Scottish English,eng-usa,,proposed,Explicit mapping requested during review.
+United States English|England English|Irish English|Scottish English|Danish English,eng-usa,,proposed,Explicit mapping requested during review.
+United States English|England English|Israeli|Faroe islands,eng-usa,,proposed,Explicit mapping requested during review.
+United States English|England English|Mid-atlantic,eng-usa,,proposed,Explicit mapping requested during review.
+"United States English|England English|Scottish English|West Indies and Bermuda (Bahamas, Bermuda, Jamaica, Trinidad)",eng-usa,,proposed,Explicit mapping requested during review.
+"United States English|England English|Southern African (South Africa, Zimbabwe, Namibia)",eng-usa,eng-usa-zaf,proposed,Explicit mapping requested during review.
+United States English|England English|Transatlantic English,eng-usa,eng-usa-gbr,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|English Second Language,eng-usa,eng-usa-gbr,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Filipino,eng-usa,eng-usa-phl,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+"United States English|Flat Californian ""Hollywood"" Accent",eng-usa,eng-usa-california,proposed,
+United States English|Flat midwestern,eng-usa,eng-usa-midwest,proposed,
+United States English|Floridian,eng-usa,eng-usa-florida,proposed,
+United States English|Foreign accent,eng-usa,,proposed,
+United States English|Foreigner English,eng-usa,,proposed,
+United States English|Gay,eng-usa,,proposed,
+United States English|German,eng-usa,eng-usa-deu,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|German Accent,eng-usa,eng-usa-deu,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|German|Russian,eng-usa,,review,Multiple influences; detail intentionally left empty per review.
+United States English|Hmong-American,eng-usa,eng-usa-hmong,proposed,Explicit mapping requested during review.
+United States English|Hong Kong English,eng-usa,eng-usa-hkg,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Hong Kong English|Singaporean English,eng-usa,eng-usa-hkg,proposed,Explicit mapping requested during review.
+United States English|Hungarian English (English spoken by a Hungarian national),eng-usa,eng-usa-hun,proposed,Explicit mapping requested during review.
+United States English|i have some pronunciation issues because of oral surgery and a hidden southern accent,eng-usa,eng-usa-south,proposed,
+United States English|I have what I would call a plain old American voice. I'm from Las Vegas where local,eng-usa,eng-usa-las-vegas,proposed,
+"United States English|India and South Asia (India, Pakistan, Sri Lanka)",eng-usa,eng-usa-ind,proposed,Explicit mapping requested during review.
+United States English|Indiana USA|midwest america,eng-usa,eng-usa-indiana,review,"Several regional terms occur; proposed most-specific region needs review: indiana, midwest."
+"United States English|Influenced by living in Maine and Ohio, but I actively tried to drop the Maine accent when I was young.",eng-usa,,review,"Several regional terms occur; proposed most-specific region needs review: ohio, maine. Regional history/blend is unclear; detailed region left missing."
+"United States English|I personally don't hear it but if present I would attribute to English being my second language,",eng-usa,,proposed,
+"United States English|I personally don't hear it but if present I would attribute to English being my second language, |Spanish was my first",eng-usa,eng-usa-hispanic,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+"United States English|I rather fancy a stroll through the garden, don't you",eng-usa,,proposed,
+United States English|Irish English,eng-usa,eng-usa-irl,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Irish English|Italian,eng-usa,,proposed,Explicit mapping requested during review.
+United States English|Israeli accent,eng-usa,eng-usa-isr,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Italian,eng-usa,eng-usa-ita,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|kentucky,eng-usa,eng-usa-kentucky,proposed,
+United States English|Kentucky united states accent|southern usa,eng-usa,eng-usa-kentucky,review,"Several regional terms occur; proposed most-specific region needs review: kentucky, south."
+United States English|Kenyan English,eng-usa,eng-usa-ken,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Latin America,eng-usa,,proposed,
+United States English|Latino,eng-usa,eng-usa-hispanic,proposed,Explicit mapping requested during review.
+United States English|Latvian,eng-usa,eng-usa-lva,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|learnt from Spanish,eng-usa,eng-usa-hispanic,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Lithuanian,eng-usa,eng-usa-ltu,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|little bit classy little bit sassy and add some city.....thats me,eng-usa,,proposed,
+United States English|little latino|second language,eng-usa,eng-usa-hispanic,proposed,Explicit mapping requested during review.
+United States English|Maine,eng-usa,eng-usa-maine,proposed,
+United States English|Malaysian English,eng-usa,eng-usa-mys,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Mid-atlantic,eng-usa,eng-usa-mid-atlantic,proposed,
+United States English|Mid Atlantic,eng-usa,eng-usa-mid-atlantic,proposed,
+United States English|Mid Atlantica |African American Vernacular,eng-usa,eng-usa-afr-am,proposed,African American community detail; takes precedence over regional detail.
+"United States English|Mid-Atlantic United States English|Philadelphia, Pennsylvania, United States English|Philadelphia Style United States English",eng-usa,eng-usa-philadelphia,review,"Several regional terms occur; proposed most-specific region needs review: philadelphia, pennsylvania, mid-atlantic."
+United States English|midwest,eng-usa,eng-usa-midwest,proposed,
+United States English|Midwest American,eng-usa,eng-usa-midwest,proposed,
+United States English|midwest|Chicago,eng-usa,eng-usa-chicago,review,"Several regional terms occur; proposed most-specific region needs review: chicago, midwest."
+United States English|Midwestern,eng-usa,eng-usa-midwest,proposed,
+United States English|Midwestern|African American |Midwestern Wisconsin|Wisconsin,eng-usa,eng-usa-afr-am,proposed,African American community detail; takes precedence over regional detail.
+United States English|Midwestern|a little stuffed up,eng-usa,eng-usa-midwest,proposed,
+United States English|Midwestern|Chicago |Gen Z,eng-usa,eng-usa-chicago,review,"Several regional terms occur; proposed most-specific region needs review: chicago, midwest."
+United States English|Midwestern|Low|Demure,eng-usa,eng-usa-midwest,proposed,
+United States English|Midwestern|Michigan,eng-usa,eng-usa-michigan,review,"Several regional terms occur; proposed most-specific region needs review: michigan, midwest."
+United States English|Midwestern|Minnesotan,eng-usa,eng-usa-minnesota,review,"Several regional terms occur; proposed most-specific region needs review: minnesota, midwest."
+United States English|midwestern Missourian drawl,eng-usa,eng-usa-missouri,review,"Several regional terms occur; proposed most-specific region needs review: missouri, midwest."
+United States English|Midwestern|ohio,eng-usa,eng-usa-ohio,review,"Several regional terms occur; proposed most-specific region needs review: ohio, midwest."
+United States English|Midwestern Rural,eng-usa,eng-usa-midwest,proposed,
+United States English|Midwestern States (Michigan),eng-usa,eng-usa-michigan,review,"Several regional terms occur; proposed most-specific region needs review: michigan, midwest."
+United States English|midwestern united states,eng-usa,eng-usa-midwest,review,"Several regional terms occur; proposed most-specific region needs review: midwest, west."
+United States English|Midwestern United States English,eng-usa,eng-usa-midwest,review,"Several regional terms occur; proposed most-specific region needs review: midwest, west."
+United States English|midwestern US,eng-usa,eng-usa-midwest,proposed,
+United States English|Midwestern USA,eng-usa,eng-usa-midwest,proposed,
+United States English|Midwestern US English (United States),eng-usa,eng-usa-midwest,proposed,
+United States English|Midwest United States,eng-usa,eng-usa-midwest,proposed,
+United States English|Mid-west United States English,eng-usa,eng-usa-midwest,proposed,
+United States English|Midwest US,eng-usa,eng-usa-midwest,proposed,
+United States English|Midwest USA speech blended with South Texas USA speech,eng-usa,,review,"Several regional terms occur; proposed most-specific region needs review: south-texas, texas, midwest, south. Regional history/blend is unclear; detailed region left missing."
+United States English|Midwest US... With some Canadian slang.,eng-usa,,proposed,Explicit mapping requested during review.
+"United States English|mid-west with speach and mind problems from MS|Mid western with a little Southern, with speach problems related to MS.",eng-usa,eng-usa-midwest,review,"Several regional terms occur; proposed most-specific region needs review: midwest, south."
+United States English|Minnesotan,eng-usa,eng-usa-minnesota,proposed,
+United States English|Minnesotan English,eng-usa,eng-usa-minnesota,proposed,
+United States English|Mixed United States English,eng-usa,,proposed,
+United States English|Mix of voices,eng-usa,,proposed,
+United States English|Native speaker,eng-usa,,proposed,
+United States English|Neutral|Pennsylvanian,eng-usa,eng-usa-pennsylvania,proposed,
+United States English|new england/east coast,eng-usa,eng-usa-new-england,proposed,Explicit mapping requested during review.
+United States English|New York English,eng-usa,eng-usa-new-york,proposed,
+United States English|New Yorker,eng-usa,eng-usa-new-york,proposed,
+United States English|New York|italian american,eng-usa,eng-usa-new-york,proposed,Explicit mapping requested during review.
+United States English|New Zealand English,eng-usa,eng-usa-nzl,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Non-native,eng-usa,,proposed,
+United States English|Northeastern Accent,eng-usa,eng-usa-northeast,proposed,
+United States English|Northeast US,eng-usa,eng-usa-northeast,proposed,
+United States English|Northern|Urban,eng-usa,eng-usa-north,proposed,
+United States English|North Indiana,eng-usa,eng-usa-indiana,review,"Several regional terms occur; proposed most-specific region needs review: indiana, north."
+United States English|northside of Chicago with east and west coast variations,eng-usa,eng-usa-chicago,review,"Several regional terms occur; proposed most-specific region needs review: chicago, west-coast."
+United States English|Norwegian,eng-usa,eng-usa-nor,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Okie,eng-usa,eng-usa-oklahoma,proposed,
+United States English|Pacific Northwest,eng-usa,eng-usa-pacific-northwest,proposed,
+United States English|Pacific Northwest English,eng-usa,eng-usa-pacific-northwest,proposed,
+United States English|Pacific North West United States,eng-usa,eng-usa-pacific-northwest,review,"Several regional terms occur; proposed most-specific region needs review: pacific-northwest, north."
+United States English|Pennsylvanian,eng-usa,eng-usa-pennsylvania,proposed,
+United States English|Philadelphia,eng-usa,eng-usa-philadelphia,proposed,
+United States English|pin/pen merger,eng-usa,,proposed,
+United States English|Pittsburgh PA,eng-usa,eng-usa-pittsburgh,proposed,
+United States English|plain|southern draw|west coast surfer dude,eng-usa,eng-usa-west-coast,review,"Several regional terms occur; proposed most-specific region needs review: west-coast, south."
+United States English|Ponglish,eng-usa,eng-usa-pol,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|portuguese,eng-usa,,proposed,
+"United States English|Puerto Rican|Latin American English|Florida|New York|Long Island|Savannah, Georgia",eng-usa,eng-usa-new-york,review,"Several regional terms occur; proposed most-specific region needs review: new-york, georgia, florida."
+United States English|Rhode Island|Massachusetts|Northeastern,eng-usa,eng-usa-rhode-island,review,"Several regional terms occur; proposed most-specific region needs review: rhode-island, northeast."
+United States English|Russian,eng-usa,eng-usa-rus,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Russian English Accent,eng-usa,eng-usa-rus,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Sacramento,eng-usa,eng-usa-sacramento,proposed,
+United States English|San Francoso Bay area english,eng-usa,eng-usa-san-francisco-bay-area,proposed,
+United States English|Scandinavian,eng-usa,,proposed,
+United States English|serbian,eng-usa,eng-usa-srb,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Silicon Valley Native,eng-usa,eng-usa-san-francisco-bay-area,proposed,
+United States English|Singaporean English,eng-usa,eng-usa-sgp,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Slavic,eng-usa,,proposed,
+United States English|Slight Dutch accent,eng-usa,eng-usa-nld,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Slight English Ring,eng-usa,,proposed,
+"United States English|Slight Latino accent, immigrant",eng-usa,,proposed,
+United States English|Slight lisp,eng-usa,,proposed,
+United States English|Slightly gay,eng-usa,,proposed,
+United States English|Slovenian,eng-usa,eng-usa-svn,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+"United States English|Some time spent in Scotland, mostly affecting inflection, I think",eng-usa,eng-usa-gbr,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+"United States English|South Atlantic (Falkland Islands, Saint Helena)",eng-usa,,review,Broad multi-country group ignored; use only specific remaining evidence.
+"United States English|Southern African (South Africa, Zimbabwe, Namibia)",eng-usa,eng-usa-zaf,review,Broad multi-country group ignored; use only specific remaining evidence.
+United States English|Southern Appalachian English|Southern United States English,eng-usa,eng-usa-southern-appalachian,proposed,Explicit mapping requested during review.
+United States English|Southern Californian,eng-usa,eng-usa-southern-california,review,"Several regional terms occur; proposed most-specific region needs review: southern-california, california, south."
+United States English|Southern Californian English,eng-usa,eng-usa-southern-california,review,"Several regional terms occur; proposed most-specific region needs review: southern-california, california, south."
+United States English|southern draw,eng-usa,eng-usa-south,proposed,
+United States English|Southern|eastern us|Appalachia,eng-usa,eng-usa-southern-appalachian,proposed,Explicit mapping requested during review.
+"United States English|southern, formal, sultry",eng-usa,eng-usa-south,proposed,
+United States English|southern midwest hippie english|grateful deadhead,eng-usa,eng-usa-midwest,review,"Several regional terms occur; proposed most-specific region needs review: midwest, south."
+"United States English|Southern New England English (Boston, Worcester, Lowell Area)",eng-usa,eng-usa-new-england,proposed,Explicit mapping requested during review.
+United States English|Southern Ohio English,eng-usa,eng-usa-ohio,review,"Several regional terms occur; proposed most-specific region needs review: ohio, south."
+United States English|Southern Texas Accent,eng-usa,eng-usa-south-texas,review,"Several regional terms occur; proposed most-specific region needs review: south-texas, texas, south."
+United States English|southern United States,eng-usa,eng-usa-south,proposed,
+United States English|Southern United States English,eng-usa,eng-usa-south,proposed,
+United States English|Southern United States English|Lightly Southern,eng-usa,eng-usa-south,proposed,
+United States English|southern United States|New Orleans dialect,eng-usa,eng-usa-new-orleans,review,"Several regional terms occur; proposed most-specific region needs review: new-orleans, south."
+United States English|Southern with a stutter,eng-usa,eng-usa-south,proposed,
+United States English|South Texas|Slightly effeminate|Conversational,eng-usa,eng-usa-south-texas,review,"Several regional terms occur; proposed most-specific region needs review: south-texas, texas, south."
+United States English|Southwestern United States English,eng-usa,eng-usa-southwest,review,"Several regional terms occur; proposed most-specific region needs review: southwest, west."
+United States English|Spanish|Very sexy |Very good|I sound professional,eng-usa,eng-usa-hispanic,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Speech impediment,eng-usa,,proposed,
+United States English|Speech impediment|Rhotacism,eng-usa,,proposed,
+"United States English|Spoke Chinese when little|90% Pennsylvanian accent, 10% Chinese accent",eng-usa,eng-usa-pennsylvania,proposed,Explicit mapping requested during review.
+United States English|Swedish,eng-usa,eng-usa-swe,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Texas,eng-usa,eng-usa-texas,proposed,
+United States English|thicc southern drawl,eng-usa,eng-usa-south,proposed,
+United States English|Tinged with southern accent|Midwestern United States - Chicago,eng-usa,eng-usa-chicago,review,"Several regional terms occur; proposed most-specific region needs review: chicago, midwest, south, west."
+United States English|Transatlantic English,eng-usa,,proposed,
+United States English|Transfemale - US English|Transgender Woman - US English,eng-usa,,proposed,
+United States English|Turkish,eng-usa,eng-usa-tur,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Turkmen,eng-usa,eng-usa-tkm,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+"United States English|United States English, but with better than typical diction.",eng-usa,,proposed,
+United States English|United States English Pacific Northwest,eng-usa,eng-usa-pacific-northwest,proposed,
+United States English|United States English. people say I sound like a surffer dude.,eng-usa,,proposed,
+United States English|United States Latino English,eng-usa,,proposed,
+United States English|United States Southeastern English (Charlotte NC),eng-usa,eng-usa-north-carolina,review,"Several regional terms occur; proposed most-specific region needs review: north-carolina, southeast."
+United States English|United States-West Coast-Alaska|United States-Midwestern,eng-usa,eng-usa-midwest,review,"Several regional terms occur; proposed most-specific region needs review: midwest, west-coast."
+"United States English|United States, west coast English",eng-usa,eng-usa-west-coast,proposed,
+United States English|Unite States Midwest,eng-usa,eng-usa-midwest,proposed,
+United States English|Upper Midwestern,eng-usa,eng-usa-upper-midwest,review,"Several regional terms occur; proposed most-specific region needs review: upper-midwest, midwest."
+United States English|Upstate New York,eng-usa,eng-usa-upstate-new-york,review,"Several regional terms occur; proposed most-specific region needs review: upstate-new-york, new-york."
+United States English|US midwestern,eng-usa,eng-usa-midwest,proposed,
+United States English|U.S. West Coast Asian-American,eng-usa,eng-usa-west-coast,proposed,
+United States English|Variable,eng-usa,,proposed,
+United States English|vietnamese accent,eng-usa,eng-usa-vnm,review,Provisional: first explicit country treated as primary; other countries represented in dialect_detail.
+United States English|Washington State,eng-usa,eng-usa-washington,proposed,
+United States English|West Coast,eng-usa,eng-usa-west-coast,proposed,
+United States English|West Coast|Oregonian |generic white guy,eng-usa,eng-usa-oregon,review,"Several regional terms occur; proposed most-specific region needs review: oregon, west-coast."
+United States English|Western New England English,eng-usa,eng-usa-western-new-england,proposed,Explicit mapping requested during review.
+United States English|western united states,eng-usa,eng-usa-west,proposed,
+"United States English with slight vocal tremor and high-pitched ""hoarse"" voice.",eng-usa,,proposed,
+United States English|wolof,eng-usa,,proposed,
+urban Hibernian,eng-irl,,proposed,
+very slight Russian accent|Standard American English|Boston influence,eng-usa,eng-usa-rus,proposed,Explicit mapping requested during review.
+Vietnam,eng-vnm,,proposed,
+Weird,,,review,No single country assigned.
+Welsh English,eng-gbr,eng-gbr-wales,proposed,
+Welsh English|Shropshire,eng-gbr,eng-gbr-shropshire,review,"Several regional terms occur; proposed most-specific region needs review: shropshire, wales."
+Welsh English|south east wales,eng-gbr,eng-gbr-southeast-wales,review,"Several regional terms occur; proposed most-specific region needs review: southeast-wales, wales."
+West African,,,review,No single country assigned.
+West African - Liberia,eng-lbr,,proposed,
+West Coast American English,eng-usa,eng-usa-west-coast,proposed,
+Western Europe,,,review,No single country assigned.
+West Indian,eng-ind,,proposed,
+"West Indies and Bermuda (Bahamas, Bermuda, Jamaica, Trinidad)",eng-car,,proposed,Explicit mapping requested during review.
+"West Indies and Bermuda (Bahamas, Bermuda, Jamaica, Trinidad)|Patois",eng-car,,proposed,Explicit mapping requested during review.
+Whybare you asking,,,review,No single country assigned.
+Wise Canadian English,eng-can,,proposed,
+With heavy Cantonese accent,eng-hkg,,proposed,
+"Yorkshire, UK",eng-gbr,eng-gbr-yorkshire,proposed,
+Yoruba,eng-nga,,proposed,
+Zambia,eng-zmb,,proposed,
+Выраженный украинский акцент,eng-ukr,,proposed,
+"Немного русский акцент произношения, съедание слов",eng-rus,,proposed,
+Русский,eng-rus,,proposed,

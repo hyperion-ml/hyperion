@@ -334,7 +334,7 @@ class ASVSpoof2019DataPrep(DataPrep):
 
         return segments, enrollments
 
-    def prepare(self):
+    def _prepare(self):
         """Dispatcher for prepare_enroll or prepare_test based on subset."""
         logging.info(
             "Peparing ASVSpoof 2019 %s corpus_dir:%s -> data_dir:%s",

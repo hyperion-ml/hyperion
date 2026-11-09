@@ -6,7 +6,7 @@ Apache 2.0  (http://www.apache.org/licenses/LICENSE-2.0)
 import csv
 import logging
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -61,10 +61,17 @@ class CommonVoiceDataPrep(DataPrep):
             corpus_dir, output_dir, use_kaldi_ids, target_sample_freq, num_threads
         )
         if language != "all":
-            self.language_alpha2 = language_to_alpha2(language)
+            language_dir = self.corpus_dir / language
+            self.language_alpha2 = (
+                language if language_dir.is_dir() else language_to_alpha2(language)
+            )
         else:
             self.language_alpha2 = "all"
         self.subset = subset.lower()
+        self._dialect_maps: Dict[
+            str, Dict[str, Tuple[Optional[str], Optional[str]]]
+        ] = {}
+        self._language_mappings: Optional[Dict[str, Tuple[str, Optional[str]]]] = None
 
     @staticmethod
     def dataset_name() -> str:
@@ -91,6 +98,183 @@ class CommonVoiceDataPrep(DataPrep):
             choices=["validated", "test", "train", "dev", "other"],
             help="Which Common Voice TSV subset to prepare (e.g., 'validated', 'test', 'train').",
         )
+
+    @staticmethod
+    def _normalize_accent(value: str) -> str:
+        """Normalize an accent label for case- and whitespace-insensitive lookup."""
+        return " ".join(value.strip().casefold().split())
+
+    @classmethod
+    def _load_dialect_map(
+        cls, path: Optional[PathLike]
+    ) -> Dict[str, Tuple[Optional[str], Optional[str]]]:
+        """Load explicit accent mappings from a CSV file.
+
+        Args:
+            path: CSV path, or ``None`` to disable explicit mappings.
+
+        Returns:
+            Accent labels mapped to optional dialect and dialect_detail codes.
+        """
+        if path is None:
+            return {}
+
+        mapping_path = Path(path)
+        required_columns = {"accents", "dialect", "dialect_detail"}
+        mappings: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
+        with mapping_path.open(newline="", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            missing_columns = required_columns.difference(reader.fieldnames or [])
+            if missing_columns:
+                raise ValueError(
+                    f"Dialect map {mapping_path} is missing columns: "
+                    f"{', '.join(sorted(missing_columns))}"
+                )
+            for row in reader:
+                accent = row["accents"] or ""
+                key = cls._normalize_accent(accent)
+                if not key:
+                    continue
+                dialect = (row["dialect"] or "").strip() or None
+                dialect_detail = (row["dialect_detail"] or "").strip() or None
+                value = (dialect, dialect_detail)
+                if key in mappings and mappings[key] != value:
+                    raise ValueError(
+                        f"Conflicting accent label {accent!r} in dialect map "
+                        f"{mapping_path}"
+                    )
+                mappings[key] = value
+        return mappings
+
+    def _get_dialect_map(
+        self, language: str
+    ) -> Dict[str, Tuple[Optional[str], Optional[str]]]:
+        """Load a packaged language mapping on first use, if one is available.
+
+        Args:
+            language: Common Voice language code, such as ``en``.
+
+        Returns:
+            Explicit mappings for the language, or an empty mapping.
+        """
+        if language not in self._dialect_maps:
+            mapping_path = (
+                Path(__file__).parent
+                / "mozilla_common_voice"
+                / f"dialect_map_{language}.csv"
+            )
+            self._dialect_maps[language] = (
+                self._load_dialect_map(mapping_path) if mapping_path.is_file() else {}
+            )
+        return self._dialect_maps[language]
+
+    @classmethod
+    def _resolve_dialect(
+        cls,
+        accents_value: object,
+        fallback_accent: object,
+        dialect_map: Dict[str, Tuple[Optional[str], Optional[str]]],
+        lang_alpha3: str,
+        directory_dialect: Optional[str],
+    ) -> Tuple[Optional[str], Optional[str]]:
+        """Resolve a row's dialect, using the locale dialect when no accent label applies.
+
+        Args:
+            accents_value: Common Voice ``accents`` value, if present.
+            fallback_accent: Legacy or single-value ``accent`` field.
+            dialect_map: Explicit mappings for the locale's accent descriptions.
+            lang_alpha3: ISO 639-3 language code for the locale.
+            directory_dialect: Default dialect specified for the locale directory.
+
+        Returns:
+            Resolved dialect and optional dialect-detail codes.
+        """
+        if not pd.isna(accents_value):
+            explicit_mapping = dialect_map.get(
+                cls._normalize_accent(str(accents_value))
+            )
+            if explicit_mapping is not None:
+                explicit_dialect, explicit_detail = explicit_mapping
+                if explicit_dialect:
+                    return explicit_dialect, explicit_detail or pd.NA
+                # An empty accent-map row means there is no more specific label.
+                # Keep the directory-level dialect as the fallback when available.
+                return directory_dialect or pd.NA, pd.NA
+
+        if pd.isna(fallback_accent):
+            return directory_dialect or pd.NA, pd.NA
+        text = str(fallback_accent).strip()
+        if not text:
+            return directory_dialect or pd.NA, pd.NA
+        try:
+            return dialect_to_alpha3(lang_alpha3, text), pd.NA
+        except ValueError:
+            return directory_dialect or pd.NA, pd.NA
+
+    @classmethod
+    def _load_language_map(
+        cls, path: Optional[PathLike]
+    ) -> Dict[str, Tuple[str, Optional[str]]]:
+        """Load directory-specific language and locale-dialect overrides.
+
+        Args:
+            path: CSV path, or ``None`` to disable explicit mappings.
+
+        Returns:
+            Common Voice directory codes mapped to language alpha-3 and optional
+            locale-dialect codes.
+        """
+        if path is None:
+            return {}
+
+        mapping_path = Path(path)
+        required_columns = {
+            "directory",
+            "language_name",
+            "language_alpha3",
+            "dialect",
+        }
+        mappings: Dict[str, Tuple[str, Optional[str]]] = {}
+        with mapping_path.open(newline="", encoding="utf-8") as stream:
+            reader = csv.DictReader(stream)
+            missing_columns = required_columns.difference(reader.fieldnames or [])
+            if missing_columns:
+                raise ValueError(
+                    f"Language map {mapping_path} is missing columns: "
+                    f"{', '.join(sorted(missing_columns))}"
+                )
+            for row in reader:
+                directory = (row["directory"] or "").strip()
+                language_alpha3 = (row["language_alpha3"] or "").strip().lower()
+                dialect = (row["dialect"] or "").strip().lower() or None
+                if not directory or not language_alpha3:
+                    raise ValueError(
+                        f"Language map {mapping_path} contains an empty directory "
+                        "or language_alpha3 value"
+                    )
+                value = (language_alpha3, dialect)
+                if directory in mappings and mappings[directory] != value:
+                    raise ValueError(
+                        f"Conflicting directory mapping {directory!r} in "
+                        f"language map {mapping_path}"
+                    )
+                mappings[directory] = value
+        return mappings
+
+    def _get_language_mapping(self, directory: str) -> Tuple[str, Optional[str]]:
+        """Return an explicit directory override or infer its ISO language code."""
+        if self._language_mappings is None:
+            mapping_path = (
+                Path(__file__).parent / "mozilla_common_voice" / "language_map.csv"
+            )
+            self._language_mappings = (
+                self._load_language_map(mapping_path) if mapping_path.is_file() else {}
+            )
+
+        mapping = self._language_mappings.get(directory)
+        if mapping is not None:
+            return mapping
+        return language_to_alpha3(directory), None
 
     def _load_precomputed_durations(
         self, lang_dir: Path
@@ -182,7 +366,7 @@ class CommonVoiceDataPrep(DataPrep):
 
         return series.astype(float)
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Executes the preparation for one or all languages.
 
@@ -212,7 +396,7 @@ class CommonVoiceDataPrep(DataPrep):
         lang_dir = self.corpus_dir / lang
         tsv_path = lang_dir / f"{self.subset}.tsv"
         clips_dir = (lang_dir / "clips").resolve()
-        lang_alpha3 = language_to_alpha3(lang)
+        lang_alpha3, directory_dialect = self._get_language_mapping(lang)
 
         assert tsv_path.exists(), f"Missing {self.subset}.tsv in {lang_dir}"
         assert clips_dir.is_dir(), f"Missing 'clips/' directory in {lang_dir}"
@@ -232,6 +416,14 @@ class CommonVoiceDataPrep(DataPrep):
                 "down_votes": "Int64",
             },
         )
+        if df.empty:
+            logging.info(
+                "No rows in %s; skipping dataset creation for %s subset=%s.",
+                tsv_path,
+                lang,
+                self.subset,
+            )
+            return
         if "sentence" in df.columns:
             df = df.rename(columns={"sentence": "transcript"})
         if "transcript" in df.columns:
@@ -294,18 +486,24 @@ class CommonVoiceDataPrep(DataPrep):
             if column in df.columns:
                 df[column] = df[column].astype("string").str.lower()
 
-        def _map_dialect(value) -> Optional[str]:
-            if pd.isna(value):
-                return pd.NA
-            text = str(value).strip()
-            if not text:
-                return pd.NA
-            try:
-                return dialect_to_alpha3(lang_alpha3, text)
-            except ValueError:
-                return pd.NA
+        dialect_map = self._get_dialect_map(lang)
 
-        df["dialect"] = df["accent"].map(_map_dialect)
+        mapped_dialects = pd.Series(
+            map(
+                lambda accents, accent: self._resolve_dialect(
+                    accents,
+                    accent,
+                    dialect_map,
+                    lang_alpha3,
+                    directory_dialect,
+                ),
+                df["accents"],
+                df["accent"],
+            ),
+            index=df.index,
+        )
+        df["dialect"] = mapped_dialects.map(lambda value: value[0])
+        df["dialect_detail"] = mapped_dialects.map(lambda value: value[1])
 
         logging.info(f"Creating SegmentsSet for {lang_alpha3}")
         segments = SegmentSet(
@@ -323,6 +521,7 @@ class CommonVoiceDataPrep(DataPrep):
                     "up_votes",
                     "down_votes",
                     "dialect",
+                    "dialect_detail",
                     "accents",
                 ]
             ].copy()
@@ -346,6 +545,7 @@ class CommonVoiceDataPrep(DataPrep):
             "age_decade",
             "sentence_domain",
             "dialect",
+            "dialect_detail",
         ]:
             values = df[class_name].dropna()
             if not values.empty:

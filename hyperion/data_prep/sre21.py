@@ -123,6 +123,11 @@ class SRE21DataPrep(DataPrep):
         num_threads: int = 10,
         use_ldc_langs: bool = False,
     ):
+        if modality == "audio-visual" and partition == "enrollment":
+            raise ValueError(
+                "SRE21 has no combined audio-visual enrollment partition; "
+                "prepare audio and visual enrollments separately."
+            )
         super().__init__(
             corpus_dir, output_dir, use_kaldi_ids, target_sample_freq, num_threads
         )
@@ -588,7 +593,7 @@ class SRE21DataPrep(DataPrep):
 
         return trials
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Executes the full SRE21 data preparation workflow:
         - Loads segment metadata

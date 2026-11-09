@@ -1,0 +1,1575 @@
+"""French cardinal integers checked against num2words test vectors.
+
+The examples are from the upstream tests at:
+https://github.com/savoirfairelinux/num2words/blob/master/tests/test_fr.py
+The 71 form follows the Office québécois de la langue française reference:
+https://vitrinelinguistique.oqlf.gouv.qc.ca/24631/la-prononciation/prononciation-des-nombres/prononciation-de-et-dans-les-nombres-composes
+The French decimal comma and percentage spelling follow the Government of
+Canada Language Portal's number guidance and the Académie française entry for
+``pour cent``:
+https://nos-langues.canada.ca/fr/cles-de-la-redaction/nombre
+https://www.academie-francaise.fr/pourcent-au-lieu-de-pour-cent
+https://fr.khanacademy.org/math/terminales-technologiques/x73c12dcea9f2e5f7-calcul-numerique-notation-scientifique/x73c12dcea9f2e5f7-notation-scientifique/v/scientific-notation-examples
+The milliard scale, its plural agreement, and mixed large-number examples follow the Government of Canada Language Portal: https://nos-langues.canada.ca/fr/cles-de-la-redaction/mille-million-milliard
+Cardinal integers through 999,999,999,999, decimal-comma values, negative values,
+percentages, and explicitly marked EUR amounts are supported. Fractional
+parts without zeros are spoken as
+cardinals (for example, ``3,5`` as ``trois virgule cinq``); a fractional part
+containing zero is spoken digitwise to preserve its written precision.
+Scientific notation is rendered as ``<mantissa> fois dix puissance <exponent>``;
+the exponent is spoken rather than evaluated.
+Explicit CHF amounts are also supported using ``franc suisse`` and
+``centime``; only the unambiguous ``CHF`` code identifies this currency.
+Swiss decimal-point and French decimal-comma forms are accepted in CHF
+amounts, following the Swiss SECO examples (including ``1.99 fr.``).
+https://www.seco.admin.ch/fr/faq-oip
+Explicit unary positive signs on supported currency amounts use ``plus`` as a
+deterministic scoring convention, consistent with the French mathematical
+sign vocabulary; this does not claim a specific conversational currency
+prosody.
+"""
+
+import re
+import unicodedata
+
+import regex
+
+_ONES = (
+    "zéro",
+    "un",
+    "deux",
+    "trois",
+    "quatre",
+    "cinq",
+    "six",
+    "sept",
+    "huit",
+    "neuf",
+    "dix",
+    "onze",
+    "douze",
+    "treize",
+    "quatorze",
+    "quinze",
+    "seize",
+)
+_TENS = {20: "vingt", 30: "trente", 40: "quarante", 50: "cinquante", 60: "soixante"}
+_REGIONAL_TENS = {
+    "septante": 70,
+    "huitante": 80,
+    "octante": 80,
+    "nonante": 90,
+}
+_MAX_CARDINAL_VALUE = 999_999_999_999
+_FRENCH_CODED_CURRENCY_CODES = "XOF|XAF|XPF|DZD|MAD|TND|HTG|DJF|KMF|MGA|GNF|BIF|CDF|RWF|MUR|SCR|MRU|LBP|VUV|USD|GBP"
+_FRENCH_ORDINAL_PATTERN = regex.compile(
+    r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-−])"
+    r"(?P<number>\p{Nd}+)(?P<suffix>ers|res|er|re|ds|des|e|es|d|de)"
+    r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[+\-−]\p{Nd})",
+    flags=regex.IGNORECASE,
+)
+_FRENCH_SMALL_ORDINALS = {
+    3: "troisième",
+    4: "quatrième",
+    5: "cinquième",
+    6: "sixième",
+    7: "septième",
+    8: "huitième",
+    9: "neuvième",
+    10: "dixième",
+    11: "onzième",
+    12: "douzième",
+    13: "treizième",
+    14: "quatorzième",
+    15: "quinzième",
+    16: "seizième",
+}
+_FRENCH_ORDINAL_FINALS = {
+    "un": "unième",
+    "deux": "deuxième",
+    "trois": "troisième",
+    "quatre": "quatrième",
+    "cinq": "cinquième",
+    "six": "sixième",
+    "sept": "septième",
+    "huit": "huitième",
+    "neuf": "neuvième",
+    "dix": "dixième",
+    "onze": "onzième",
+    "douze": "douzième",
+    "treize": "treizième",
+    "quatorze": "quatorzième",
+    "quinze": "quinzième",
+    "seize": "seizième",
+}
+_FRENCH_TENS_ORDINALS = {
+    20: "vingtième",
+    30: "trentième",
+    40: "quarantième",
+    50: "cinquantième",
+    60: "soixantième",
+    70: "soixante-dixième",
+    80: "quatre-vingtième",
+    90: "quatre-vingt-dixième",
+}
+_FRENCH_LARGE_ORDINALS = {100: "centième", 1_000: "millième"}
+
+_FRENCH_SCIENTIFIC_PATTERN = regex.compile(
+    r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-−])"
+    r"[+\-−]?(?:\p{Nd}+(?:,\p{Nd}+)?|,\p{Nd}+)"
+    r"(?:[eE]|\s*[xX×*·⋅]\s*10(?:\^|\*\*))"
+    r"[+\-−]?\p{Nd}+"
+    r"(?![\p{L}\p{M}\p{N}\p{Pc}%‰\p{Sc}]|[.,:/+\-−]\p{Nd})"
+)
+_FRENCH_SCIENTIFIC_NUMBER = (
+    r"\p{Nd}+(?:,\p{Nd}+)?"
+    r"(?:[eE][+\-−]?\p{Nd}+|\s*[xX×*·⋅]\s*10"
+    r"(?:\^\s*[+\-−]?\p{Nd}+|\*\*\s*[+\-−]?\p{Nd}+))"
+)
+_FRENCH_SCIENTIFIC_PERCENT_PATTERN = regex.compile(
+    r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-−])"
+    rf"(?P<number>[+\-−]?{_FRENCH_SCIENTIFIC_NUMBER})%"
+    r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,:/+\-−]\p{Nd})"
+)
+_FRENCH_CURRENCY_SCIENTIFIC_PERCENT_CANDIDATE_PATTERN = regex.compile(
+    rf"(?<![\p{{L}}\p{{M}}\p{{N}}\p{{Pc}}])(?:(?:EUR|€|CHF|CAD|\$|(?i:{_FRENCH_CODED_CURRENCY_CODES}))\s*[+\-−]?\s*{_FRENCH_SCIENTIFIC_NUMBER}|[+\-−]?{_FRENCH_SCIENTIFIC_NUMBER}\s*(?:EUR|€|CHF|CAD|\$|(?i:{_FRENCH_CODED_CURRENCY_CODES})))%"
+    r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
+    flags=regex.IGNORECASE,
+)
+_FRENCH_SCALED_EURO_PATTERN = regex.compile(
+    r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-−])"
+    r"(?P<sign>[+\-−]?)(?P<amount>"
+    r"(?:\p{Nd}{1,3}(?:[ \u00a0\u202f]\p{Nd}{3})+|\p{Nd}+)"
+    r"(?:,\p{Nd}{1,2})?)\s+"
+    r"(?P<scale>million|millions|milliard|milliards)\s*"
+    r"(?:d[’']\s*)?(?P<currency>euros|EUR|€)"
+    r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
+    flags=regex.IGNORECASE,
+)
+_FRENCH_SCALED_EURO_CANDIDATE_PATTERN = regex.compile(
+    r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+    r"[+\-−]?\p{Nd}+(?:[., \u00a0\u202f]\p{Nd}+)*\s+"
+    r"(?:million|millions|milliard|milliards)\s*"
+    r"(?:d[’']\s*)?(?:euros|EUR|€)"
+    r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
+    flags=regex.IGNORECASE,
+)
+_FRENCH_CURRENCY_ARITHMETIC_PATTERN = regex.compile(
+    rf"(?<![\p{{L}}\p{{M}}\p{{N}}\p{{Pc}}])(?:"
+    rf"[+\-−]?\s*(?:EUR|€|CHF|CAD|\$|(?i:{_FRENCH_CODED_CURRENCY_CODES}))"
+    rf"\s*[+\-−]?\s*\p{{Nd}}+(?:[,.]\p{{Nd}}+)?"
+    rf"(?:\s+(?:million|millions|milliard|milliards))?\s*[+\-−]\s*"
+    rf"\p{{Nd}}+(?:[,.]\p{{Nd}}+)?|"
+    rf"[+\-−]?\s*\p{{Nd}}+(?:[,.]\p{{Nd}}+)?\s*[+\-−]\s*"
+    rf"\p{{Nd}}+(?:[,.]\p{{Nd}}+)?"
+    rf"(?:\s+(?:million|millions|milliard|milliards))?\s*"
+    rf"(?:EUR|€|CHF|CAD|\$|(?i:{_FRENCH_CODED_CURRENCY_CODES}))|"
+    rf"[+\-−]?\s*\p{{Nd}}+(?:[,.]\p{{Nd}}+)?\s+"
+    rf"(?:million|millions|milliard|milliards)\s*(?:d[’']\s*)?"
+    rf"(?:euros|EUR|€)\s*[+\-−]\s*\p{{Nd}}+(?:[,.]\p{{Nd}}+)?"
+    rf")"
+    rf"(?![\p{{L}}\p{{M}}\p{{N}}\p{{Pc}}])",
+    flags=regex.IGNORECASE,
+)
+
+
+def _with_french_sign(words: str, sign: str) -> str:
+    """Add a parsed unary sign using French mathematical sign words."""
+    if sign in {"-", "−"}:
+        return f"moins {words}"
+    if sign == "+":
+        return f"plus {words}"
+    return words
+
+
+def _under_hundred(value: int) -> str:
+    if value < len(_ONES):
+        return _ONES[value]
+    if value < 20:
+        return f"dix-{_ONES[value - 10]}"
+    if value < 70:
+        tens, ones = divmod(value, 10)
+        tens_word = _TENS[tens * 10]
+        if ones == 0:
+            return tens_word
+        return f"{tens_word} et un" if ones == 1 else f"{tens_word}-{_ONES[ones]}"
+    if value < 80:
+        return (
+            "soixante et onze"
+            if value == 71
+            else f"soixante-{_under_hundred(value - 60)}"
+        )
+    if value < 100:
+        remainder = value - 80
+        return (
+            "quatre-vingts"
+            if remainder == 0
+            else f"quatre-vingt-{_under_hundred(remainder)}"
+        )
+    raise ValueError("value must be less than 100")
+
+
+def _cardinal(value: int) -> str:
+    if value < 0:
+        return f"moins {_cardinal(-value)}"
+    if value < 100:
+        return _under_hundred(value)
+    if value < 1000:
+        hundreds, remainder = divmod(value, 100)
+        prefix = "cent" if hundreds == 1 else f"{_ONES[hundreds]} cent"
+        if remainder == 0 and hundreds > 1:
+            prefix += "s"
+        return prefix if remainder == 0 else f"{prefix} {_cardinal(remainder)}"
+    if value < 1_000_000:
+        thousands, remainder = divmod(value, 1000)
+        prefix = "mille" if thousands == 1 else f"{_cardinal(thousands)} mille"
+        return prefix if remainder == 0 else f"{prefix} {_cardinal(remainder)}"
+    if value < 1_000_000_000:
+        millions, remainder = divmod(value, 1_000_000)
+        prefix = f"{_cardinal(millions)} million" + ("s" if millions > 1 else "")
+        return prefix if remainder == 0 else f"{prefix} {_cardinal(remainder)}"
+    if value < 1_000_000_000_000:
+        milliards, remainder = divmod(value, 1_000_000_000)
+        prefix = f"{_cardinal(milliards)} milliard" + ("s" if milliards > 1 else "")
+        return prefix if remainder == 0 else f"{prefix} {_cardinal(remainder)}"
+    return str(value)
+
+
+def _ordinal_under_hundred(value: int) -> str | None:
+    """Render sourced French ordinal words for values from 1 through 99."""
+    if value == 1:
+        return "premier"
+    if value == 2:
+        return "deuxième"
+    if value in _FRENCH_LARGE_ORDINALS:
+        return _FRENCH_LARGE_ORDINALS[value]
+    if value in _FRENCH_SMALL_ORDINALS:
+        return _FRENCH_SMALL_ORDINALS[value]
+    if value in _FRENCH_TENS_ORDINALS:
+        return _FRENCH_TENS_ORDINALS[value]
+    if not 1 < value < 100:
+        return None
+
+    cardinal = _under_hundred(value)
+    separator = max(cardinal.rfind(" "), cardinal.rfind("-"))
+    final_word = cardinal[separator + 1 :]
+    ordinal_final = _FRENCH_ORDINAL_FINALS.get(final_word)
+    if ordinal_final is None:
+        return None
+    return cardinal[: separator + 1] + ordinal_final
+
+
+from .base_number_normalizer import (
+    BaseNumberNormalizer,
+    DigitsToWordsNumberNormalizer,
+    WordToDigitsNumberNormalizer,
+    WordTokenToDigitsNumberNormalizer,
+)
+
+
+class FrenchDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
+    """Convert supported Arabic numerals to French cardinal words."""
+
+    max_value = _MAX_CARDINAL_VALUE
+
+    _CAD_AMOUNT_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,])(?P<sign_before>[+\-−]?)(?:"
+        r"(?P<prefix>CAD|\$\s*(?:CA|CAN))\s*(?P<sign_after>[+\-−]?)\s*"
+        r"(?P<prefix_amount>(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)"
+        r"(?:,\d{1,2})?)|"
+        r"(?P<suffix_amount>(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)"
+        r"(?:,\d{1,2})?)\s*(?P<suffix>CAD|\$\s*(?:CA|CAN)))"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,]\d)",
+        flags=regex.IGNORECASE,
+    )
+    _CAD_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,])(?P<sign>[+\-−]?)(?:"
+        r"(?:CAD|\$\s*(?:CA|CAN|US|USA))\s*[+\-−]?\s*\d+"
+        r"(?:(?:[.,:/−-]|[ \u00a0\u202f])\d+)*|"
+        r"\d+(?:(?:[.,:/−-]|[ \u00a0\u202f])\d+)*\s*"
+        r"(?:CAD|\$\s*(?:CA|CAN|US|USA)))"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
+        flags=regex.IGNORECASE,
+    )
+    _CHF_AMOUNT_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-])"
+        r"(?P<sign_before>[+\-−]?)(?:(?P<prefix>(?i:CHF))\s*"
+        r"(?P<sign_after>[+\-−]?)\s*"
+        r"(?P<prefix_amount>(?:\p{Nd}{1,3}(?:[ \u00a0\u202f]\p{Nd}{3})+|"
+        r"\p{Nd}+)(?:[,.]\p{Nd}{1,2})?)|"
+        r"(?P<suffix_amount>(?:\p{Nd}{1,3}(?:[ \u00a0\u202f]\p{Nd}{3})+|"
+        r"\p{Nd}+)(?:[,.]\p{Nd}{1,2})?)\s*(?P<suffix>(?i:CHF)))"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,]\p{Nd})"
+    )
+    _CHF_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])(?:"
+        r"[+\-−]*CHF\s*[+\-−]*\s*\p{Nd}+(?:(?:[.,:/−-]|[ \u00a0\u202f])\p{Nd}+)*|"
+        r"[+\-−]*\p{Nd}+(?:(?:[.,:/−-]|[ \u00a0\u202f])\p{Nd}+)*\s*CHF)"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
+        flags=regex.IGNORECASE,
+    )
+    _FRANC_AMOUNT_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-])"
+        rf"(?P<sign_before>[+\-−]?)(?:(?P<prefix>(?i:{_FRENCH_CODED_CURRENCY_CODES}))\s*"
+        r"(?P<sign_after>[+\-−]?)\s*"
+        r"(?P<prefix_amount>(?:\p{Nd}{1,3}(?:[ \u00a0\u202f]\p{Nd}{3})+|"
+        r"\p{Nd}+)(?:,\p{Nd}{1,3})?)|"
+        r"(?P<suffix_amount>(?:\p{Nd}{1,3}(?:[ \u00a0\u202f]\p{Nd}{3})+|"
+        rf"\p{{Nd}}+)(?:,\p{{Nd}}{{1,3}})?)\s*(?P<suffix>(?i:{_FRENCH_CODED_CURRENCY_CODES})))"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,]\p{Nd})"
+    )
+    _FRANC_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])(?:"
+        rf"[+\-−]?(?i:{_FRENCH_CODED_CURRENCY_CODES})\s*[+\-−]?\s*"
+        r"\p{Nd}+(?:(?:[.,:/+\-−]|[ \u00a0\u202f])\p{Nd}+)*|"
+        rf"[+\-−]?\p{{Nd}}+(?:(?:[.,:/+\-−]|[ \u00a0\u202f])\p{{Nd}}+)*\s*(?i:{_FRENCH_CODED_CURRENCY_CODES}))"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+    )
+    _REGIONAL_CURRENCY_NAMES = {
+        "XOF": ("franc CFA BCEAO", "francs CFA BCEAO"),
+        "XAF": ("franc CFA BEAC", "francs CFA BEAC"),
+        "XPF": ("franc CFP", "francs CFP"),
+        "DZD": ("dinar algérien", "dinars algériens"),
+        "MAD": ("dirham marocain", "dirhams marocains"),
+        "TND": ("dinar tunisien", "dinars tunisiens"),
+        "HTG": ("gourde haïtienne", "gourdes haïtiennes"),
+        "DJF": ("franc djiboutien", "francs djiboutiens"),
+        "KMF": ("franc comorien", "francs comoriens"),
+        "MGA": ("ariary malgache", "ariarys malgaches"),
+        "GNF": ("franc guinéen", "francs guinéens"),
+        "BIF": ("franc burundais", "francs burundais"),
+        "CDF": ("franc congolais", "francs congolais"),
+        "RWF": ("franc rwandais", "francs rwandais"),
+        "MUR": ("roupie mauricienne", "roupies mauriciennes"),
+        "SCR": ("roupie des Seychelles", "roupies des Seychelles"),
+        "MRU": ("ouguiya mauritanien", "ouguiyas mauritaniens"),
+        "LBP": ("livre libanaise", "livres libanaises"),
+        "VUV": ("vatu", "vatus"),
+        "USD": ("dollar des États-Unis", "dollars des États-Unis"),
+        "GBP": ("livre sterling", "livres sterling"),
+    }
+
+    def __call__(self, text: str) -> str:
+        """Verbalize supported cardinal, decimal, negative, and percent forms.
+
+        Args:
+            text: Input text containing Arabic numerals.
+
+        Returns:
+            Text with numerals written as French words.
+        """
+
+        text = self._replace_ordinal_expressions(text)
+        text, protected = self.protect_unsupported_numbers(text)
+        text = self._replace_scaled_euro_amounts(text)
+        text = self._replace_scientific_percentages(text)
+        text = _FRENCH_SCIENTIFIC_PATTERN.sub(self._replace_scientific, text)
+        text = self._replace_euro_amounts(
+            text,
+            self._render_euro_amount,
+            max_value=_MAX_CARDINAL_VALUE,
+            decimal_separator=",",
+            grouping_separators=(" ", "\u00a0", "\u202f"),
+            allow_positive_sign=True,
+            positive_word="plus",
+        )
+        text = self._replace_cad_amounts(text)
+        text = self._replace_chf_amounts(text)
+        text = self._replace_franc_amounts(text)
+        text = self._replace_decimal_percent_expressions(
+            text,
+            _cardinal,
+            max_value=_MAX_CARDINAL_VALUE,
+            decimal_separator=",",
+            decimal_word="virgule",
+            negative_word="moins",
+            percent_words=" pour cent",
+            fractional_reading="cardinal",
+            grouping_separators=(" ", "\u00a0", "\u202f"),
+            ambiguous_three_digit_fraction=False,
+        )
+        return self.restore_protected_numbers(text, protected)
+
+    @staticmethod
+    def _replace_ordinal_expressions(text: str) -> str:
+        """Expand validated French ordinal abbreviations before number parsing."""
+
+        def replace(match: regex.Match[str]) -> str:
+            number_text = match.group("number")
+            number_digits = "".join(
+                str(unicodedata.decimal(char)) for char in number_text
+            )
+            if len(number_digits) > 1 and number_digits.startswith("0"):
+                return match.group()
+            number = int(number_digits)
+            suffix = match.group("suffix").lower()
+            plural = suffix.endswith("s")
+
+            if number == 1 and suffix in {"er", "re", "ers", "res"}:
+                word = "première" if suffix.startswith("re") else "premier"
+            elif number == 2 and suffix in {"d", "de", "ds", "des"}:
+                word = "seconde" if suffix.startswith("de") else "second"
+            elif number > 1 and suffix in {"e", "es"}:
+                word = _ordinal_under_hundred(number)
+            else:
+                return match.group()
+
+            if word is None:
+                return match.group()
+            return word + "s" if plural else word
+
+        return _FRENCH_ORDINAL_PATTERN.sub(replace, text)
+
+    @staticmethod
+    def _replace_scaled_euro_amounts(text: str) -> str:
+        """Expand explicitly identified French million/milliard euro amounts."""
+
+        def replace(match: regex.Match[str]) -> str:
+            components = FrenchDigitsToWordsNumberNormalizer._scaled_euro_components(
+                match.group()
+            )
+            if components is None:
+                return match.group()
+            parsed_match, value, fraction = components
+            amount = parsed_match.group("amount")
+            scale = parsed_match.group("scale").lower()
+            coefficient = BaseNumberNormalizer._replace_decimal_percent_expressions(
+                amount,
+                _cardinal,
+                max_value=_MAX_CARDINAL_VALUE,
+                decimal_separator=",",
+                decimal_word="virgule",
+                negative_word="",
+                percent_words="",
+                fractional_reading="cardinal",
+                grouping_separators=(" ", "\u00a0", "\u202f"),
+            )
+            if re.search(r"\d", coefficient):
+                return match.group()
+            if fraction is not None and not fraction:
+                return match.group()
+            currency = "d'euros"
+            words = f"{coefficient} {scale} {currency}"
+            return _with_french_sign(words, match.group("sign"))
+
+        return _FRENCH_SCALED_EURO_PATTERN.sub(replace, text)
+
+    @staticmethod
+    def _scaled_euro_components(
+        token: str,
+    ) -> tuple[regex.Match[str], int, str | None] | None:
+        """Validate a complete scaled-EUR literal and return exact parts."""
+        match = _FRENCH_SCALED_EURO_PATTERN.fullmatch(token)
+        if match is None:
+            return None
+        parsed = BaseNumberNormalizer._parse_euro_amount(
+            match.group("amount"),
+            max_value=_MAX_CARDINAL_VALUE,
+            decimal_separator=",",
+            grouping_separators=(" ", "\u00a0", "\u202f"),
+        )
+        if parsed is None:
+            return None
+        value, fraction = parsed
+        plural = value >= 2
+        if match.group("scale").lower().endswith("s") != plural:
+            return None
+        return match, value, fraction
+
+    @staticmethod
+    def _is_supported_currency_amount(token: str) -> bool:
+        """Check supported scientific, currency, decimal, and percent literals."""
+        return (
+            BaseNumberNormalizer._parse_scientific_components(
+                token, decimal_separator=",", max_value=_MAX_CARDINAL_VALUE
+            )
+            is not None
+            or BaseNumberNormalizer._is_supported_euro_amount(
+                token,
+                max_value=_MAX_CARDINAL_VALUE,
+                decimal_separator=",",
+                grouping_separators=(" ", "\u00a0", "\u202f"),
+                allow_positive_sign=True,
+            )
+            or FrenchDigitsToWordsNumberNormalizer._is_supported_cad_amount(token)
+            or FrenchDigitsToWordsNumberNormalizer._is_supported_chf_amount(token)
+            or FrenchDigitsToWordsNumberNormalizer._is_supported_franc_amount(token)
+            or BaseNumberNormalizer._is_supported_decimal_percent_expression(
+                token,
+                max_value=_MAX_CARDINAL_VALUE,
+                decimal_separators=(",",),
+                grouping_separators=(" ", "\u00a0", "\u202f"),
+                ambiguous_three_digit_fraction=False,
+            )
+        )
+
+    @staticmethod
+    def _replace_scientific(match: regex.Match[str]) -> str:
+        """Render a validated French scientific-notation literal."""
+        token = match.group()
+        parts = BaseNumberNormalizer._parse_scientific_components(
+            token, decimal_separator=",", max_value=_MAX_CARDINAL_VALUE
+        )
+        if parts is None:
+            return token
+        sign, integer, fraction, exponent_sign, exponent = parts
+        mantissa = integer + ("," + fraction if fraction else "")
+        mantissa_words = BaseNumberNormalizer._replace_decimal_percent_expressions(
+            mantissa,
+            _cardinal,
+            max_value=_MAX_CARDINAL_VALUE,
+            decimal_separator=",",
+            decimal_word="virgule",
+            negative_word="",
+            percent_words="",
+            fractional_reading="cardinal",
+            grouping_separators=(" ", "\u00a0", "\u202f"),
+            ambiguous_three_digit_fraction=False,
+        )
+        exponent_words = _cardinal(int(exponent))
+        if sign in {"-", "−"}:
+            mantissa_words = "moins " + mantissa_words
+        elif sign == "+":
+            mantissa_words = "plus " + mantissa_words
+        if exponent_sign in {"-", "−"}:
+            exponent_words = "moins " + exponent_words
+        elif exponent_sign == "+":
+            exponent_words = "plus " + exponent_words
+        return f"{mantissa_words} fois dix puissance {exponent_words}"
+
+    @staticmethod
+    def _is_supported_scientific_percentage(token: str) -> bool:
+        match = _FRENCH_SCIENTIFIC_PERCENT_PATTERN.fullmatch(token.strip())
+        return (
+            match is not None
+            and BaseNumberNormalizer._parse_scientific_components(
+                match.group("number"),
+                decimal_separator=",",
+                max_value=_MAX_CARDINAL_VALUE,
+            )
+            is not None
+        )
+
+    def _replace_scientific_percentages(self, text: str) -> str:
+        """Render scientific percentages without evaluating their exponent."""
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if not self._is_supported_scientific_percentage(token):
+                return token
+            number = match.group("number")
+            scientific = regex.fullmatch(rf"[+\-−]?{_FRENCH_SCIENTIFIC_NUMBER}", number)
+            if scientific is None:
+                return token
+            return f"{self._replace_scientific(scientific)} pour cent"
+
+        return _FRENCH_SCIENTIFIC_PERCENT_PATTERN.sub(replace, text)
+
+    @classmethod
+    def _is_supported_cad_amount(cls, token: str) -> bool:
+        """Check one explicitly marked Canadian-dollar amount."""
+        match = cls._CAD_AMOUNT_PATTERN.fullmatch(token)
+        if match is None or (match.group("sign_before") and match.group("sign_after")):
+            return False
+        amount = match.group("prefix_amount") or match.group("suffix_amount")
+        return (
+            BaseNumberNormalizer._parse_euro_amount(
+                amount,
+                max_value=_MAX_CARDINAL_VALUE,
+                decimal_separator=",",
+                grouping_separators=(" ", "\u00a0", "\u202f"),
+            )
+            is not None
+        )
+
+    def _replace_cad_amounts(self, text: str) -> str:
+        """Expand explicit CAD codes and qualified Canadian-dollar symbols."""
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if not self._is_supported_cad_amount(token):
+                return token
+            amount = match.group("prefix_amount") or match.group("suffix_amount")
+            value, fraction = BaseNumberNormalizer._parse_euro_amount(
+                amount,
+                max_value=_MAX_CARDINAL_VALUE,
+                decimal_separator=",",
+                grouping_separators=(" ", "\u00a0", "\u202f"),
+            )
+            sign = match.group("sign_before") or match.group("sign_after") or ""
+            words = self._render_cad_amount(value, fraction, sign in {"-", "−"})
+            return _with_french_sign(words, sign if sign == "+" else "")
+
+        return self._CAD_AMOUNT_PATTERN.sub(replace, text)
+
+    @classmethod
+    def _parse_chf_amount(cls, amount: str) -> tuple[int, str | None] | None:
+        """Parse Swiss or French decimal notation for an explicit CHF amount."""
+        for decimal_separator in (",", "."):
+            parsed = BaseNumberNormalizer._parse_euro_amount(
+                amount,
+                max_value=_MAX_CARDINAL_VALUE,
+                decimal_separator=decimal_separator,
+                grouping_separators=(" ", "\u00a0", "\u202f"),
+            )
+            if parsed is not None:
+                return parsed
+        return None
+
+    @classmethod
+    def _is_supported_chf_amount(cls, token: str) -> bool:
+        """Check one explicitly marked Swiss-franc amount."""
+        match = cls._CHF_AMOUNT_PATTERN.fullmatch(token)
+        if match is None or (match.group("sign_before") and match.group("sign_after")):
+            return False
+        amount = match.group("prefix_amount") or match.group("suffix_amount")
+        return cls._parse_chf_amount(amount) is not None
+
+    def _replace_chf_amounts(self, text: str) -> str:
+        """Expand explicitly identified Swiss-franc amounts."""
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if not self._is_supported_chf_amount(token):
+                return token
+            amount = match.group("prefix_amount") or match.group("suffix_amount")
+            value, fraction = self._parse_chf_amount(amount)
+            if value == 1:
+                words = "un franc suisse"
+            elif value:
+                major = _cardinal(value)
+                if value >= 1_000_000 and value % 1_000_000 == 0:
+                    words = f"{major} de francs suisses"
+                else:
+                    words = f"{major} francs suisses"
+            else:
+                words = "zéro franc suisse"
+
+            if fraction is not None:
+                cents = int(fraction.ljust(2, "0"))
+                if cents:
+                    minor = (
+                        "un centime" if cents == 1 else f"{_cardinal(cents)} centimes"
+                    )
+                    words = (
+                        f"{words} et {minor}" if value else f"{minor} de franc suisse"
+                    )
+            sign = match.group("sign_before") or match.group("sign_after") or ""
+            return _with_french_sign(words, sign)
+
+        return self._CHF_AMOUNT_PATTERN.sub(replace, text)
+
+    @classmethod
+    def _is_supported_franc_amount(cls, token: str) -> bool:
+        """Check explicitly identified regional franc amounts.
+
+        DZD, MAD, MUR, and HTG support comma decimals through two places;
+        TND supports three places. Other regional currencies remain whole-unit
+        only.
+        """
+        match = cls._FRANC_AMOUNT_PATTERN.fullmatch(token)
+        if match is None or (match.group("sign_before") and match.group("sign_after")):
+            return False
+        amount = match.group("prefix_amount") or match.group("suffix_amount")
+        code = (match.group("prefix") or match.group("suffix")).upper()
+        parsed = BaseNumberNormalizer._parse_euro_amount(
+            amount,
+            max_value=_MAX_CARDINAL_VALUE,
+            decimal_separator=",",
+            grouping_separators=(" ", "\u00a0", "\u202f"),
+            max_fraction_digits=3 if code == "TND" else 2,
+        )
+        return parsed is not None and (
+            parsed[1] is None
+            or code in {"DZD", "MAD", "MUR", "HTG", "TND", "SCR", "USD", "GBP"}
+        )
+
+    def _replace_franc_amounts(self, text: str) -> str:
+        """Expand explicit ISO-coded currencies with French CLDR names."""
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if not self._is_supported_franc_amount(token):
+                return token
+            amount = match.group("prefix_amount") or match.group("suffix_amount")
+            code = (match.group("prefix") or match.group("suffix")).upper()
+            value, fraction = BaseNumberNormalizer._parse_euro_amount(
+                amount,
+                max_value=_MAX_CARDINAL_VALUE,
+                decimal_separator=",",
+                grouping_separators=(" ", "\u00a0", "\u202f"),
+                max_fraction_digits=3 if code == "TND" else 2,
+            )
+            if code == "MAD":
+                return self._render_mad_amount(value, fraction, match)
+            if code == "MUR":
+                return self._render_mur_amount(value, fraction, match)
+            if code == "HTG":
+                return self._render_htg_amount(value, fraction, match)
+            if code == "DZD":
+                return self._render_dzd_amount(value, fraction, match)
+            if code == "TND":
+                return self._render_tnd_amount(value, fraction, match)
+            if code == "SCR":
+                return self._render_scr_amount(value, fraction, match)
+            if code == "USD":
+                return self._render_usd_amount(value, fraction, match)
+            if code == "GBP":
+                return self._render_gbp_amount(value, fraction, match)
+            singular, plural = self._REGIONAL_CURRENCY_NAMES[code]
+            if value == 0:
+                words = "zéro " + singular
+            elif value == 1:
+                words = "un " + singular
+            else:
+                major = _cardinal(value)
+                if value >= 1_000_000 and value % 1_000_000 == 0:
+                    words = f"{major} de {plural}"
+                else:
+                    words = f"{major} {plural}"
+            sign = match.group("sign_before") or match.group("sign_after") or ""
+            return _with_french_sign(words, sign)
+
+        return self._FRANC_AMOUNT_PATTERN.sub(replace, text)
+
+    @staticmethod
+    def _render_scr_amount(
+        value: int, fraction: str | None, match: regex.Match[str]
+    ) -> str:
+        """Render Seychelles rupees and their validated cent subdivision."""
+        if value == 0:
+            words = "zéro roupie des Seychelles"
+        elif value == 1:
+            words = "une roupie des Seychelles"
+        else:
+            major = _cardinal(value)
+            if value >= 1_000_000 and value % 1_000_000 == 0:
+                words = f"{major} de roupies des Seychelles"
+            else:
+                words = f"{major} roupies des Seychelles"
+
+        if fraction is not None:
+            cents = int(fraction.ljust(2, "0"))
+            if cents:
+                minor = "un cent" if cents == 1 else f"{_cardinal(cents)} cents"
+                words = (
+                    f"{words} et {minor}"
+                    if value
+                    else f"{minor} de roupie des Seychelles"
+                )
+        sign = match.group("sign_before") or match.group("sign_after") or ""
+        return _with_french_sign(words, sign)
+
+    @staticmethod
+    def _render_usd_amount(
+        value: int, fraction: str | None, match: regex.Match[str]
+    ) -> str:
+        """Render USD using the French CLDR name and its cent subdivision."""
+        if value == 0:
+            words = "zéro dollar des États-Unis"
+        elif value == 1:
+            words = "un dollar des États-Unis"
+        else:
+            major = _cardinal(value)
+            words = (
+                f"{major} de dollars des États-Unis"
+                if value >= 1_000_000 and value % 1_000_000 == 0
+                else f"{major} dollars des États-Unis"
+            )
+        if fraction is not None:
+            cents = int(fraction.ljust(2, "0"))
+            if cents:
+                minor = "un cent" if cents == 1 else f"{_cardinal(cents)} cents"
+                words = (
+                    f"{words} et {minor}"
+                    if value
+                    else f"{minor} de dollar des États-Unis"
+                )
+        sign = match.group("sign_before") or match.group("sign_after") or ""
+        return _with_french_sign(words, sign)
+
+    @staticmethod
+    def _render_gbp_amount(
+        value: int, fraction: str | None, match: regex.Match[str]
+    ) -> str:
+        """Render GBP using livre sterling, penny, and the sourced pence form."""
+        if value == 0:
+            words = "zéro livre sterling"
+        elif value == 1:
+            words = "une livre sterling"
+        else:
+            major = _cardinal(value)
+            words = (
+                f"{major} de livres sterling"
+                if value >= 1_000_000 and value % 1_000_000 == 0
+                else f"{major} livres sterling"
+            )
+        if fraction is not None:
+            pence = int(fraction.ljust(2, "0"))
+            if pence:
+                minor = "un penny" if pence == 1 else f"{_cardinal(pence)} pence"
+                words = f"{words} {minor}" if value else f"{minor} de livre sterling"
+        sign = match.group("sign_before") or match.group("sign_after") or ""
+        return _with_french_sign(words, sign)
+
+    @staticmethod
+    def _render_tnd_amount(
+        value: int, fraction: str | None, match: regex.Match[str]
+    ) -> str:
+        """Render Tunisian dinars and their validated millime subdivision."""
+        if value == 0:
+            words = "zéro dinar tunisien"
+        elif value == 1:
+            words = "un dinar tunisien"
+        else:
+            major = _cardinal(value)
+            if value >= 1_000_000 and value % 1_000_000 == 0:
+                words = f"{major} de dinars tunisiens"
+            else:
+                words = f"{major} dinars tunisiens"
+
+        if fraction is not None:
+            millimes = int(fraction.ljust(3, "0"))
+            if millimes:
+                minor = (
+                    "un millime" if millimes == 1 else f"{_cardinal(millimes)} millimes"
+                )
+                words = f"{words} et {minor}" if value else f"{minor} de dinar tunisien"
+        sign = match.group("sign_before") or match.group("sign_after") or ""
+        return _with_french_sign(words, sign)
+
+    @staticmethod
+    def _render_dzd_amount(
+        value: int, fraction: str | None, match: regex.Match[str]
+    ) -> str:
+        """Render Algerian dinars and their validated centime subdivision."""
+        if value == 0:
+            words = "zéro dinar algérien"
+        elif value == 1:
+            words = "un dinar algérien"
+        else:
+            major = _cardinal(value)
+            if value >= 1_000_000 and value % 1_000_000 == 0:
+                words = f"{major} de dinars algériens"
+            else:
+                words = f"{major} dinars algériens"
+
+        if fraction is not None:
+            centimes = int(fraction.ljust(2, "0"))
+            if centimes:
+                minor = (
+                    "un centime" if centimes == 1 else f"{_cardinal(centimes)} centimes"
+                )
+                words = f"{words} et {minor}" if value else f"{minor} de dinar algérien"
+        sign = match.group("sign_before") or match.group("sign_after") or ""
+        return _with_french_sign(words, sign)
+
+    @staticmethod
+    def _render_htg_amount(
+        value: int, fraction: str | None, match: regex.Match[str]
+    ) -> str:
+        """Render Haitian gourdes and their validated centime subdivision."""
+        if value == 0:
+            words = "zéro gourde haïtienne"
+        elif value == 1:
+            words = "une gourde haïtienne"
+        else:
+            major = _cardinal(value)
+            if value >= 1_000_000 and value % 1_000_000 == 0:
+                words = f"{major} de gourdes haïtiennes"
+            else:
+                words = f"{major} gourdes haïtiennes"
+
+        if fraction is not None:
+            centimes = int(fraction.ljust(2, "0"))
+            if centimes:
+                minor = (
+                    "un centime" if centimes == 1 else f"{_cardinal(centimes)} centimes"
+                )
+                words = (
+                    f"{words} et {minor}" if value else f"{minor} de gourde haïtienne"
+                )
+        sign = match.group("sign_before") or match.group("sign_after") or ""
+        return _with_french_sign(words, sign)
+
+    @staticmethod
+    def _render_mad_amount(
+        value: int, fraction: str | None, match: regex.Match[str]
+    ) -> str:
+        """Render Moroccan dirhams and validated two-place centimes."""
+        if value == 0:
+            words = "zéro dirham marocain"
+        elif value == 1:
+            words = "un dirham marocain"
+        else:
+            major = _cardinal(value)
+            if value >= 1_000_000 and value % 1_000_000 == 0:
+                words = f"{major} de dirhams marocains"
+            else:
+                words = f"{major} dirhams marocains"
+
+        if fraction is not None:
+            centimes = int(fraction.ljust(2, "0"))
+            if centimes:
+                minor = (
+                    "un centime" if centimes == 1 else f"{_cardinal(centimes)} centimes"
+                )
+                words = (
+                    f"{words} et {minor}" if value else f"{minor} de dirham marocain"
+                )
+        sign = match.group("sign_before") or match.group("sign_after") or ""
+        return _with_french_sign(words, sign)
+
+    @staticmethod
+    def _render_mur_amount(
+        value: int, fraction: str | None, match: regex.Match[str]
+    ) -> str:
+        """Render Mauritian rupees with cents, as named in official French."""
+        if value == 0:
+            words = "zéro roupie mauricienne"
+        elif value == 1:
+            words = "une roupie mauricienne"
+        else:
+            major = _cardinal(value)
+            if value >= 1_000_000 and value % 1_000_000 == 0:
+                words = f"{major} de roupies mauriciennes"
+            else:
+                words = f"{major} roupies mauriciennes"
+
+        if fraction is not None:
+            cents = int(fraction.ljust(2, "0"))
+            if cents:
+                minor = "un cent" if cents == 1 else f"{_cardinal(cents)} cents"
+                words = (
+                    f"{words} et {minor}" if value else f"{minor} de roupie mauricienne"
+                )
+        sign = match.group("sign_before") or match.group("sign_after") or ""
+        return _with_french_sign(words, sign)
+
+    @staticmethod
+    def _render_cad_amount(value: int, fraction: str | None, negative: bool) -> str:
+        """Render Canadian dollars and cents in Canadian French."""
+        if value == 1:
+            words = "un dollar canadien"
+        elif value:
+            major = _cardinal(value)
+            if value >= 1_000_000 and value % 1_000_000 == 0:
+                words = f"{major} de dollars canadiens"
+            else:
+                words = f"{major} dollars canadiens"
+        else:
+            words = "zéro dollar canadien"
+
+        if fraction is not None:
+            cents = int(fraction.ljust(2, "0"))
+            if cents:
+                minor = "un cent" if cents == 1 else f"{_cardinal(cents)} cents"
+                words = f"{words} et {minor}"
+        return f"moins {words}" if negative else words
+
+    @staticmethod
+    def _render_euro_amount(value: int, fraction: str | None, negative: bool) -> str:
+        """Render an explicitly identified euro amount in French."""
+        words = "zéro euro" if value == 0 else ""
+        if value:
+            major = "un euro" if value == 1 else f"{_cardinal(value)} euros"
+            words = major
+        if fraction is not None:
+            cents = int(fraction.ljust(2, "0"))
+            if cents:
+                minor = "un centime" if cents == 1 else f"{_cardinal(cents)} centimes"
+                words = f"{words} et {minor}"
+        return f"moins {words}" if negative else words
+
+    @staticmethod
+    def protect_unsupported_numbers(text: str) -> tuple[str, list[str]]:
+        """Protect unsupported forms while allowing supported French literals."""
+        return BaseNumberNormalizer.protect_unsupported_numbers(
+            text,
+            supported_pattern=lambda token: (
+                FrenchDigitsToWordsNumberNormalizer._is_supported_scientific_percentage(
+                    token
+                )
+                or FrenchDigitsToWordsNumberNormalizer._scaled_euro_components(token)
+                is not None
+                or BaseNumberNormalizer._parse_scientific_components(
+                    token, decimal_separator=",", max_value=_MAX_CARDINAL_VALUE
+                )
+                is not None
+                or BaseNumberNormalizer._is_supported_euro_amount(
+                    token,
+                    max_value=_MAX_CARDINAL_VALUE,
+                    decimal_separator=",",
+                    grouping_separators=(" ", "\u00a0", "\u202f"),
+                    allow_positive_sign=True,
+                )
+                or FrenchDigitsToWordsNumberNormalizer._is_supported_cad_amount(token)
+                or FrenchDigitsToWordsNumberNormalizer._is_supported_chf_amount(token)
+                or FrenchDigitsToWordsNumberNormalizer._is_supported_franc_amount(token)
+                or BaseNumberNormalizer._is_supported_decimal_percent_expression(
+                    token,
+                    max_value=_MAX_CARDINAL_VALUE,
+                    decimal_separators=(",",),
+                    grouping_separators=(" ", "\u00a0", "\u202f"),
+                    ambiguous_three_digit_fraction=False,
+                )
+            ),
+            additional_pattern=regex.compile(
+                rf"(?:{FrenchDigitsToWordsNumberNormalizer._CAD_CANDIDATE_PATTERN.pattern}|"
+                rf"{FrenchDigitsToWordsNumberNormalizer._CHF_CANDIDATE_PATTERN.pattern}|"
+                rf"{FrenchDigitsToWordsNumberNormalizer._FRANC_CANDIDATE_PATTERN.pattern}|"
+                rf"{_FRENCH_SCALED_EURO_CANDIDATE_PATTERN.pattern}|"
+                rf"{_FRENCH_CURRENCY_ARITHMETIC_PATTERN.pattern}|"
+                rf"{_FRENCH_CURRENCY_SCIENTIFIC_PERCENT_CANDIDATE_PATTERN.pattern})",
+                flags=FrenchDigitsToWordsNumberNormalizer._CAD_CANDIDATE_PATTERN.flags
+                | FrenchDigitsToWordsNumberNormalizer._CHF_CANDIDATE_PATTERN.flags
+                | FrenchDigitsToWordsNumberNormalizer._FRANC_CANDIDATE_PATTERN.flags
+                | _FRENCH_SCALED_EURO_CANDIDATE_PATTERN.flags
+                | _FRENCH_CURRENCY_ARITHMETIC_PATTERN.flags
+                | _FRENCH_CURRENCY_SCIENTIFIC_PERCENT_CANDIDATE_PATTERN.flags,
+            ),
+        )
+
+
+class FrenchWordToDigitsNumberNormalizer(WordTokenToDigitsNumberNormalizer):
+    """Convert French cardinal word expressions to digits.
+
+    Attributes:
+        digits_to_words_normalizer_class: Paired digit-to-words class for API metadata.
+    """
+
+    digits_to_words_normalizer_class = FrenchDigitsToWordsNumberNormalizer
+    _zero_words = frozenset(["zero", "zéro"])
+    max_value = 999_999_999
+    word_joiners = ("-", "‐", "‑")
+    _unsupported_number_prefix_words = frozenset(
+        {"moins", "négatif", "négative", "négatifs", "négatives"}
+    )
+    _unsupported_number_context_words = frozenset(
+        {
+            # Spoken arithmetic operators: retain the whole expression rather
+            # than converting only one or more operands as cardinals.
+            "plus",
+            "moins",
+            "fois",
+            "multiplié",
+            "multipliée",
+            "multipliés",
+            "multipliées",
+            "divisé",
+            "divisée",
+            "divisés",
+            "divisées",
+            "par",
+            "égal",
+            "égale",
+            "égaux",
+            "égales",
+            "font",
+            "fait",
+            "virgule",
+            "point",
+            "pour",
+            "cent",
+            "pourcent",
+            "pourcentage",
+            "tiers",
+            "moitié",
+            "demi",
+            "demie",
+            "quart",
+            "quarts",
+            "demis",
+            "demies",
+            "euro",
+            "euros",
+            "centime",
+            "centimes",
+            "dollar",
+            "dollars",
+            "franc",
+            "francs",
+            "heure",
+            "heures",
+            "minute",
+            "minutes",
+            "seconde",
+            "secondes",
+            "janvier",
+            "février",
+            "mars",
+            "avril",
+            "mai",
+            "juin",
+            "juillet",
+            "août",
+            "septembre",
+            "octobre",
+            "novembre",
+            "décembre",
+            # The forward parser intentionally stops below one billion.
+            # Guard higher French scales so a supported coefficient is not
+            # partially converted in expressions such as ``un milliard``.
+            "milliard",
+            "milliards",
+            "billion",
+            "billions",
+            "billiard",
+            "billiards",
+            "trillion",
+            "trillions",
+            "trilliard",
+            "trilliards",
+            "quadrillion",
+            "quadrillions",
+            "quadrilliard",
+            "quadrilliards",
+            "quintillion",
+            "quintillions",
+            "quintilliard",
+            "quintilliards",
+            "sextillion",
+            "sextillions",
+            "sextilliard",
+            "sextilliards",
+            "septillion",
+            "septillions",
+            "septilliard",
+            "septilliards",
+            "octillion",
+            "octillions",
+            "octilliard",
+            "octilliards",
+            "nonillion",
+            "nonillions",
+            "nonilliard",
+            "nonilliards",
+            "décillion",
+            "décillions",
+            "décilliard",
+            "décilliards",
+        }
+    )
+    _SMALL = {word: value for value, word in enumerate(_ONES)}
+    _SMALL.update({"zéro": 0, "zero": 0, "un": 1, "une": 1})
+    _TENS_VALUES = {word: value for value, word in _TENS.items()}
+    _TENS_VALUES.update({"soixante": 60, "quatre-vingt": 80, "quatre-vingts": 80})
+    _TENS_VALUES.update(_REGIONAL_TENS)
+    _HUNDRED_WORDS = {"cent", "cents"}
+    _MILLION_WORDS = {"million", "millions"}
+    _MONTH_WORDS = {
+        "janvier",
+        "février",
+        "mars",
+        "avril",
+        "mai",
+        "juin",
+        "juillet",
+        "août",
+        "septembre",
+        "octobre",
+        "novembre",
+        "décembre",
+    }
+    _ORDINAL_WORDS = {
+        "premier",
+        "première",
+        "premiers",
+        "premières",
+        "second",
+        "seconde",
+        "seconds",
+        "secondes",
+    }
+    _CURRENCY_WORDS = frozenset(
+        {
+            "centime",
+            "centimes",
+            "dollar",
+            "dollars",
+            "dinar",
+            "dinars",
+            "dirham",
+            "dirhams",
+            "euro",
+            "euros",
+            "franc",
+            "francs",
+            "livre",
+            "livres",
+            "peso",
+            "pesos",
+            "roupie",
+            "roupies",
+            "rouble",
+            "roubles",
+            "yen",
+            "yens",
+            "yuan",
+            "yuans",
+        }
+    )
+    _CURRENCY_QUALIFIERS = frozenset({"sterling", "suisse", "suisses"})
+
+    @classmethod
+    def _is_ordinal_word(cls, word: str) -> bool:
+        """Identify ordinal forms that can follow a cardinal component."""
+        return word in cls._ORDINAL_WORDS or word.endswith(("ième", "ièmes"))
+
+    @classmethod
+    def _is_valid_number_span(
+        cls, text: str, matches: list[re.Match[str]], start: int, end: int
+    ) -> bool:
+        """Avoid consuming cardinal prefixes of dates and ordinal numerals."""
+        if cls._has_adjacent_unsupported_number_symbol(text, matches, start, end):
+            return False
+        if end < len(matches) and end > start:
+            next_word = cls._normalize_word(matches[end].group())
+            if next_word in {"huitante", "octante"} and end + 1 < len(matches):
+                following = cls._normalize_word(matches[end + 1].group())
+                gap = text[matches[end].end() : matches[end + 1].start()]
+                if (
+                    following in {"un", "une"}
+                    and gap
+                    and (gap.isspace() or gap in cls.word_joiners)
+                ):
+                    return False
+        if end - start >= 2:
+            previous = cls._normalize_word(matches[end - 2].group())
+            final = cls._normalize_word(matches[end - 1].group())
+            gap = text[matches[end - 2].end() : matches[end - 1].start()]
+            if previous in {"huitante", "octante"} and final in {"un", "une"}:
+                if gap and (gap.isspace() or gap in cls.word_joiners):
+                    return False
+        if cls._previous_word_in_sentence(text, matches, start) in cls._MONTH_WORDS:
+            return False
+        if end < len(matches) and cls._tokens_share_sentence(
+            text, matches, end - 1, end
+        ):
+            next_word = cls._normalize_word(matches[end].group())
+            if next_word in cls._MONTH_WORDS or cls._is_ordinal_word(next_word):
+                return False
+        return True
+
+    @classmethod
+    def _accept_number_span_in_text(
+        cls,
+        text: str,
+        matches: list[re.Match[str]],
+        words: list[str],
+        start: int,
+        end: int,
+    ) -> bool:
+        """Preserve complete unsupported currency amounts.
+
+        Args:
+            text: Original input text.
+            matches: Original word tokens with source offsets.
+            words: NFC-normalized word tokens.
+            start: First token of the candidate cardinal.
+            end: Exclusive token index after the candidate cardinal.
+
+        Returns:
+            Whether the candidate may be normalized independently.
+        """
+        if not super()._accept_number_span_in_text(text, matches, words, start, end):
+            return False
+
+        # French uses ``cent`` and ``mille`` without a preceding ``un``
+        # (un million is valid). Preserve these noun-count expressions and
+        # any candidate that would otherwise start at its scale word.
+        if (
+            start > 0
+            and words[start - 1] in {"un", "une"}
+            and words[start]
+            in {
+                "cent",
+                "cents",
+                "mille",
+            }
+        ):
+            return False
+        if (
+            words[start] in {"un", "une"}
+            and start + 1 < len(words)
+            and words[start + 1] in {"cent", "cents", "mille"}
+        ):
+            return False
+
+        # Do not partially consume the tens prefix in malformed regional
+        # spellings such as ``huitante-un``; 81 is ``huitante et un``.
+        if (
+            start < len(words)
+            and words[start] in {"huitante", "octante"}
+            and end < len(words)
+            and words[end] in {"un", "une"}
+            and cls._tokens_share_sentence(text, matches, end - 1, end)
+        ):
+            return False
+        if (
+            start > 0
+            and words[start] in {"un", "une"}
+            and words[start - 1] in {"huitante", "octante"}
+            and cls._tokens_share_sentence(text, matches, start - 1, start)
+        ):
+            gap = text[matches[start - 1].end() : matches[start].start()]
+            if gap and (gap.isspace() or gap in cls.word_joiners):
+                return False
+
+        # Do not convert either side of colloquial compound amounts such as
+        # ``deux livres cinquante`` or ``deux francs suisses cinquante``.
+        # A single noun after a cardinal (``deux livres`` = two books) remains
+        # eligible for ordinary number normalization.
+        if (
+            end < len(words)
+            and cls._tokens_share_sentence(text, matches, end - 1, end)
+            and words[end] in cls._CURRENCY_WORDS
+        ):
+            if (
+                end + 1 < len(words)
+                and words[end + 1] in cls._CURRENCY_QUALIFIERS
+                and cls._tokens_share_sentence(text, matches, end - 1, end + 1)
+            ):
+                return False
+            next_number = end + 1
+            while (
+                next_number < len(words)
+                and words[next_number] in cls._CURRENCY_QUALIFIERS
+            ):
+                next_number += 1
+            if (
+                next_number < len(words)
+                and cls._parse_number_words(words, next_number) is not None
+                and cls._tokens_share_sentence(text, matches, end, next_number)
+            ):
+                return False
+
+        for currency_index in range(max(0, start - 3), start):
+            if words[currency_index] not in cls._CURRENCY_WORDS:
+                continue
+            if any(
+                word not in cls._CURRENCY_QUALIFIERS
+                for word in words[currency_index + 1 : start]
+            ):
+                continue
+            for previous_start in range(max(0, currency_index - 12), currency_index):
+                previous_number = cls._parse_number_words(words, previous_start)
+                if (
+                    previous_number is not None
+                    and previous_number[1] == currency_index
+                    and cls._tokens_share_sentence(text, matches, previous_start, start)
+                ):
+                    return False
+        return True
+
+    @classmethod
+    def _parse_under_hundred(
+        cls, words: list[str], start: int
+    ) -> tuple[int, int] | None:
+        if start >= len(words):
+            return None
+        word = words[start]
+        if (
+            word == "quatre"
+            and start + 1 < len(words)
+            and words[start + 1]
+            in {
+                "vingt",
+                "vingts",
+            }
+        ):
+            end = start + 2
+            if end < len(words):
+                remainder = cls._parse_under_hundred(words, end)
+                if remainder is not None and 0 < remainder[0] < 20:
+                    if words[start + 1] == "vingts":
+                        # ``vingt`` loses its plural -s before another number:
+                        # ``quatre-vingt-un``, not ``quatre-vingts-un``.
+                        return None
+                    return 80 + remainder[0], remainder[1]
+            return 80, end
+        if word == "dix" and start + 1 < len(words):
+            unit = cls._SMALL.get(words[start + 1])
+            if unit is not None and 7 <= unit <= 9:
+                return 10 + unit, start + 2
+
+        if word in cls._SMALL:
+            return cls._SMALL[word], start + 1
+
+        if word in cls._TENS_VALUES:
+            tens = cls._TENS_VALUES[word]
+            end = start + 1
+            if tens == 80 and word not in {
+                "quatre-vingt",
+                "quatre-vingts",
+                "huitante",
+                "octante",
+            }:
+                return None
+            if end < len(words) and words[end] == "et":
+                if end + 1 < len(words) and words[end + 1] in {"un", "une"}:
+                    return tens + 1, end + 2
+                if tens == 60 and end + 1 < len(words) and words[end + 1] == "onze":
+                    return 71, end + 2
+                return None
+            if end < len(words):
+                next_word = words[end]
+                if tens == 60 and next_word == "dix":
+                    value, after = 70, end + 1
+                    if (
+                        after < len(words)
+                        and words[after] in cls._SMALL
+                        and 7 <= cls._SMALL[words[after]] <= 9
+                    ):
+                        value += cls._SMALL[words[after]]
+                        after += 1
+                    return value, after
+                if (
+                    tens == 60
+                    and next_word in cls._SMALL
+                    and 10 <= cls._SMALL[next_word] < 20
+                ):
+                    return tens + cls._SMALL[next_word], end + 1
+                if (
+                    20 <= tens <= 60
+                    and next_word in cls._SMALL
+                    and 2 <= cls._SMALL[next_word] <= 9
+                ):
+                    return tens + cls._SMALL[next_word], end + 1
+                if (
+                    tens == 80
+                    and next_word in cls._SMALL
+                    and 1 <= cls._SMALL[next_word] < 20
+                ):
+                    return tens + cls._SMALL[next_word], end + 1
+                if (
+                    tens in {70, 80, 90}
+                    and next_word in cls._SMALL
+                    and 2 <= cls._SMALL[next_word] <= 9
+                ):
+                    return tens + cls._SMALL[next_word], end + 1
+            return tens, end
+
+        return None
+
+    @classmethod
+    def _parse_under_thousand(
+        cls, words: list[str], start: int
+    ) -> tuple[int, int] | None:
+        if start >= len(words):
+            return None
+        if words[start] in cls._HUNDRED_WORDS:
+            if words[start] == "cents":
+                # ``cent`` is the standalone cardinal; plural ``cents`` needs
+                # a multiplier (``deux cents``) and cannot precede another
+                # number without losing its plural marker.
+                return None
+            end = start + 1
+            remainder = cls._parse_under_hundred(words, end)
+            if remainder is not None and 0 < remainder[0] < 100:
+                return 100 + remainder[0], remainder[1]
+            return 100, end
+
+        coefficient_result = cls._parse_under_hundred(words, start)
+        if coefficient_result is None:
+            return None
+        coefficient, end = coefficient_result
+        if end < len(words) and words[end] in cls._HUNDRED_WORDS:
+            if coefficient < 1 or coefficient > 9:
+                return None
+            value = coefficient * 100
+            if words[end] == "cents":
+                remainder = cls._parse_under_hundred(words, end + 1)
+                if remainder is not None and 0 < remainder[0] < 100:
+                    # ``cent`` is invariable before another numeral.
+                    return None
+            end += 1
+            remainder = cls._parse_under_hundred(words, end)
+            if remainder is not None and 0 < remainder[0] < 100:
+                return value + remainder[0], remainder[1]
+            return value, end
+        return coefficient_result
+
+    @classmethod
+    def _parse_number_words(
+        cls, words: list[str], start: int
+    ) -> tuple[int, int] | None:
+        if start >= len(words):
+            return None
+        index = start
+        total = 0
+        previous_scale = 10**10
+        used_scale = False
+        while index < len(words):
+            if words[index] == "mille":
+                coefficient, scale, end = 1, 1000, index + 1
+            else:
+                parsed = cls._parse_under_thousand(words, index)
+                if parsed is None:
+                    # ``million`` is a noun and requires an expressed
+                    # coefficient (``un million``); do not infer one from a
+                    # bare singular or plural scale noun.
+                    return None
+                else:
+                    coefficient, after_coefficient = parsed
+                    if (
+                        after_coefficient < len(words)
+                        and words[after_coefficient] == "mille"
+                    ):
+                        # ``cent`` and ``vingt`` lose plural -s before another
+                        # numeral, including ``mille``. Keep malformed spellings
+                        # intact instead of interpreting their numeric value.
+                        if after_coefficient and words[after_coefficient - 1] in {
+                            "cents",
+                            "vingts",
+                        }:
+                            return None
+                        scale, end = 1000, after_coefficient + 1
+                    elif (
+                        after_coefficient < len(words)
+                        and words[after_coefficient] in cls._MILLION_WORDS
+                    ):
+                        scale, end = 1_000_000, after_coefficient + 1
+                    else:
+                        if (
+                            not used_scale
+                            and coefficient == 1
+                            and words[index] in {"un", "une"}
+                        ):
+                            # A following noun makes these ordinary articles;
+                            # an isolated ``un`` remains usable as a numeral.
+                            if (
+                                after_coefficient < len(words)
+                                and words[after_coefficient] not in cls._SMALL
+                            ):
+                                return None
+                        if not used_scale:
+                            return coefficient, after_coefficient
+                        return total + coefficient, after_coefficient
+            if coefficient < 1 or coefficient > 999 or scale >= previous_scale:
+                return None
+            total += coefficient * scale
+            previous_scale = scale
+            used_scale = True
+            index = end
+        return (total, index) if used_scale else None
+
+    @classmethod
+    def _is_number_word(cls, word: str) -> bool:
+        return (
+            word in cls._SMALL
+            or word in cls._TENS_VALUES
+            or word in cls._HUNDRED_WORDS
+            or word in cls._MILLION_WORDS
+            or word in {"mille", "quatre", "dix", "et", "vingt", "vingts"}
+        )
+
+    @classmethod
+    def _can_start_number(cls, word: str) -> bool:
+        return word != "et" and super()._can_start_number(word)
+
+    @classmethod
+    def _is_joinable_gap(cls, gap: str) -> bool:
+        if cls._contains_sentence_boundary(gap):
+            return False
+        return bool(gap) and (gap.isspace() or gap in cls.word_joiners)

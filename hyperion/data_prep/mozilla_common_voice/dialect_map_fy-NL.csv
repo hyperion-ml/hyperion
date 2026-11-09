@@ -1,0 +1,48 @@
+accents,dialect,dialect_detail,status,notes
+Bilds,,,review,"Likely Bildts, a distinct regional language; not mapped as a West Frisian dialect."
+Drachten|Oost Fries,,,review,East Frisian is ambiguous here and does not identify one West Frisian variety.
+Drachtsters,fry-nld,fry-nld-waldfrysk,mapped,
+Fryske,fry-nld,,mapped,
+Gaasterlânsk|Súdwesthoeksk,fry-nld,fry-nld-gaasterland,mapped,
+"Geef, mei ynfloeden út ferskate hoeken.",,,review,Clear/pure speech with influences from multiple regions; no single variety.
+Greidhoeke,fry-nld,fry-nld-greidhoeke,mapped,
+Greidhoeke |Frysk is memmetaal,fry-nld,fry-nld-greidhoeke,mapped,
+Grou en omkriten|Mem har famylje komt út de Dongeradelen,,,review,Names Grou and Dongeradeel family background; no single accent source.
+Grou-Akkrum|Midden-Fryslân,fry-nld,fry-nld-central-friesland,mapped,
+Ik kom fan Grou en wenje sûnt sân jier yn Jobbegea,,,review,"Origin and residence are given, but no clear accent variety."
+Ik kom út Snits|Snitser,fry-nld,fry-nld-sneek,mapped,
+Klaai-Frysk,fry-nld,fry-nld-klaaifrysk,mapped,
+Klaaifrysk,fry-nld,fry-nld-klaaifrysk,mapped,
+Klaaifrysk|West Lauwersk Frysk,fry-nld,fry-nld-klaaifrysk,mapped,
+klaaiklút,fry-nld,fry-nld-klaaifrysk,mapped,
+klaaiklút|Geef,fry-nld,fry-nld-klaaifrysk,mapped,
+Klaaisk,fry-nld,fry-nld-klaaifrysk,mapped,
+klaai|Boppe Dokkum,fry-nld,fry-nld-klaaifrysk,mapped,
+klaei,fry-nld,fry-nld-klaaifrysk,mapped,
+Klei Frysk,fry-nld,fry-nld-klaaifrysk,mapped,
+Kleisk/wâldsk,,,review,Clay Frisian and Wood Frisian are both named; no primary variety.
+Memetaal kleifrysk,fry-nld,fry-nld-klaaifrysk,mapped,
+Midden Fryslân mei klaaifrysk,fry-nld,fry-nld-klaaifrysk,mapped,
+Myn famylje komme út Grou en praat Klaaifrysk. Ik bin sels grutbrocht yn Ingelân en dat kinst soms wol yn myn aksint hearre.,,,review,Names Clay Frisian and English influence without identifying which is primary.
+Net-memmetaal (noard-Hollânsk aksint),fry-nld,fry-nld-north-holland,mapped,
+Neutraal,,,review,Neutral accent; no regional variety.
+Noardfrysk,,,review,Could refer to North Frisian influence; unclear in this West Frisian dataset.
+"Noardfrysk, Klaaifrysk, mei Stedske ynfloed",,,review,Multiple influences are named without a primary variety.
+Noardhoeksk,fry-nld,fry-nld-noardhoeksk,mapped,
+"Noardlik aksint, Frysktalig en Nederlâns opgroeit",fry-nld,fry-nld-noardhoeksk,mapped,
+Skoanâlders komme fan'e klaai. Sels wenne yn Dokkum en Drachten. |Frysk is net myn memmetaal,,,review,"Family origin, residence, and language background do not establish one accent."
+Sudwest-Fryslân,fry-nld,fry-nld-sudwest-fryslan,mapped,
+Sudwestfrl,fry-nld,fry-nld-sudwest-fryslan,mapped,
+súdwest Fryslân,fry-nld,fry-nld-sudwest-fryslan,mapped,
+Súdwesthoeksk,fry-nld,fry-nld-sudwesthoeksk,mapped,
+Twaddetaalaksent (T1 Nederlânsk),fry-nld,fry-nld-nld,mapped,
+Twijzelerheide|Waldsk,fry-nld,fry-nld-waldfrysk,mapped,
+"Ut de Wâlden, mar mei in bytsje skiednis út de Dongeradielen.",fry-nld,fry-nld-waldfrysk,mapped,
+Waldsk,fry-nld,fry-nld-waldfrysk,mapped,
+Wâldfrysk,fry-nld,fry-nld-waldfrysk,mapped,
+Wâldfrysk dialekt,fry-nld,fry-nld-waldfrysk,mapped,
+Wâldfrysk|Frysk,fry-nld,fry-nld-waldfrysk,mapped,
+Wâldfrysk|Geef Frysk,fry-nld,fry-nld-waldfrysk,mapped,
+Wâldfrysk|Wâldfries,fry-nld,fry-nld-waldfrysk,mapped,
+Wâldsfrysk,fry-nld,fry-nld-waldfrysk,mapped,
+Wâldsk,fry-nld,fry-nld-waldfrysk,mapped,

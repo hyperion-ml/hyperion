@@ -55,18 +55,18 @@ torch29 = [
 
 gcc217 = [
   "h5py==3.11.0",              # manylinux_2_17 wheels
-  "onnxruntime==1.16.3",       # last manylinux_2_17 wheel
   "numpy>=1.26,<2.0",          # compatible ABI for PyTorch 2.4.1
 ]
-
-# Opt into newer ORT on modern OS (glibc >= 2.28)
-onnx-cpu-modern = ["onnxruntime>=1.18,<1.19"]
 
 voxprofile = ["hyperion-voxprofile==0.1.0"]
 
 voxlect = ["hyperion-voxlect==0.1.1"]
 
 art = ["adversarial-robustness-toolbox>=1.17"]
+
+# The default PyPI release resolves to the CUDA 13 build. Use this extra on
+# CUDA 12.2/12.4 systems to select the CUDA 12.x-compatible release instead.
+onnx-cuda12 = ["onnxruntime-gpu==1.20.2"]
 
 [project.urls]
 Homepage = "https://github.com/hyperion-ml/hyperion"
@@ -76,6 +76,10 @@ Homepage = "https://github.com/hyperion-ml/hyperion"
 
 [tool.setuptools]
 packages = { find = { exclude = ["tests"] } }
+
+[tool.setuptools.package-data]
+"hyperion.data_prep" = ["mozilla_common_voice/*.csv"]
+"hyperion.utils" = ["dialect_mappings/*.csv"]
 
 [tool.setuptools.dynamic]
 version = { attr = "hyperion.__version__" }

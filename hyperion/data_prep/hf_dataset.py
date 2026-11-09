@@ -168,7 +168,7 @@ class HFDatasetDataPrep(DataPrep):
         """
         raise NotImplementedError("This method must be implemented by subclasses.")
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Orchestrates the download and processing of a Hugging Face dataset into segment/recording tables.
         """

@@ -1,0 +1,8 @@
+accents,dialect,dialect_detail,status,notes
+Aprendiz,ncx-mex,,review,“Learner”; no accent or region specified. Locale default applied: ncx-mex.
+Aprendiz|Atlahuilco Veracruz,ncx-mex,ncx-mex-atlahuilco,mapped,"Learner from/associated with Atlahuilco, Veracruz; Central Veracruz (Orizaba) Nahuatl."
+Apreniz,ncx-mex,,review,Typo for “aprendiz” (“learner”); no accent or region specified. Locale default applied: ncx-mex.
+Centro Veracruz,ncx-mex,,mapped,Central Veracruz (Orizaba) Nahuatl.
+Rafael delgado,ncx-mex,ncx-mex-rafael-delgado,mapped,"Rafael Delgado, Veracruz; Central Veracruz (Orizaba) Nahuatl."
+Rafael delgado |Aprendiz,ncx-mex,ncx-mex-rafael-delgado,mapped,"Rafael Delgado, Veracruz; learner status does not add a dialect label."
+"Soy del pueblo indígena cuentepec,municipio Temixco estado de Morelos",ncx-mex,ncx-mex-cuentepec,mapped,"“I am from the Indigenous community of Cuentepec, municipality of Temixco, state of Morelos”; Morelos Nahuatl."

@@ -1,0 +1,21 @@
+accents,dialect,dialect_detail,status,notes
+born and raised in Sofia,bul-bgr,bul-bgr-sofia,proposed,Sofia is explicitly reported as the speaker’s upbringing region.
+Central Bulgarian,bul-bgr,bul-bgr-central-bulgarian,proposed,Central Bulgarian variety explicitly identified.
+Eastern,bul-bgr,bul-bgr-eastern-bulgaria,review,Broad eastern regional label; retained as reported without inferring a narrower dialect.
+I am speeking a Sofia accent,bul-bgr,bul-bgr-sofia,proposed,Sofia accent explicitly identified.
+Native Bulgarian language speaker,bul-bgr,,review,"Identifies native language, not a regional accent."
+No accent,bul-bgr,,review,No regional accent identified.
+Plovdiv,bul-bgr,bul-bgr-plovdiv,proposed,Plovdiv is explicitly reported.
+Sofia accent,bul-bgr,bul-bgr-sofia,proposed,Sofia accent explicitly identified.
+Standard,bul-bgr,,review,Standard speech; no regional detail identified.
+"Бавен, ясен.",bul-bgr,,review,"Bulgarian means “slow, clear”; describes delivery, not a regional accent."
+Български,bul-bgr,,review,Bulgarian; generic language label.
+Говоря български без акцент.,bul-bgr,,review,Bulgarian means “I speak Bulgarian without an accent.”
+Живея в София,bul-bgr,bul-bgr-sofia,review,"Bulgarian means “I live in Sofia”; location is reported, but accent is not confirmed."
+Заекване|Stuttering,bul-bgr,,review,Bulgarian means “stuttering”; not a regional accent.
+Здравей! Как си?,bul-bgr,,review,Bulgarian means “Hello! How are you?”; no accent information.
+Меко говорящ|Бургаски регион,bul-bgr,bul-bgr-burgas,proposed,Bulgarian means “soft-spoken | Burgas region”; Burgas is explicitly reported.
+Не толкова деформирани въпреки региона|Говор с малко и почти без акцент|Местожителство североизточна България но поради липсата на тукашен акцент често ме питат откъде съм,bul-bgr,,review,Says the speaker lives in northeastern Bulgaria but has little or almost no local accent; no regional accent assigned.
+Нормален|Мек,bul-bgr,,review,Bulgarian means “normal | soft”; no region identified.
+От град София,bul-bgr,bul-bgr-sofia,proposed,Bulgarian means “from the city of Sofia”; Sofia is explicitly reported.
+североизточен|мек официален,bul-bgr,bul-bgr-northeast,proposed,Bulgarian means “northeastern | soft/standard”; northeastern region explicitly identified.

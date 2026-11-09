@@ -1,0 +1,12 @@
+accents,dialect,dialect_detail,status,notes
+accent du pays bas-vannetais,bre-fra,bre-fra-lower-vannetais,proposed,Lower Vannetais is explicitly identified.
+Brezhoneg Breizh-Uhel,bre-fra,bre-fra-upper-brittany,proposed,Upper Brittany is explicitly identified.
+Galleg,bre-fra,,review,French is named; no Breton regional accent is identified. Locale default applied: bre-fra.
+Gwenedeg,bre-fra,bre-fra-vannetais,proposed,Vannetais Breton is explicitly identified.
+Gwenedeg|Kerneveg,bre-fra,,review,Vannetais and Cornouaillais are both named; no single regional detail assigned.
+Kerneveg,bre-fra,bre-fra-cornouaille,proposed,Cornouaillais Breton is explicitly identified.
+Kerneveg|Leoneg|An hini etre Leon ha Kerne,bre-fra,,review,Multiple Breton regions and a transitional variety are named.
+Kerneveg|Standard kerne izel,bre-fra,bre-fra-cornouaille,proposed,Cornouaillais and Lower Cornouaille are identified.
+Leoneg,bre-fra,bre-fra-leon,proposed,Léonard Breton is explicitly identified.
+Standard,bre-fra,,review,Standard speech is named without a regional variety. Locale default applied: bre-fra.
+Tregerieg,bre-fra,bre-fra-tregor,proposed,Trégorrois Breton is explicitly identified.

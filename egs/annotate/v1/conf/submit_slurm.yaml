@@ -1,0 +1,16 @@
+# Add site-specific --partition, --account, or --qos arguments below.
+num_gpus: 0
+num_threads: 10
+mem: 16G
+time: "24:00:00"
+sbatch_command: sbatch
+base_options:
+  - --nodes=1
+  - --ntasks-per-node=1
+  - --exclude=c04,c05,c08,c15,c17
+cpu_options: []
+default_gpu_type: default
+gpu_types:
+  default:
+    options:
+      - --gpus={num_gpus}

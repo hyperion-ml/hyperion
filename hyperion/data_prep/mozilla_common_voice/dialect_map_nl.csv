@@ -1,0 +1,39 @@
+accents,dialect,dialect_detail,status,notes
+3rd language,,,review,Dutch is the speaker's third language; no accent identified.
+Algemeen Beschaafd Nederlands,nld-nld,,mapped,Older term for Standard Dutch.
+Antwerps Nederlands / Belgish,nld-bel,nld-bel-antwerp,mapped,Antwerp Dutch / Belgian Dutch.
+Belgisch Nederlands,nld-bel,,mapped,Belgian Dutch.
+Belgisch Nederlands|Antwerps,nld-bel,nld-bel-antwerp,mapped,Belgian Dutch / Antwerp variety.
+Belgisch Nederlands|Frans Nederlands|Brussels Nederlands,nld-bel,nld-bel-brussels,review,Brussels is the clearest location; the mixed French Dutch description is ambiguous.
+Belgisch Nederlands|Leuvens Nederlands,nld-bel,nld-bel-leuven,mapped,Belgian Dutch / Leuven variety.
+Belgisch Nederlands|Oost-Vlaams,nld-bel,nld-bel-east-flanders,mapped,Belgian Dutch / East Flemish.
+Belgisch Nederlands|Vlaams,nld-bel,,mapped,Belgian Dutch / Flemish; broadly overlapping labels.
+Belgisch Nederlands|west-vlaams,nld-bel,nld-bel-west-flanders,mapped,Belgian Dutch / West Flemish.
+Brabants Nederlands,,,review,Brabantian Dutch spans Belgium and the Netherlands; country unspecified.
+Duits Nederlands,,,review,Could mean German-influenced Dutch or Dutch from Germany; unclear.
+Frans Nederlands,,,review,Could mean French-influenced Dutch or Dutch from France; unclear.
+Licht Brabants,,,review,Light Brabantian accent; country and region within Brabant unspecified.
+Limburgs Nederlands,,,review,Dutch Limburg variety; the region crosses Belgium and the Netherlands.
+Nederlands Nederlands,nld-nld,,mapped,Dutch from the Netherlands.
+Nederlands Nederlands|Algemeen Beschaafd Nederlands,nld-nld,,mapped,Netherlands Dutch / Standard Dutch.
+Nederlands Nederlands|Amsterdams,nld-nld,nld-nld-amsterdam,mapped,Netherlands Dutch / Amsterdam variety.
+Nederlands Nederlands|Belgisch Nederlands|Frans Nederlands|Zuid-Afrikaans Nederlands,,,review,List combines several national varieties and an ambiguous French Dutch label.
+Nederlands Nederlands|Brabants,nld-nld,,mapped,Netherlands Dutch / Brabantian; no specific Brabant region given.
+Nederlands Nederlands|Dicht tegen ABN nagenoeg accentloos,nld-nld,,mapped,Netherlands Dutch close to Standard Dutch and nearly accentless.
+"Nederlands Nederlands|geen accent, geen dialect",nld-nld,,mapped,Netherlands Dutch / no accent or dialect reported.
+Nederlands Nederlands|Nederlands van Noord-Brabant,nld-nld,nld-nld-north-brabant,mapped,Netherlands Dutch / North Brabant.
+Nederlands Nederlands|Noord-Brabants stadsaccent,nld-nld,nld-nld-north-brabant,mapped,Netherlands Dutch / North Brabant urban accent; city unspecified.
+Nederlands Nederlands|Noord-Holland,nld-nld,nld-nld-north-holland,mapped,Netherlands Dutch / North Holland.
+Nederlands Nederlands|Standaard,nld-nld,,mapped,Netherlands Dutch / Standard Dutch.
+Nederlands Nederlands|Tweetalig (FY/NL)|Fries is moedertaal,nld-nld,,mapped,Netherlands Dutch; bilingual Frisian-Dutch speaker whose native language is Frisian.
+Nederlands van Aruba,nld-abw,,mapped,Dutch of Aruba.
+Nederlands van Curaçao,nld-cuw,,mapped,Dutch of Curaçao.
+Nederlands westfries|Nederlands met Texels accent,nld-nld,nld-nld-texel,mapped,West Frisian-area Dutch / Dutch with a Texel accent.
+Nederlands-Fries,,,review,"Dutch-Frisian; possibly a language mix or bilingual background, not a specific Dutch accent."
+Small,,,review,Meaning unclear; no accent can be inferred.
+Southern accent,,,review,No country or region specified.
+"standaard nederlands, geen dialect",nld-nld,,mapped,Standard Dutch; no dialect reported.
+Surinaams Nederlands,nld-sur,,mapped,Surinamese Dutch.
+Twents Nederlands,nld-nld,nld-nld-twente,mapped,Twents Dutch from the Twente region.
+west-vlaams,nld-bel,nld-bel-west-flanders,mapped,West Flemish.
+zuid nederlands,,,review,"Southern Dutch" is too broad to identify a specific country or region.

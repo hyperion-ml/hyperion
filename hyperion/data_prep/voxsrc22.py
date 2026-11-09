@@ -174,7 +174,7 @@ class VoxSRC22DataPrep(DataPrep):
             self.output_dir,
         )
 
-    def prepare(self):
+    def _prepare(self):
         if self.subset == "dev":
             self.prepare_track12_dev()
         else:

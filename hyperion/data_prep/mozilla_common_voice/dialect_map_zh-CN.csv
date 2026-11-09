@@ -1,0 +1,78 @@
+accents,dialect,dialect_detail,status,notes
+Learning,,,review,No unambiguous accent region identified.
+Malaysia Chinese,cmn-mys,,review,Suggested from an explicit accent or geographic label; review.
+Malaysian Chinese,cmn-mys,,review,Suggested from an explicit accent or geographic label; review.
+出生地：11 北京市,cmn-chn,cmn-chn-beijing,review,Suggested from an explicit accent or geographic label; review.
+出生地：11 北京市|出生地：13 河北省,cmn-chn,,review,Multiple birthplaces; no single accent region identified.
+出生地：11 北京市|出生地：36 江西省,cmn-chn,,review,Multiple birthplaces; no single accent region identified.
+出生地：11 北京市|出生地：37 山东省,cmn-chn,,review,Multiple birthplaces; no single accent region identified.
+出生地：11 北京市|普通话,cmn-chn,cmn-chn-beijing,review,Suggested from an explicit accent or geographic label; review.
+出生地：11 北京市|标准普通话,cmn-chn,cmn-chn-beijing,review,Suggested from an explicit accent or geographic label; review.
+出生地：11 北京市|標準漢語普通話,cmn-chn,cmn-chn-beijing,review,Suggested from an explicit accent or geographic label; review.
+出生地：12 天津市,cmn-chn,cmn-chn-tianjin,review,Suggested from an explicit accent or geographic label; review.
+出生地：12 天津市|出生地：37 山东省,cmn-chn,,review,Multiple birthplaces; no single accent region identified.
+出生地：13 河北省,cmn-chn,cmn-chn-hebei,review,Suggested from an explicit accent or geographic label; review.
+出生地：13 河北省|出生地：50 重庆市,cmn-chn,,review,Multiple birthplaces; no single accent region identified.
+出生地：14 山西省,cmn-chn,cmn-chn-shanxi,review,Suggested from an explicit accent or geographic label; review.
+出生地：14 山西省|大部分为普通话，间杂着晋语口音,cmn-chn,cmn-chn-shanxi,review,Suggested from an explicit accent or geographic label; review.
+出生地：15 内蒙古自治区,cmn-chn,cmn-chn-inner-mongolia,review,Suggested from an explicit accent or geographic label; review.
+出生地：21 辽宁省,cmn-chn,cmn-chn-liaoning,review,Suggested from an explicit accent or geographic label; review.
+出生地：21 辽宁省|出生地：33 浙江省|出生地：52 贵州省,cmn-chn,,review,Multiple birthplaces; no single accent region identified.
+出生地：21 辽宁省|辽宁西部|非正经东北话,cmn-chn,cmn-chn-western-liaoning,review,Suggested from an explicit accent or geographic label; review.
+出生地：22 吉林省,cmn-chn,cmn-chn-jilin,review,Suggested from an explicit accent or geographic label; review.
+出生地：23 黑龙江省,cmn-chn,cmn-chn-heilongjiang,review,Suggested from an explicit accent or geographic label; review.
+出生地：31 上海市,cmn-chn,cmn-chn-shanghai,review,Suggested from an explicit accent or geographic label; review.
+出生地：31 上海市|出生地：44 广东省,cmn-chn,,review,Multiple birthplaces; no single accent region identified.
+出生地：32 江苏省,cmn-chn,cmn-chn-jiangsu,review,Suggested from an explicit accent or geographic label; review.
+出生地：32 江苏省|普通话,cmn-chn,cmn-chn-jiangsu,review,Suggested from an explicit accent or geographic label; review.
+出生地：32 江苏省|较为标准的普通话，母语,cmn-chn,cmn-chn-jiangsu,review,Suggested from an explicit accent or geographic label; review.
+出生地：33 浙江省,cmn-chn,cmn-chn-zhejiang,review,Suggested from an explicit accent or geographic label; review.
+出生地：33 浙江省|普通话|普通话等级水平三甲|较为标准,cmn-chn,cmn-chn-zhejiang,review,Suggested from an explicit accent or geographic label; review.
+出生地：34 安徽省,cmn-chn,cmn-chn-anhui,review,Suggested from an explicit accent or geographic label; review.
+出生地：35 福建省,cmn-chn,cmn-chn-fujian,review,Suggested from an explicit accent or geographic label; review.
+出生地：35 福建省|轻微的方言口音,cmn-chn,cmn-chn-fujian,review,Suggested from an explicit accent or geographic label; review.
+出生地：36 江西省,cmn-chn,cmn-chn-jiangxi,review,Suggested from an explicit accent or geographic label; review.
+出生地：36 江西省|南方人|有点口胡,cmn-chn,cmn-chn-jiangxi,review,Suggested from an explicit accent or geographic label; review.
+出生地：37 山东省,cmn-chn,cmn-chn-shandong,review,Suggested from an explicit accent or geographic label; review.
+出生地：37 山东省|出生地：51 四川省,cmn-chn,,review,Multiple birthplaces; no single accent region identified.
+出生地：41 河南省,cmn-chn,cmn-chn-henan,review,Suggested from an explicit accent or geographic label; review.
+出生地：41 河南省|标准|普通话二级甲等,cmn-chn,cmn-chn-henan,review,Suggested from an explicit accent or geographic label; review.
+出生地：42 湖北省,cmn-chn,cmn-chn-hubei,review,Suggested from an explicit accent or geographic label; review.
+出生地：42 湖北省|普通话,cmn-chn,cmn-chn-hubei,review,Suggested from an explicit accent or geographic label; review.
+出生地：43 湖南省,cmn-chn,cmn-chn-hunan,review,Suggested from an explicit accent or geographic label; review.
+出生地：43 湖南省|株洲普通话,cmn-chn,cmn-chn-zhuzhou,review,Suggested from an explicit accent or geographic label; review.
+出生地：44 广东省,cmn-chn,cmn-chn-guangdong,review,Suggested from an explicit accent or geographic label; review.
+出生地：44 广东省|出生地：45 广西壮族自治区,cmn-chn,,review,Multiple birthplaces; no single accent region identified.
+出生地：44 广东省|第二語言，自認有母語程度,cmn-chn,cmn-chn-guangdong,review,Suggested from an explicit accent or geographic label; review.
+出生地：45 广西壮族自治区,cmn-chn,cmn-chn-guangxi,review,Suggested from an explicit accent or geographic label; review.
+出生地：45 广西壮族自治区|南宁普通话（南普）|北京生活、普通话测试,cmn-chn,cmn-chn-nanning,review,Suggested from an explicit accent or geographic label; review.
+出生地：46 海南省,cmn-chn,cmn-chn-hainan,review,Suggested from an explicit accent or geographic label; review.
+出生地：50 重庆市,cmn-chn,cmn-chn-chongqing,review,Suggested from an explicit accent or geographic label; review.
+出生地：51 四川省,cmn-chn,cmn-chn-sichuan,review,Suggested from an explicit accent or geographic label; review.
+出生地：51 四川省|普通话,cmn-chn,cmn-chn-sichuan,review,Suggested from an explicit accent or geographic label; review.
+出生地：52 贵州省,cmn-chn,cmn-chn-guizhou,review,Suggested from an explicit accent or geographic label; review.
+出生地：53 云南省,cmn-chn,cmn-chn-yunnan,review,Suggested from an explicit accent or geographic label; review.
+出生地：61 陕西省,cmn-chn,cmn-chn-shaanxi,review,Suggested from an explicit accent or geographic label; review.
+出生地：61 陕西省|普通话,cmn-chn,cmn-chn-shaanxi,review,Suggested from an explicit accent or geographic label; review.
+出生地：62 甘肃省,cmn-chn,cmn-chn-gansu,review,Suggested from an explicit accent or geographic label; review.
+出生地：64 宁夏回族自治区,cmn-chn,cmn-chn-ningxia,review,Suggested from an explicit accent or geographic label; review.
+出生地：65 新疆维吾尔自治区,cmn-chn,cmn-chn-xinjiang,review,Suggested from an explicit accent or geographic label; review.
+出生地：71 台湾省,cmn-twn,,review,Suggested from an explicit accent or geographic label; review.
+出生地：81 香港特别行政区,cmn-hkg,,review,Suggested from an explicit accent or geographic label; review.
+出生地：马来西亚|中文高等教育水平,cmn-mys,,review,Suggested from an explicit accent or geographic label; review.
+华桥,,,review,No unambiguous accent region identified.
+外国人，北方口音,cmn-chn,,review,Suggested from an explicit accent or geographic label; review.
+广东口音,cmn-chn,cmn-chn-guangdong,review,Suggested from an explicit accent or geographic label; review.
+广州,cmn-chn,cmn-chn-guangzhou,review,Suggested from an explicit accent or geographic label; review.
+我在廣東出生，從幼兒園開始就接受國語教育了。我可以講很標準帶捲舌翹舌的播音腔。但一般生活中跟外地人交流時就有很重的廣東腔/廣普口音。,cmn-chn,cmn-chn-guangdong,review,Suggested from an explicit accent or geographic label; review.
+昆明市,cmn-chn,cmn-chn-kunming,review,Suggested from an explicit accent or geographic label; review.
+普通话,cmn-chn,,review,Suggested from an explicit accent or geographic label; review.
+普通话|Standard Chinese|mandarin,cmn-chn,,review,Suggested from an explicit accent or geographic label; review.
+普通话|男性,cmn-chn,,review,Suggested from an explicit accent or geographic label; review.
+标准普通话,cmn-chn,,review,Suggested from an explicit accent or geographic label; review.
+標準音,cmn-chn,,review,Suggested from an explicit accent or geographic label; review.
+河南口音,cmn-chn,cmn-chn-henan,review,Suggested from an explicit accent or geographic label; review.
+海外华裔,,,review,No unambiguous accent region identified.
+深圳市|母语|潮州人,cmn-chn,,review,Suggested from an explicit accent or geographic label; review.
+马来西亚,cmn-mys,,review,Suggested from an explicit accent or geographic label; review.
+马来西亚华文,cmn-mys,,review,Suggested from an explicit accent or geographic label; review.

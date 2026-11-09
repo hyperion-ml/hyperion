@@ -1,0 +1,14 @@
+accents,dialect,dialect_detail,status,notes
+Aksent,,,review,“Accent”; no region specified.
+Hardanger,nob-nor,nob-nor-hardanger,mapped,Hardanger variety.
+Jeg er fra Toten.,nob-nor,nob-nor-toten,mapped,“I’m from Toten.”
+Litt intermediate for an norsk accent,,,review,“A somewhat intermediate Norwegian accent”; no region specified.
+Nordnorsk|Bodødialekt|Best,nob-nor,nob-nor-bodo,mapped,Northern Norwegian; Bodø dialect; “best” is a personal evaluation.
+Norsk bokmål,nob-nor,,mapped,"Norwegian Bokmål; identifies the written standard, not a specific spoken dialect."
+Oslo,nob-nor,nob-nor-oslo,mapped,Oslo variety.
+Oslomål,nob-nor,nob-nor-oslo,mapped,Oslo speech.
+Oslo|Nordstrand|Østnorsk,nob-nor,nob-nor-oslo-nordstrand,mapped,Oslo/Nordstrand variety; Eastern Norwegian.
+Østlandet,nob-nor,nob-nor-eastern-norway,mapped,Eastern Norway variety.
+Østlandsk,nob-nor,nob-nor-eastern-norway,mapped,Eastern Norwegian variety.
+Østlandsk|Bokmål,nob-nor,nob-nor-eastern-norway,mapped,Eastern Norwegian variety; Bokmål is the written standard.
+"Østlandsk|Drammensdialekt, svak",nob-nor,nob-nor-drammen,mapped,Eastern Norwegian with a slight Drammen dialect.

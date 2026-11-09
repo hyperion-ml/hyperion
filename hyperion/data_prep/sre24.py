@@ -126,6 +126,11 @@ class SRE24DataPrep(DataPrep):
         num_threads: int = 10,
         use_ldc_langs: bool = False,
     ):
+        if modality == "audio-visual" and partition == "enrollment":
+            raise ValueError(
+                "SRE24 has no combined audio-visual enrollment partition; "
+                "prepare audio and visual enrollments separately."
+            )
         super().__init__(
             corpus_dir, output_dir, use_kaldi_ids, target_sample_freq, num_threads
         )
@@ -645,7 +650,7 @@ class SRE24DataPrep(DataPrep):
         df_vad = pd.DataFrame({"id": ids, "storage_path": filenames})
         return {"target_speaker": VADSet(df_vad)}
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Runs the full SRE24 data preparation pipeline for dev partition.
         """
@@ -668,6 +673,9 @@ class SRE24DataPrep(DataPrep):
         if self.modality != "visual":
             recs = self.make_recording_set(df_segs)
             df_segs["duration"] = recs.loc[df_segs["id"], "duration"].values
+            df_segs["original_bandwidth"] = df_segs["source_type"].apply(
+                lambda x: 4000 if x == "cts" else 8000
+            )
 
         if self.modality != "audio":
             if self.partition == "enrollment":
@@ -706,7 +714,6 @@ class SRE24DataPrep(DataPrep):
         dataset.describe()
 
     def read_segments_metadata_eval(self):
-
         if self.partition == "test":
             segments_file = (
                 self.corpus_docs_dir

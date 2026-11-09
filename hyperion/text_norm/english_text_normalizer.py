@@ -8,8 +8,8 @@ import re
 import regex
 
 from .english_number_normalizers import (
-    EnglishNumberNormalizer,
-    EnglishReverseNumberNormalizer,
+    EnglishWordToDigitsNumberNormalizer,
+    EnglishDigitsToWordsNumberNormalizer,
 )
 from .spelling_normalizer import SpellingNormalizer
 from .text_normalizer import BasicTextNormalizer
@@ -22,47 +22,126 @@ class EnglishTextNormalizer(BasicTextNormalizer):
 
     Key features:
 
-    1. Idempotency: output is unchanged with repeated application.
+    1. Deterministic output for a fixed configuration. Apply the pipeline once;
+        staged substitutions are not guaranteed to be idempotent.
     2. The original Whisper-tailored number normalization is replaced with one that is compatible with
         other ASR systems, mapping numerals into spelled-out numbers.
-        See EnglishReverseNumberNormalizer for details and limitations.
+        See EnglishDigitsToWordsNumberNormalizer for details and limitations.
     3. Filler words are removed by default, similar to the original normalizer: ['hmm', 'uh', 'ah', 'eh'].
         This is for compatibility with ASRs trained to ignore these.
     4. Added normalization for some common words: okay -> ok, everyday -> every day etc.
 
+    Attributes:
+        remove_punctuation (bool): Inherited option to remove Unicode punctuation.
+        remove_symbols (bool): Inherited option to remove Unicode symbols.
+        remove_diacritics (bool): Inherited option to remove combining marks.
+        unicode_normalization (str): Inherited Unicode form applied before
+            English substitutions and number conversion.
+        split_chars (bool): Inherited option to separate output into grapheme clusters.
+        remove_map (str): Inherited Unicode categories removed by the base normalizer.
+        replacers (dict): Regex substitutions for contractions, fillers, and common
+            spelling variants.
+        use_replacers (bool): Whether to apply the regex substitution dictionary.
+        standardize_numbers (EnglishWordToDigitsNumberNormalizer or None): Converts spoken
+            number words into digits when enabled.
+        standardize_numbers_rev (EnglishDigitsToWordsNumberNormalizer or None): Converts
+            digits into spoken number words when enabled.
+        standardize_spellings (SpellingNormalizer): Maps British spellings to the
+            configured US spelling convention.
+        remove_fillers_enabled (bool): Inherited switch for filler removal.
+        fillers (tuple[str, ...]): English filler words removed after substitutions.
+
     """
+
+    fillers: tuple[str, ...] = ("hmm", "uh", "ah", "eh")
+
+    @staticmethod
+    def language() -> str | list[str]:
+        """Return the language name or names supported by this normalizer."""
+        return "English"
+
+    @staticmethod
+    def language_alpha3() -> str | list[str]:
+        """Return the ISO 639-3 code or codes supported by this normalizer."""
+        return "eng"
 
     def __init__(
         self,
-        standardize_numbers=False,
-        standardize_numbers_rev=True,
-        remove_fillers=True,
+        standardize_numbers: bool = False,
+        standardize_numbers_rev: bool = True,
+        remove_fillers: bool = True,
         remove_punctuation: bool = True,
         remove_symbols: bool = True,
         remove_diacritics: bool = False,
         split_chars: bool = False,
+        normalize_apostrophes: bool = True,
+        lowercase: bool = True,
+        remove_bracketed_content: bool = True,
+        remove_parenthesized_content: bool = True,
+        unicode_normalization: str = "NFKC",
+        use_replacers: bool = True,
     ) -> None:
+        """Initialize the English transcript normalization policy.
+
+        Args:
+            standardize_numbers: Convert spoken number words to digits. This is
+                mutually exclusive with ``standardize_numbers_rev``.
+            standardize_numbers_rev: Convert digits to spoken number words. Enabled
+                by default and mutually exclusive with ``standardize_numbers``.
+            remove_fillers: Remove normalized filler words such as ``uh`` and
+                ``hmm``.
+            remove_punctuation: Remove Unicode punctuation after number conversion,
+                except punctuation belonging to numeric output.
+            remove_symbols: Remove Unicode symbols after number conversion,
+                except symbols belonging to numeric output.
+            remove_diacritics: Remove combining marks from characters.
+            split_chars: Separate the normalized output into grapheme clusters.
+            normalize_apostrophes: Replace U+2019 with an ASCII apostrophe.
+            lowercase: Convert transcript text to lowercase.
+            remove_bracketed_content: Remove text in square or angle brackets.
+            remove_parenthesized_content: Remove text in parentheses.
+            unicode_normalization: Unicode form: ``none``, ``NFC``, ``NFKD``, or
+                ``NFKC``; overridden by ``remove_diacritics``.
+            use_replacers: Apply the regex substitution dictionary, including
+                contraction expansion, titles, and common word variants.
+                Contraction spacing repair and the separate number, spelling,
+                and filler policies still apply when disabled.
+
+        Raises:
+            ValueError: If both number conversion directions are enabled.
+        """
+        if standardize_numbers and standardize_numbers_rev:
+            raise ValueError(
+                "standardize_numbers and standardize_numbers_rev are mutually exclusive"
+            )
         super().__init__(
             remove_punctuation=remove_punctuation,
             remove_symbols=remove_symbols,
             remove_diacritics=remove_diacritics,
             split_chars=split_chars,
+            normalize_apostrophes=normalize_apostrophes,
+            lowercase=lowercase,
+            remove_bracketed_content=remove_bracketed_content,
+            remove_parenthesized_content=remove_parenthesized_content,
+            unicode_normalization=unicode_normalization,
+            remove_fillers=remove_fillers,
         )
+        self.use_replacers = use_replacers
         self.replacers = {
             # common non verbal sounds are mapped to the similar ones
-            r"\u2019": ("'"),
             r"\b(hm+)\b|\b(mhm)\b|\b(mm+)\b|\b(m+h)\b|\b(hm+)\b|\b(um+)\b|\b(uhm+)\b": (  # noqa e501
                 "hmm"
             ),
             r"\b(a+h+)\b|\b(ha+)\b": "ah",
-            r"[!?.]+(?=$|\s)": "",  # Okay.. --> okay
             r"\b(o+h+)\b|\b(h+o+)\b": "oh",
             r"\b(u+h+)\b|\b(h+u+)\b|\b(h+u+h+)\b": "uh",
             # common contractions
             r"\b(wi\sfi)\b": "wifi",
             r"\b(goin)\b": "going",
-            r"\wi-fi\b": "wifi",
+            r"\bwi-fi\b": "wifi",
             r"\bwon't\b": "will not",
+            r"\bshan't\b": "shall not",
+            r"\bhan't\b": "has not",
             r"\bcan't\b": "can not",
             r"\blet's\b": "let us",
             r"\bain't\b": "aint",
@@ -101,69 +180,70 @@ class EnglishTextNormalizer(BasicTextNormalizer):
             r"\bjr\b": "junior ",
             r"\bsr\b": "senior ",
             r"\besq\b": "esquire ",
-            r"'d been\b": " had been",
-            r"'s been\b": " has been",
-            r"'d gone\b": " had gone",
-            r"'s gone\b": " has gone",
-            r"'d done\b": " had done",
-            r"'s got\b": " has got",
+            r"(?<=[A-Za-z])'d been\b": " had been",
+            r"(?<=[A-Za-z])'s been\b": " has been",
+            r"(?<=[A-Za-z])'d gone\b": " had gone",
+            r"(?<=[A-Za-z])'s gone\b": " has gone",
+            r"(?<=[A-Za-z])'d done\b": " had done",
+            r"(?<=[A-Za-z])'s got\b": " has got",
             # general contractions
-            r"n't\b": " not",
-            r"'re\b": " are",
-            r"'s\b": " is",
-            r"'d\b": " would",
-            r"'ll\b": " will",
-            r"'t\b": " not",
-            r"'ve\b": " have",
-            r"'m\b": " am",
-            "shan't": "shall not",
-            "han't": "has not",
+            r"(?<=[A-Za-z])n't\b": " not",
+            r"(?<=[A-Za-z])'re\b": " are",
+            r"\b(he|she|it|that|there|here|what|who|where|how|when)'s\b": r"\1 is",
+            r"(?<=[A-Za-z])'d\b": " would",
+            r"(?<=[A-Za-z])'ll\b": " will",
+            r"(?<=[A-Za-z])'ve\b": " have",
+            r"(?<=[A-Za-z])'m\b": " am",
             "ain't": "ain not",
         }
-
         if standardize_numbers:
-            self.standardize_numbers = EnglishNumberNormalizer()
-            assert not standardize_numbers_rev
+            self.standardize_numbers = EnglishWordToDigitsNumberNormalizer()
         else:
             self.standardize_numbers = None
 
         if standardize_numbers_rev:
-            self.standardize_numbers_rev = EnglishReverseNumberNormalizer()
+            self.standardize_numbers_rev = EnglishDigitsToWordsNumberNormalizer()
         else:
             self.standardize_numbers_rev = None
 
         self.standardize_spellings = SpellingNormalizer("bre_to_use")
 
-        if remove_fillers:
-            self.fillers = [
-                "hmm",
-                "uh",
-                "ah",
-                "eh",
-            ]  # assumes replacers have been applied
-        else:
-            self.fillers = None
-
     def __call__(self, text: str) -> str:
-        text = text.lower()
+        """Normalize Unicode, English expressions, numbers, and output characters.
+
+        Args:
+            text: English transcript to normalize.
+
+        Returns:
+            Normalized transcript, preserving syntax within numeric output.
+        """
+        text = self._normalize_unicode(text)
+        if (
+            self.standardize_numbers is not None
+            or self.standardize_numbers_rev is not None
+        ):
+            # Preserve explicit codes before they become the verbs try/rub.
+            text = EnglishWordToDigitsNumberNormalizer.preserve_currency_codes_before_casefold(
+                text
+            )
+        if self.normalize_apostrophes:
+            text = self._normalize_apostrophes(text)
+        text = self._normalize_case(text)
 
         # remove words between brackets
-        text = re.sub(r"[<\[][^>\]]*[>\]]", "", text)
+        text = self._remove_bracketed_text(text)
         # remove words between parenthesis
-        text = re.sub(r"\(([^)]+?)\)", "", text)
-        # when there's a space before an apostrophe
-        text = re.sub(r"\s+'", "'", text)
+        text = self._remove_parenthesized_text(text)
+        text = self._normalize_contraction_spacing(text)
 
-        for pattern, replacement in self.replacers.items():
-            text = re.sub(pattern, replacement, text)
+        if self.use_replacers:
+            for pattern, replacement in self.replacers.items():
+                text = re.sub(pattern, replacement, text)
 
-        # remove commas between digits
-        text = re.sub(r"(\d),(\d)", r"\1\2", text)
-        # remove periods not followed by numbers
-        text = re.sub(r"\.([^0-9]|$)", r" \1", text)
-
-        # keep numeric symbols
-        text = self._normalize_unicode_text(text, keep=".%$¢€£")
+        text = regex.sub(
+            r"\w+", lambda match: self.standardize_spellings(match.group()), text
+        )
+        text = self.remove_fillers(text)
 
         if self.standardize_numbers is not None:
             text = self.standardize_numbers(text)
@@ -171,23 +251,75 @@ class EnglishTextNormalizer(BasicTextNormalizer):
         if self.standardize_numbers_rev is not None:
             text = self.standardize_numbers_rev(text)
 
-        text = self.standardize_spellings(text)
-        # now remove prefix/suffix symbols
-        # that are not preceded/followed by numbers
-        text = re.sub(r"[.$¢€£]([^0-9])", r" \1", text)
-        text = re.sub(r"([^0-9])%", r"\1 ", text)
+        text = self._clean_text_preserving_numbers(text)
+        text = self._normalize_whitespace(text)
 
-        # remove filler words
-        # motivation: these words are very common, yet hold little information in the majority of cases.
-        # some ASR systems may ignore them by convention and will be penalized unfairly.
-        if self.fillers:
-            text = re.sub(r"\b(" + "|".join(self.fillers) + r")\b", "", text)
+        return self._split_text_chars(text)
 
-        # remove trailing/leading spaces and tabs
-        text = re.sub("^[ \t]+|[ \t]+$", "", text)
-        # replace any successive whitespaces with a space
-        text = re.sub(r"\s+", " ", text)
+    @staticmethod
+    def _normalize_contraction_spacing(text: str) -> str:
+        """Join spaces around apostrophes in recognized English contractions.
 
-        if self.split_chars:
-            text = " ".join(regex.findall(r"\X", text, regex.U))
+        Apply after Unicode, apostrophe, case, and annotation normalization,
+        before the contraction expansion rules. Only known stem/suffix pairs
+        are joined. Quoted suffixes and whitespace across line breaks are left
+        unchanged; ambiguous longer quoted phrases cannot always be identified.
+
+        Args:
+            text: English text using ASCII apostrophes.
+
+        Returns:
+            Text with forms such as ``I 'm``, ``we ' re``, and ``do n't`` joined,
+            preserving case and spacing around ordinary quotations.
+        """
+        space = r"[ \t]"
+        text = re.sub(
+            rf"\b(do|does|did|is|are|was|were|have|has|had|could|should|would|"
+            rf"must|need|dare|ca|wo|sha|ai){space}+n{space}*'{space}*t\b"
+            rf"(?!{space}*')",
+            r"\1n't",
+            text,
+            flags=re.IGNORECASE,
+        )
+        pairs = (
+            ("i", "m|ma"),
+            ("you|we|they", "re"),
+            ("i|you|he|she|it|we|they|that|there|who|what", "ll|d"),
+            ("i|you|we|they|could|should|would|might|must", "ve"),
+            ("he|she|it|that|there|here|what|who|where|how|when|let", "s"),
+            (
+                "don|doesn|didn|isn|aren|wasn|weren|haven|hasn|hadn|can|won|"
+                "shan|couldn|shouldn|wouldn|mustn|needn|daren|ain",
+                "t",
+            ),
+            ("y", "all"),
+            ("ma", "am"),
+        )
+        for stems, suffixes in pairs:
+            text = re.sub(
+                rf"\b({stems}){space}*'{space}*({suffixes})\b(?!{space}*')",
+                r"\1'\2",
+                text,
+                flags=re.IGNORECASE,
+            )
         return text
+
+    def _clean_text_preserving_numbers(self, text: str) -> str:
+        """Remove configured characters outside recognized numeric expressions.
+
+        Args:
+            text: Transcript after number conversion.
+
+        Returns:
+            Cleaned text with numeric punctuation and symbols preserved.
+        """
+        pieces = []
+        start = 0
+        for left, right in EnglishWordToDigitsNumberNormalizer.numeric_expression_spans(
+            text
+        ):
+            pieces.append(self._remove_unicode_characters(text[start:left]))
+            pieces.append(text[left:right])
+            start = right
+        pieces.append(self._remove_unicode_characters(text[start:]))
+        return "".join(pieces)

@@ -1,0 +1,21 @@
+accents,dialect,dialect_detail,status,notes
+clear|fast,,,review,No unambiguous region identified.
+non-native speaker,,,review,No unambiguous region identified.
+normal|lowpitch|female,,,review,No unambiguous region identified.
+reading book,,,review,No unambiguous region identified.
+Seoul,kor-kor,kor-kor-seoul,mapped,Seoul variety.
+That of a foreigner,,,review,No unambiguous region identified.
+Ukrainian,kor-ukr,,mapped,Interpreted as Korean with a Ukrainian-influenced accent.
+경기도,kor-kor,kor-kor-gyeonggi,mapped,Gyeonggi-do regional variety.
+경상도 억양,kor-kor,kor-kor-gyeongsang,mapped,Gyeongsang-do accent.
+"대한민국 40대 남성, 서울 표준어",kor-kor,kor-kor-seoul,mapped,South Korean man in his 40s; Seoul standard speech.
+사투리가 조금 있는,,,review,No unambiguous region identified.
+서울,kor-kor,kor-kor-seoul,mapped,Seoul variety.
+서울|Seoulite,kor-kor,kor-kor-seoul,mapped,Seoul variety; Seoulite is redundant location information.
+일반적인 성인 남성,,,review,No unambiguous region identified.
+잔잔,,,review,No unambiguous region identified.
+차분함,,,review,No unambiguous region identified.
+충청도,kor-kor,kor-kor-chungcheong,mapped,Chungcheong-do regional variety.
+충청도|조용한,kor-kor,kor-kor-chungcheong,mapped,Chungcheong-do variety; quiet/soft is a delivery description.
+표준 발음,kor-kor,,mapped,Standard Korean pronunciation.
+표준어,kor-kor,,mapped,Standard Korean.

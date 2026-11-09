@@ -1,0 +1,36 @@
+accents,dialect,dialect_detail,status,notes
+Brasilianer,,,review,"Brazilian nationality is reported, but a Danish accent or variety is not specified."
+Copenhagen,dan-dnk,dan-dnk-copenhagen,proposed,Copenhagen.
+Copenhagen Danish|Valby,dan-dnk,dan-dnk-copenhagen,proposed,"Copenhagen Danish, Valby neighborhood."
+Copenhagen|Capital|Zealand,dan-dnk,dan-dnk-copenhagen,proposed,"Copenhagen, the capital, Zealand."
+Danish,,,review,Generic Danish; no accent or region specified.
+Dansk med sjællandsk dialekt,dan-dnk,dan-dnk-zealand,proposed,Danish with a Zealand dialect.
+"Dansk, jylland",dan-dnk,dan-dnk-jutland,proposed,"Danish, Jutland."
+fynsk,dan-dnk,dan-dnk-funen,proposed,Funen dialect.
+fynsk|risdansk,dan-dnk,dan-dnk-funen,proposed,Funen dialect and Standard Danish.
+Greater Copenhagen,dan-dnk,dan-dnk-copenhagen,proposed,Greater Copenhagen.
+ingen|indfødt,,,review,No accent; native speaker.
+jeg taler dansk med østjysk accent.,dan-dnk,dan-dnk-east-jutland,proposed,I speak Danish with an East Jutland accent.
+Jysk,dan-dnk,dan-dnk-jutland,proposed,Jutlandic.
+Jysk accent,dan-dnk,dan-dnk-jutland,proposed,Jutlandic accent.
+Klassisk dansk københavnsk accent,dan-dnk,dan-dnk-copenhagen,proposed,Classic Danish Copenhagen accent.
+København,dan-dnk,dan-dnk-copenhagen,proposed,Copenhagen.
+Københavnsk,dan-dnk,dan-dnk-copenhagen,proposed,Copenhagen dialect/accent.
+Native speaker,,,review,Native speaker; no accent or region specified.
+Nordjysk,dan-dnk,dan-dnk-north-jutland,proposed,North Jutlandic.
+Nordsjællandsk|Københavnsk,dan-dnk,,proposed,North Zealandic and Copenhagen; both areas are named.
+Nordsjælland|København,dan-dnk,,proposed,North Zealand and Copenhagen; both areas are named.
+Northen Zeeland,dan-dnk,dan-dnk-north-zealand,proposed,Northern Zealand (source spelling: Northen Zeeland).
+Regional rigsdansk,dan-dnk,,proposed,Regional Standard Danish; region is not specified.
+"Remlig god med meget lidt accent. |Har lidt problemer med at udtale ""Æ, Ø og Å""",,,review,"Fairly good, with very little accent; has some difficulty pronouncing Æ, Ø, and Å."
+Rigdansk,dan-dnk,,proposed,"Likely a misspelling of rigsdansk, Standard Danish."
+rigsdansk|fynsk|Århusiansk,dan-dnk,,proposed,"Standard Danish, Funen dialect, and Aarhus dialect; multiple varieties are listed."
+rigsdansk|Jysk,dan-dnk,dan-dnk-jutland,proposed,Standard Danish and Jutlandic.
+rigsdansk|Jysk|Århusiansk,dan-dnk,,proposed,"Standard Danish, Jutlandic, and Aarhus dialect; multiple varieties are listed."
+rigsdansk|vestjysk,dan-dnk,dan-dnk-west-jutland,proposed,Standard Danish and West Jutlandic.
+Sjælland,dan-dnk,dan-dnk-zealand,proposed,Zealand.
+Sjælland/København,dan-dnk,,proposed,Zealand and Copenhagen; both areas are named.
+sjællandsk,dan-dnk,dan-dnk-zealand,proposed,Zealandic.
+Stor København,dan-dnk,dan-dnk-copenhagen,proposed,Greater Copenhagen.
+SønderJysk Påvirket,dan-dnk,dan-dnk-south-jutland,proposed,Southern Jutlandic-influenced.
+Vestsjælland,dan-dnk,dan-dnk-west-zealand,proposed,West Zealand.

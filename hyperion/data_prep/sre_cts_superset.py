@@ -114,7 +114,7 @@ class SRECTSSupersetDataPrep(DataPrep):
         logging.info("Fixed multigender speakers, %d/%d segments remained", len(df), n0)
         return df
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Runs the full SRE-CTS Superset preparation pipeline:
         - Loads and cleans metadata

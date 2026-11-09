@@ -214,7 +214,7 @@ class ASVSpoof2017DataPrep(DataPrep):
         df_meta.set_index(df_meta.file, drop=False, inplace=True)
         return df_meta
 
-    def prepare(self):
+    def _prepare(self):
         """
         Execute the full data preparation pipeline for ASVSpoof2017.
         """

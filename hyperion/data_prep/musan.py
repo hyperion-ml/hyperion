@@ -83,7 +83,7 @@ class MusanDataPrep(DataPrep):
             required=True,
         )
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Executes the full data preparation pipeline for the MUSAN subset:
         - Finds audio files (*.wav)

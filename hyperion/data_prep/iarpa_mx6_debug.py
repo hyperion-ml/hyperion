@@ -235,7 +235,7 @@ class IARPAMixer6DebugDataPrep(DataPrep):
         trials = {"trials": output_file}
         return trials
 
-    def prepare(self) -> None:
+    def _prepare(self) -> None:
         """
         Runs the full preparation pipeline for IARPA Mixer 6 Debug:
         - Reads and cleans metadata

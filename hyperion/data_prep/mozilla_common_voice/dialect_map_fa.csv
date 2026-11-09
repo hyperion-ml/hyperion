@@ -1,0 +1,67 @@
+accents,dialect,dialect_detail,status,notes
+bidgoli,fas-irn,fas-irn-bidgoli,mapped,
+from mashhad|good,fas-irn,fas-irn-mashhad,mapped,
+Iran,fas-irn,,mapped,
+Iran - Farsi,fas-irn,,mapped,
+Iran|native,fas-irn,,mapped,
+Kabuli,prs-afg,prs-afg-kabul,mapped,
+native Persian,,,review,No unambiguous region identified.
+official,,,review,No unambiguous region identified.
+persian,,,review,No unambiguous region identified.
+Persian from turkish speaker that tries to pronounce native accent,fas-irn,fas-irn-tur,mapped,Persian spoken by a Turkish-speaking person attempting a native-like accent.
+persian|ایرانی|iranian,fas-irn,,mapped,
+"Tehran, Iran. General Accent",fas-irn,fas-irn-tehran,mapped,
+tehrani accent,fas-irn,fas-irn-tehran,mapped,
+Tehran|native,fas-irn,fas-irn-tehran,mapped,
+Without accent,,,review,No unambiguous region identified.
+اصفهانی,fas-irn,fas-irn-esfahan,mapped,
+اهوازی,fas-irn,fas-irn-ahvaz,mapped,
+اچمی,fas-irn,fas-irn-lrl,mapped,Persian with Achomi influence.
+ایرانی,fas-irn,,mapped,
+ایرانی|بندرعباسی,fas-irn,fas-irn-bandar-abbas,mapped,
+ایرانی|تهرانی,fas-irn,fas-irn-tehran,mapped,
+بد نیست اکسنتم,,,review,No unambiguous region identified.
+بدون لهجه,,,review,No unambiguous region identified.
+بدون لهجه - فارسی متداول تهرانی,fas-irn,fas-irn-tehran,mapped,
+بدون لهجه هستم,,,review,No unambiguous region identified.
+بدون لهجه|لهجه تهرانی,fas-irn,fas-irn-tehran,mapped,
+تهرانى,fas-irn,fas-irn-tehran,mapped,
+تهرانی,fas-irn,fas-irn-tehran,mapped,
+تهرانی|حرف «ر» می‌زند,fas-irn,fas-irn-tehran,mapped,
+جنوبی,,,review,No unambiguous region identified.
+خوب,,,review,No unambiguous region identified.
+خوب بود,,,review,No unambiguous region identified.
+ساده و رسا,,,review,No unambiguous region identified.
+سلام داداش ارادت داریم,,,review,No unambiguous region identified.
+سیستان,fas-irn,fas-irn-sistan,mapped,
+شیرازی,fas-irn,fas-irn-shiraz,mapped,
+عالی,,,review,No unambiguous region identified.
+فارس,,,review,No unambiguous region identified.
+فارسی,,,review,No unambiguous region identified.
+فارسی - تهران.,fas-irn,fas-irn-tehran,mapped,
+فارسی |تهرانی,fas-irn,fas-irn-tehran,mapped,
+فارسی |عامیانه,,,review,No unambiguous region identified.
+فارسی تهرانی,fas-irn,fas-irn-tehran,mapped,
+فارسی دری,prs-afg,,mapped,
+فارسی روان|معمولی|ساده|مشهدی,fas-irn,fas-irn-mashhad,mapped,
+فارسی عامیانه و روون تهرونی,fas-irn,fas-irn-tehran,mapped,
+فارسی معیار,,,review,No unambiguous region identified.
+فارسی معیار با مقداری ته لهجه مشهدی,fas-irn,fas-irn-mashhad,mapped,
+فارسی معیار، با کمی لهجه مشهدی,fas-irn,fas-irn-mashhad,mapped,
+فارسی کرمانشاهی,fas-irn,fas-irn-kermanshah,mapped,
+لهجه ترکی,fas-irn,fas-irn-tur,mapped,Persian with a Turkish/Turkic-influenced accent; exact influence is unspecified.
+لهجه تهرانی,fas-irn,fas-irn-tehran,mapped,
+لهجه جنوبی,,,review,No unambiguous region identified.
+لهجه زبان معیار، اما دارای مشکل در تلفظ حرف «ر»,,,review,No unambiguous region identified.
+لهجه فارسی سلیس,,,review,No unambiguous region identified.
+لهجه ي تهراني,fas-irn,fas-irn-tehran,mapped,
+مازندرانی,fas-irn,fas-irn-mzn,mapped,Persian with Mazandarani influence.
+مازندرانی|استاندارد,fas-irn,fas-irn-mzn,mapped,Standard Persian with Mazandarani influence.
+مازنی,fas-irn,fas-irn-mzn,mapped,Persian with Mazandarani influence.
+مشهدی,,,review,No unambiguous region identified.
+معیار,,,review,No unambiguous region identified.
+همسرم خواب بود آهسته بیان میکردم,,,review,No unambiguous region identified.
+کتابی,,,review,No unambiguous region identified.
+کردی,fas-irn,fas-irn-kur,mapped,Persian with Kurdish influence.
+کوردی,fas-irn,fas-irn-kur,mapped,Persian with Kurdish influence.
+یک ترک‌زبان که فارسی صحبت می‌کند,fas-irn,fas-irn-tur,mapped,Persian spoken by a Turkic-language speaker.

@@ -662,7 +662,13 @@ class AudioReader:
             always_2d = True
 
         storage_path = str(recording["storage_path"])
-        if time_offset == 0 and time_dur == recording["duration"]:
+        recording_duration = recording.get("duration")
+        if (
+            time_offset == 0
+            and recording_duration is not None
+            and pd.notna(recording_duration)
+            and time_dur == recording_duration
+        ):
             # we just read the full recording
             time_dur = 0
 
