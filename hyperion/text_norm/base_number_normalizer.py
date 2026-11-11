@@ -3,9 +3,13 @@
 import re
 import unicodedata
 from collections.abc import Callable
+from copy import copy, deepcopy
 from functools import wraps
+from inspect import Parameter, signature
 
 import regex
+
+from .normalization_diagnostics import record_event
 
 _CURRENCY_SYMBOL_PATTERN = r"\p{Sc}"
 # CLDR's regular currency identifiers are used here only to recognize and
@@ -33,6 +37,31 @@ _UNSUPPORTED_NUMBER_BODY_PATTERN = (
     r"\uFF0C\uFF0E\uFF0D\uFF0F\uFF1A-]\d+)|"
     r"(?:[ \u00a0\u2009\u202f\u3000\u066c\uFF0C]\d{3}))*|"
     r"[.\uFE52\uFF0E]\d+)"
+)
+
+_UNSUPPORTED_RANGE_CANDIDATE_PATTERN = regex.compile(
+    r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/])"
+    r"[+\-−]?(?:\p{Nd}{1,3}(?:[., \u00a0\u202f]\p{Nd}{3})+|\p{Nd}+)"
+    r"(?:[.,٫]\p{Nd}+)?[ \t]*[-‐‑‒–—―][ \t]*"
+    r"[+\-−]?(?:\p{Nd}{1,3}(?:[., \u00a0\u202f]\p{Nd}{3})+|\p{Nd}+)"
+    r"(?:[.,٫]\p{Nd}+)?"
+    r"(?:[ \t]*(?:%|‰|٪|؉|؊|％|°[cCfF]|(?i:mg|kg|km|m)))?"
+    r"(?:[\p{L}\p{M}\p{N}_-]+|[.,:/]\p{Nd}[\p{Nd}.,:/+\-−]*)?"
+    r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,:/+\-−]\p{Nd})"
+)
+_UNSUPPORTED_MEASUREMENT_CANDIDATE_PATTERN = regex.compile(
+    r"(?<![\p{L}\p{M}\p{N}\p{Pc}\p{Sc}.,:/+\-−])"
+    r"[+\-−]?\p{Nd}+(?:[.,٫٬:/+\-−]\p{Nd}+|[ \u00a0\u202f]\p{Nd}{3})*"
+    r"[ \t]*(?:(?:°[cCfF]|(?i:mg|kg|km))[\p{L}\p{M}\p{N}_/-]*|"
+    r"(?i:m)(?:/(?:s|sec|second|秒))?)"
+    r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+    r"(?![.,]\p{Nd})"
+)
+_UNSUPPORTED_MIXED_FRACTION_CANDIDATE_PATTERN = regex.compile(
+    r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+    r"[+\-−]?\p{Nd}+[ \u00a0\u202f]+[+\-−]?\p{Nd}+[/⁄][+\-−]?\p{Nd}+"
+    r"(?:[/⁄][+\-−]?\p{Nd}+)*(?:[ \t]*\p{Sc}|[\p{L}\p{M}_-]+)?"
+    r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
 )
 
 _EURO_AMOUNT_NUMBER_PATTERN = (
@@ -78,9 +107,29 @@ _SCIENTIFIC_CANDIDATE_PATTERN = regex.compile(
     r"(?:[eE][+\-−]?(?:\p{Nd}+(?:[.,\u066b]\p{Nd}+)?|)|"
     r"\s*[xX×*·⋅]\s*(?:10|\p{Nd}{2})(?:\^|\*\*)"
     r"[+\-−]?(?:\p{Nd}+(?:[.,\u066b]\p{Nd}+)?|))"
-    r"(?:[.,:/+\-−]\p{Nd}+)*"
+    r"(?:(?:[.,:/+\-−]\p{Nd}+)|(?:[eE][+\-−]?\p{Nd}+)|"
+    r"(?:\s*[xX×*·⋅]\s*(?:10|\p{Nd}{2})(?:\^|\*\*)[+\-−]?\p{Nd}+))*"
     rf"(?:\s*(?:[%\u066a\u0609\u060a\u2030\u2031\uFF05\uFE6A]|\p{{Sc}}|(?i:{_KNOWN_CURRENCY_IDENTIFIERS})))?"
     r"(?![\p{L}\p{M}\p{N}\p{Pc}](?![\uac00-\ud7a3]))"
+)
+_INVALID_NUMERIC_CANDIDATE_PATTERN = regex.compile(
+    rf"(?<![\p{{L}}\p{{M}}\p{{N}}\p{{Pc}}])(?:"
+    rf"[+\-−]{{2,}}\s*(?:(?i:{_KNOWN_CURRENCY_IDENTIFIERS})\s*)?"
+    r"\p{Nd}+(?:[.,]\p{Nd}+)?(?:[eE][+\-−]?\p{Nd}+)?|"
+    rf"[+\-−]\s*(?:{_CURRENCY_SYMBOL_PATTERN}|(?i:{_KNOWN_CURRENCY_IDENTIFIERS}))"
+    r"\s*[+\-−]\s*\p{Nd}+(?:[.,]\p{Nd}+)?|"
+    rf"(?:{_CURRENCY_SYMBOL_PATTERN}|(?i:{_KNOWN_CURRENCY_IDENTIFIERS}))"
+    r"\s*[+\-−]{2,}\s*\p{Nd}+(?:[.,]\p{Nd}+)?"
+    r"|[+\-−]?\p{Nd}+(?:[.,]\p{Nd}+)*[.,]{2,}\p{Nd}+"
+    r")(?![\p{L}\p{M}\p{N}\p{Pc}])"
+)
+_CURRENCY_MARKER = rf"(?:\p{{Sc}}|(?i:{_KNOWN_CURRENCY_IDENTIFIERS}|RMB))"
+_CURRENCY_PAIR_CANDIDATE_PATTERN = regex.compile(
+    rf"(?<![\p{{L}}\p{{M}}\p{{N}}\p{{Pc}}])(?P<prefix>{_CURRENCY_MARKER})"
+    r"\s*[+\-−]?\s*(?P<number>[+\-−]?"
+    r"(?:\p{Nd}+(?:[.,]\p{Nd}+)*)|[.,]\p{Nd}+)"
+    r"(?:[eE][+\-−]?\p{Nd}+)?\s*(?P<suffix>"
+    rf"{_CURRENCY_MARKER})(?![\p{{L}}\p{{M}}\p{{N}}\p{{Pc}}]|\s*[+\-−]?\p{{Nd}})"
 )
 
 
@@ -163,6 +212,9 @@ UNSUPPORTED_NUMBER_PATTERN = regex.compile(
     rf"(?:{_UNSUPPORTED_SCIENTIFIC_CURRENCY_CODE_PATTERN.pattern}|"
     rf"{_SCIENTIFIC_CANDIDATE_PATTERN.pattern}|"
     rf"{_UNSUPPORTED_CURRENCY_CODE_PATTERN}|{_SCIENTIFIC_NUMBER_PATTERN}|"
+    rf"{_UNSUPPORTED_RANGE_CANDIDATE_PATTERN.pattern}|"
+    rf"{_UNSUPPORTED_MEASUREMENT_CANDIDATE_PATTERN.pattern}|"
+    rf"{_UNSUPPORTED_MIXED_FRACTION_CANDIDATE_PATTERN.pattern}|"
     rf"{_UNSUPPORTED_NUMBER_EXPRESSION_PATTERN})"
 )
 
@@ -177,6 +229,116 @@ class _ProtectedNumbers(list[str]):
     def __init__(self) -> None:
         super().__init__()
         self.markers: list[str] = []
+
+
+def _extend_constructor_signature(
+    normalizer_class: type,
+    constructor: Callable,
+    policies: dict[str, tuple[object, set[object]]],
+) -> None:
+    """Expose policies on the class signature, preserving legacy __init__ introspection."""
+    try:
+        original_signature = signature(constructor)
+    except (TypeError, ValueError):
+        return
+    parameters = list(original_signature.parameters.values())
+    if parameters and parameters[0].name in {"self", "cls"}:
+        public_parameters = parameters[1:]
+    else:
+        public_parameters = parameters[:]
+    existing = {parameter.name for parameter in public_parameters}
+    additions = [
+        Parameter(name, Parameter.KEYWORD_ONLY, default=default)
+        for name, (default, _) in policies.items()
+        if name not in existing
+    ]
+    insert_at = next(
+        (
+            index
+            for index, parameter in enumerate(public_parameters)
+            if parameter.kind == Parameter.VAR_KEYWORD
+        ),
+        len(public_parameters),
+    )
+    public_parameters[insert_at:insert_at] = additions
+    normalizer_class.__signature__ = original_signature.replace(
+        parameters=public_parameters
+    )
+    legacy_parameters = [
+        parameter for parameter in parameters if parameter.name not in policies
+    ]
+    constructor.__signature__ = original_signature.replace(parameters=legacy_parameters)
+
+
+def _verbalize_isolated_digit_runs(text: str, normalizer: object) -> str:
+    """Read unstructured digit runs using the normalizer's own digit names.
+
+    Punctuation that can join structured numeric expressions, currency and
+    percent marks, and adjacent word characters are boundaries that prevent
+    partial conversion. Sentence-final punctuation remains outside the run.
+    """
+    candidate = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-−‐‑‒–—―%‰٪؉؊\p{Sc}"
+        r"٫٬．，：／＋－⁄∕×÷*·⋅^])"
+        r"(?P<digits>\p{Nd}+)"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-−‐‑‒–—―%‰٪؉؊\p{Sc}"
+        r"٫٬．，：／＋－⁄∕×÷*·⋅^])"
+    )
+    structured_patterns = (
+        "_DATE_CANDIDATE_PATTERN",
+        "_TIME_CANDIDATE_PATTERN",
+        "_FRACTION_CANDIDATE_PATTERN",
+        "_MIXED_FRACTION_CANDIDATE_PATTERN",
+        "_RANGE_CANDIDATE_PATTERN",
+        "_MEASUREMENT_CANDIDATE_PATTERN",
+    )
+    structured_spans = []
+    for pattern in (
+        _UNSUPPORTED_RANGE_CANDIDATE_PATTERN,
+        _UNSUPPORTED_MEASUREMENT_CANDIDATE_PATTERN,
+        _UNSUPPORTED_MIXED_FRACTION_CANDIDATE_PATTERN,
+    ):
+        structured_spans.extend(match.span() for match in pattern.finditer(text))
+    for pattern_name in structured_patterns:
+        pattern = getattr(type(normalizer), pattern_name, None)
+        if pattern is not None and hasattr(pattern, "finditer"):
+            structured_spans.extend(match.span() for match in pattern.finditer(text))
+    cardinal_normalizer = copy(normalizer)
+    cardinal_normalizer.digit_sequence_mode = "cardinal"
+
+    def replace(match: regex.Match[str]) -> str:
+        if any(
+            start <= match.start() and match.end() <= end
+            for start, end in structured_spans
+        ):
+            return match.group("digits")
+        words = []
+        for char in match.group("digits"):
+            digit = str(unicodedata.decimal(char))
+            word = cardinal_normalizer(digit)
+            if regex.search(r"\p{Nd}", word):
+                raise NotImplementedError(
+                    f"{type(normalizer).__name__} cannot render digit {digit} "
+                    "using its existing cardinal rules"
+                )
+            words.append(word)
+        replacement = " ".join(words)
+        language = type(normalizer).__name__.removesuffix(
+            "DigitsToWordsNumberNormalizer"
+        )
+        stage = f"{language.lower()}_digits_to_words"
+        record_event(
+            "numeric_expression_normalized",
+            stage,
+            "digit_sequence",
+            match.group("digits"),
+            replacement,
+            None,
+            "Read an isolated digit run with the language's existing digit names.",
+        )
+        return replacement
+
+    return candidate.sub(replace, text)
 
 
 class BaseNumberNormalizer:
@@ -287,6 +449,72 @@ class BaseNumberNormalizer:
         return _SCIENTIFIC_CANDIDATE_PATTERN.sub(shield, text), protected
 
     @staticmethod
+    def protect_invalid_numeric_candidates(text: str) -> tuple[str, list[str]]:
+        """Shield malformed numeric expressions before partial conversion.
+
+        Args:
+            text: Text that may contain conflicting signs or repeated decimal
+                separators around a number.
+
+        Returns:
+            Text with malformed signed expressions replaced by protected markers,
+            and the corresponding original expressions.
+        """
+        protected = _ProtectedNumbers()
+
+        def shield(match: regex.Match[str]) -> str:
+            marker = BaseNumberNormalizer._new_protection_marker(
+                text, protected.markers
+            )
+            protected.append(match.group())
+            protected.markers.append(marker)
+            return marker
+
+        return _INVALID_NUMERIC_CANDIDATE_PATTERN.sub(shield, text), protected
+
+    @staticmethod
+    def protect_conflicting_currency_markers(text: str) -> tuple[str, list[str]]:
+        """Preserve amounts marked with two different currencies.
+
+        Args:
+            text: Text that may contain a numeric amount between currency markers.
+
+        Returns:
+            Text with amounts carrying conflicting currency markers protected,
+            and the original expressions.
+        """
+        protected = _ProtectedNumbers()
+
+        def shield_conflicts(match: regex.Match[str]) -> str:
+            if regex.search(r"\p{Nd}\s*$", text[: match.start("prefix")]):
+                # The first marker may be the suffix of a preceding amount
+                # and a prefix for the next one (``1 NPR 2 BTN``).
+                return match.group()
+            prefix = match.group("prefix")
+            suffix = match.group("suffix")
+            prefix_is_symbol = unicodedata.category(prefix[0]) == "Sc"
+            suffix_is_symbol = unicodedata.category(suffix[0]) == "Sc"
+            if prefix_is_symbol != suffix_is_symbol:
+                return match.group()
+            if prefix_is_symbol:
+                conflicts = prefix != suffix
+            else:
+                aliases = {"CNY": "CNY", "RMB": "CNY"}
+                conflicts = aliases.get(prefix.upper(), prefix.upper()) != aliases.get(
+                    suffix.upper(), suffix.upper()
+                )
+            if not conflicts:
+                return match.group()
+            marker = BaseNumberNormalizer._new_protection_marker(
+                text, protected.markers
+            )
+            protected.append(match.group())
+            protected.markers.append(marker)
+            return marker
+
+        return _CURRENCY_PAIR_CANDIDATE_PATTERN.sub(shield_conflicts, text), protected
+
+    @staticmethod
     def _new_protection_marker(text: str, existing: list[str]) -> str:
         """Return an unused private-use character for a protected expression."""
         occupied = set(text) | set(existing)
@@ -350,6 +578,52 @@ class BaseNumberNormalizer:
             return replace(match)
 
         return _SCIENTIFIC_LITERAL_PATTERN.sub(replace_standalone, text)
+
+    @staticmethod
+    def _replace_scientific_percent_expressions(
+        text: str,
+        is_supported: Callable[[str], bool],
+        render_scientific: Callable[[str], str],
+        percent_words: str,
+    ) -> str:
+        """Compose validated scientific readings with a language's percent term.
+
+        The shared pattern recognizes the written expression boundary. The
+        caller validates locale-specific decimal syntax and supplies both the
+        scientific renderer and the target-language percentage phrase.
+
+        Args:
+            text: Source text containing numeric expressions.
+            is_supported: Predicate validating the complete numeric token,
+                including its percent sign.
+            render_scientific: Target-language renderer for the captured
+                scientific number, without a percent sign.
+            percent_words: Target-language percentage phrase, including any
+                required leading whitespace.
+
+        Returns:
+            Text with supported scientific percentages rendered and other
+            expressions preserved.
+        """
+
+        def replace(match: regex.Match[str]) -> str:
+            before = text[: match.start()]
+            after = text[match.end() :]
+            currency_prefix = regex.search(
+                rf"(?i)(?<![\p{{L}}\p{{M}}\p{{N}}\p{{Pc}}])"
+                rf"(?:{_KNOWN_CURRENCY_IDENTIFIERS})\s*$",
+                before,
+            ) or regex.search(r"\p{Sc}\s*$", before)
+            currency_suffix = regex.match(
+                rf"(?i)\s*(?:{_KNOWN_CURRENCY_IDENTIFIERS})"
+                r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
+                after,
+            ) or regex.match(r"\s*\p{Sc}", after)
+            if currency_prefix or currency_suffix or not is_supported(match.group()):
+                return match.group()
+            return f"{render_scientific(match.group('number'))}{percent_words}"
+
+        return _SCIENTIFIC_PERCENT_PATTERN.sub(replace, text)
 
     _STANDALONE_CARDINAL_PATTERN = regex.compile(
         r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-])\d+"
@@ -607,7 +881,7 @@ class BaseNumberNormalizer:
             rf"\uFE50\uFE52\uFE55\uFE63\uFF0C\uFF0E\uFF0D\uFF0F\uFF1A"
             rf"\p{{Sc}}\p{{Sm}}])"
             rf"(?P<sign>{sign_pattern})(?P<integer>(?:{grouped_integer}|\d+))"
-            rf"(?:{decimal}(?P<fraction>\d+))?"
+            rf"(?:(?P<decimal>{decimal})(?P<fraction>\d+))?"
             rf"(?:[ \u00a0\u202f]*(?P<percent>[%％]))?"
             rf"(?![\p{{L}}\p{{M}}\p{{N}}\p{{Pc}}:/+\-−\u066b\u066c"
             rf"\uFE50\uFE52\uFE55\uFE63\uFF0C\uFF0E\uFF0D\uFF0F\uFF1A"
@@ -637,7 +911,14 @@ class BaseNumberNormalizer:
             return False
         integer = match.group("integer")
         fraction = match.group("fraction")
+        decimal_mark = match.group("decimal")
         group_chars = "".join(dict.fromkeys(grouping_separators))
+        if decimal_mark is not None and decimal_mark in group_chars:
+            # A locale may use a mark for grouping or for decimals, but a
+            # single token cannot safely use the same mark for both roles.
+            # For example, ``1.234.56`` must not be read as grouped 1,234.56.
+            if decimal_mark in integer:
+                return False
         if (
             ambiguous_single_grouping_separator
             and fraction is None
@@ -1013,6 +1294,17 @@ class BaseNumberNormalizer:
             if chr(code) not in occupied
         )
 
+        def protect_token(token: str) -> str:
+            try:
+                marker = next(available)
+            except StopIteration as error:
+                raise ValueError(
+                    "no unused private-use characters remain for number protection"
+                ) from error
+            originals.append(token)
+            originals.markers.append(marker)
+            return marker
+
         def shield(match: regex.Match[str]) -> str:
             token = match.group(0)
             # Ordinary spaces commonly separate successive spoken cardinals
@@ -1022,6 +1314,15 @@ class BaseNumberNormalizer:
             # separators and are protected when that grouped form is invalid.
             ordinary_spaced_sequence = regex.fullmatch(r"\p{Nd}+(?: \p{Nd}+)+", token)
             if token.isdigit():
+                # Zero-padded runs can be identifiers, codes, or phone-number
+                # fragments. Keep them intact instead of treating them as
+                # ordinary cardinal integers.
+                if (
+                    len(token) > 1
+                    and unicodedata.category(token[0]) == "Nd"
+                    and unicodedata.decimal(token[0]) == 0
+                ):
+                    return protect_token(token)
                 return token
             if (
                 ordinary_spaced_sequence is not None
@@ -1038,15 +1339,7 @@ class BaseNumberNormalizer:
                     )
                     if is_supported:
                         return token
-                try:
-                    marker = next(available)
-                except StopIteration as error:
-                    raise ValueError(
-                        "no unused private-use characters remain for number protection"
-                    ) from error
-                originals.append(token)
-                originals.markers.append(marker)
-                return marker
+                return protect_token(token)
             if ordinary_spaced_sequence is not None:
                 return token
             if supported_pattern is not None:
@@ -1057,15 +1350,7 @@ class BaseNumberNormalizer:
                 )
                 if is_supported:
                     return token
-            try:
-                marker = next(available)
-            except StopIteration as error:
-                raise ValueError(
-                    "no unused private-use characters remain for number protection"
-                ) from error
-            originals.append(token)
-            originals.markers.append(marker)
-            return marker
+            return protect_token(token)
 
         pattern = UNSUPPORTED_NUMBER_PATTERN
         if additional_pattern is not None:
@@ -1111,7 +1396,99 @@ class WordToDigitsNumberNormalizer(BaseNumberNormalizer):
 
     Attributes:
         max_value: Largest cardinal integer supported, if the range is bounded.
+        currency_ambiguity_policy: ``legacy`` preserves existing currency
+            parsing; ``conservative`` is accepted only by implementations that
+            validate currency-versus-measurement ambiguity.
     """
+
+    _COMMON_WORD_TO_DIGITS_POLICIES = {
+        "currency_ambiguity_policy": ("legacy", {"legacy", "conservative"}),
+    }
+
+    def __init__(self, *, currency_ambiguity_policy: str = "legacy") -> None:
+        if currency_ambiguity_policy not in {"legacy", "conservative"}:
+            raise ValueError(
+                "currency_ambiguity_policy must be 'legacy' or 'conservative'"
+            )
+        self.currency_ambiguity_policy = currency_ambiguity_policy
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        """Expose common word-to-digit policies without changing old constructors.
+
+        Concrete language classes have historically implemented constructors
+        independently. This adapter consumes the new keyword-only policies,
+        preserves every existing positional argument, and stores validated
+        values on the instance. Language implementations can then opt into a
+        policy without forcing unrelated languages to change their APIs.
+        """
+        super().__init_subclass__(**kwargs)
+        if cls.__module__.endswith("english_number_normalizers"):
+            return
+        original_init = cls.__dict__.get("__init__", cls.__init__)
+        if not getattr(original_init, "_common_policy_adapter", False):
+
+            @wraps(original_init)
+            def init_with_common_policies(self, *args, **init_kwargs):
+                policies = {}
+                for name, (
+                    default,
+                    choices,
+                ) in self._COMMON_WORD_TO_DIGITS_POLICIES.items():
+                    value = init_kwargs.pop(name, default)
+                    if value not in choices:
+                        raise ValueError(f"{name} must be one of {sorted(choices)}")
+                    policies[name] = value
+                original_init(self, *args, **init_kwargs)
+                for name, value in policies.items():
+                    setattr(self, name, value)
+
+            init_with_common_policies._common_policy_adapter = True
+            _extend_constructor_signature(
+                cls,
+                init_with_common_policies,
+                cls._COMMON_WORD_TO_DIGITS_POLICIES,
+            )
+            cls.__init__ = init_with_common_policies
+
+        original_call = cls.__dict__.get("__call__")
+        if original_call is None or getattr(
+            original_call, "_ambiguity_policy_guard", False
+        ):
+            return
+
+        @wraps(original_call)
+        def call_with_ambiguity_policy(self, text: str) -> str:
+            if getattr(
+                self, "currency_ambiguity_policy", "legacy"
+            ) == "conservative" and not getattr(
+                self, "_supports_conservative_currency_ambiguity", False
+            ):
+                raise NotImplementedError(
+                    f"{type(self).__name__} does not implement conservative "
+                    "currency-versus-measurement disambiguation"
+                )
+            return original_call(self, text)
+
+        call_with_ambiguity_policy._ambiguity_policy_guard = True
+        cls.__call__ = call_with_ambiguity_policy
+
+    def canonicalize_number_words(self, text: str) -> str:
+        """Canonicalize supported number-word variants when implemented.
+
+        This explicit operation is kept separate from ordinary conversion.
+        Concrete language classes must override it when they have a validated
+        canonical renderer; the base method fails clearly rather than silently
+        returning text that was not canonicalized.
+
+        Args:
+            text: Text containing number words.
+
+        Raises:
+            NotImplementedError: When the language has no canonicalizer yet.
+        """
+        raise NotImplementedError(
+            f"{type(self).__name__} does not implement number-word canonicalization"
+        )
 
     def __call__(self, text: str) -> str:
         """Convert supported number words to digits.
@@ -1130,7 +1507,59 @@ class DigitsToWordsNumberNormalizer(BaseNumberNormalizer):
 
     Attributes:
         max_value: Largest cardinal integer supported, if the range is bounded.
+        measurement_mode: ``preserve`` or ``verbalize``.
+        range_mode: ``preserve`` or the language's configured range reading.
+        date_order: Input date interpretation, or ``None`` when unspecified.
+        time_mode: ``preserve``, ``12_hour``, or ``24_hour``.
+        fraction_mode: ``preserve`` or ``common``.
+        year_mode: ``preserve`` or ``contextual``.
+        digit_sequence_mode: ``cardinal`` or ``digits``.
+        lowercase_generated_units: Whether generated lexical unit names use
+            lowercase where appropriate.
     """
+
+    _COMMON_DIGITS_TO_WORDS_POLICIES = {
+        "measurement_mode": ("preserve", {"preserve", "verbalize"}),
+        "range_mode": ("preserve", {"preserve", "to"}),
+        "date_order": (None, {None, "YMD", "MDY", "DMY"}),
+        "time_mode": ("preserve", {"preserve", "12_hour", "24_hour"}),
+        "fraction_mode": ("preserve", {"preserve", "common"}),
+        "year_mode": ("preserve", {"preserve", "contextual"}),
+        "digit_sequence_mode": ("cardinal", {"cardinal", "digits"}),
+        "lowercase_generated_units": (False, {True, False}),
+    }
+
+    # A language class opts in only after implementing the corresponding
+    # language-specific renderer. Defaults make enabled options fail clearly.
+    _implemented_structured_modes: frozenset[str] = frozenset()
+
+    def __init__(
+        self,
+        *,
+        measurement_mode: str = "preserve",
+        range_mode: str = "preserve",
+        date_order: str | None = None,
+        time_mode: str = "preserve",
+        fraction_mode: str = "preserve",
+        year_mode: str = "preserve",
+        digit_sequence_mode: str = "cardinal",
+        lowercase_generated_units: bool = False,
+    ) -> None:
+        policies = {
+            "measurement_mode": measurement_mode,
+            "range_mode": range_mode,
+            "date_order": date_order,
+            "time_mode": time_mode,
+            "fraction_mode": fraction_mode,
+            "year_mode": year_mode,
+            "digit_sequence_mode": digit_sequence_mode,
+            "lowercase_generated_units": lowercase_generated_units,
+        }
+        for name, value in policies.items():
+            default, choices = self._COMMON_DIGITS_TO_WORDS_POLICIES[name]
+            if value not in choices:
+                raise ValueError(f"{name} must be one of {sorted(map(str, choices))}")
+            setattr(self, name, value)
 
     def __init_subclass__(cls, **kwargs) -> None:
         """Preserve currency arithmetic before language-specific conversion.
@@ -1141,6 +1570,65 @@ class DigitsToWordsNumberNormalizer(BaseNumberNormalizer):
         an arithmetic expression such as ``EUR 1+2``.
         """
         super().__init_subclass__(**kwargs)
+        if not cls.__module__.endswith("english_number_normalizers"):
+            original_init = cls.__dict__.get("__init__", cls.__init__)
+            if not getattr(original_init, "_common_policy_adapter", False):
+
+                @wraps(original_init)
+                def init_with_common_policies(self, *args, **init_kwargs):
+                    policies = {}
+                    for name, (
+                        default,
+                        choices,
+                    ) in self._COMMON_DIGITS_TO_WORDS_POLICIES.items():
+                        value = init_kwargs.pop(name, default)
+                        if value not in choices:
+                            raise ValueError(
+                                f"{name} must be one of {sorted(map(str, choices))}"
+                            )
+                        policies[name] = value
+                    original_init(self, *args, **init_kwargs)
+                    for name, value in policies.items():
+                        setattr(self, name, value)
+
+                init_with_common_policies._common_policy_adapter = True
+                _extend_constructor_signature(
+                    cls,
+                    init_with_common_policies,
+                    cls._COMMON_DIGITS_TO_WORDS_POLICIES,
+                )
+                cls.__init__ = init_with_common_policies
+
+            original_policy_call = cls.__dict__.get("__call__")
+            if original_policy_call is not None and not getattr(
+                original_policy_call, "_structured_policy_guard", False
+            ):
+
+                @wraps(original_policy_call)
+                def call_with_policy_guard(self, text: str) -> str:
+                    for name, (
+                        default,
+                        _,
+                    ) in self._COMMON_DIGITS_TO_WORDS_POLICIES.items():
+                        value = getattr(self, name, default)
+                        mode_key = name if name != "date_order" else "date"
+                        if name == "digit_sequence_mode":
+                            continue
+                        if (
+                            value != default
+                            and mode_key not in self._implemented_structured_modes
+                        ):
+                            raise NotImplementedError(
+                                f"{type(self).__name__} does not implement "
+                                f"{name}={value!r}"
+                            )
+                    if getattr(self, "digit_sequence_mode", "cardinal") == "digits":
+                        text = _verbalize_isolated_digit_runs(text, self)
+                    return original_policy_call(self, text)
+
+                call_with_policy_guard._structured_policy_guard = True
+                cls.__call__ = call_with_policy_guard
+
         converter = cls.__dict__.get("__call__")
         if converter is None or getattr(converter, "_currency_arithmetic_guard", False):
             return
@@ -1150,6 +1638,18 @@ class DigitsToWordsNumberNormalizer(BaseNumberNormalizer):
             text, protected = BaseNumberNormalizer.protect_currency_arithmetic(
                 text,
                 rf"(?:{_KNOWN_CURRENCY_IDENTIFIERS}|{_CURRENCY_SYMBOL_PATTERN})",
+            )
+            text, conflicting_signs = (
+                BaseNumberNormalizer.protect_invalid_numeric_candidates(text)
+            )
+            protected = BaseNumberNormalizer.merge_protected_numbers(
+                protected, conflicting_signs
+            )
+            text, conflicting_currencies = (
+                BaseNumberNormalizer.protect_conflicting_currency_markers(text)
+            )
+            protected = BaseNumberNormalizer.merge_protected_numbers(
+                protected, conflicting_currencies
             )
             max_value = getattr(self, "max_value", None)
             if not isinstance(max_value, int):
@@ -1297,6 +1797,17 @@ class WordTokenToDigitsNumberNormalizer(WordToDigitsNumberNormalizer):
         if following in cls._unsupported_number_context_words:
             return False
         return True
+
+    def _preserve_conservative_currency_ambiguity(
+        self,
+        text: str,
+        matches: list[re.Match[str]],
+        words: list[str],
+        start: int,
+        end: int,
+    ) -> bool:
+        """Return whether a parsed span has an ambiguous currency/unit context."""
+        return False
 
     @classmethod
     def _previous_word_in_sentence(
@@ -1501,6 +2012,162 @@ class WordTokenToDigitsNumberNormalizer(WordToDigitsNumberNormalizer):
             following += 1
         return None
 
+    def _canonical_digits_to_words_renderer(self) -> DigitsToWordsNumberNormalizer:
+        """Build the paired renderer with settings shared by both directions."""
+        renderer_class = self.digits_to_words_normalizer_class
+        if renderer_class is None:
+            raise NotImplementedError(
+                f"{type(self).__name__} has no paired digits-to-words normalizer"
+            )
+        kwargs = {}
+        for name, parameter in signature(renderer_class).parameters.items():
+            if parameter.kind in {
+                Parameter.VAR_POSITIONAL,
+                Parameter.VAR_KEYWORD,
+            }:
+                continue
+            if hasattr(self, name):
+                kwargs[name] = deepcopy(getattr(self, name))
+            elif parameter.default is Parameter.empty:
+                raise NotImplementedError(
+                    f"{type(self).__name__} cannot preserve required renderer "
+                    f"setting {name!r} during number-word canonicalization"
+                )
+        return renderer_class(**kwargs)
+
+    def canonicalize_number_words(self, text: str) -> str:
+        """Render each validated number-word span in the paired canonical form.
+
+        The parser is the same language-specific grammar used by ordinary
+        word-to-digit conversion. Each parsed value is rendered independently
+        by its paired digit-to-word normalizer; surrounding text is never sent
+        through either converter.
+
+        Args:
+            text: Text containing number words and ordinary surrounding text.
+
+        Returns:
+            Text with supported numeric word spans rendered canonically.
+        """
+        renderer = self._canonical_digits_to_words_renderer()
+        matches = list(self._WORD_PATTERN.finditer(text))
+        words = [self._normalize_word(match.group()) for match in matches]
+        span_ends = [len(matches)] * len(matches)
+        for index in range(len(matches) - 2, -1, -1):
+            gap = text[matches[index].end() : matches[index + 1].start()]
+            span_ends[index] = (
+                span_ends[index + 1] if self._is_joinable_gap(gap) else index + 1
+            )
+
+        replacements = []
+        start = 0
+        while start < len(matches):
+            stop = span_ends[start]
+            parsed = self._parse_number_words(words[:stop], start)
+            if parsed is None:
+                start += 1
+                continue
+            value, end = parsed
+            if end <= start or end > stop:
+                raise ValueError(
+                    f"{type(self).__name__} returned an invalid token span"
+                )
+            if self._preserve_conservative_currency_ambiguity(
+                text, matches, words[:stop], start, end
+            ):
+                record_event(
+                    "ambiguous_expression_preserved",
+                    "non_english_word_canonicalization",
+                    "currency_measurement_ambiguity",
+                    " ".join(match.group() for match in matches[start:end]),
+                    reason="Preserved a number word with unresolved currency/unit meaning.",
+                )
+                start = end
+                continue
+            if not self._accept_number_span_in_text(
+                text, matches, words[:stop], start, end
+            ):
+                start = end
+                continue
+            if self._has_adjacent_unsupported_number_symbol(
+                text,
+                matches,
+                start,
+                end,
+                preserve_slash=self._preserve_slash_in_number_context,
+            ) or self._has_adjacent_numeric_character(
+                text,
+                matches[start].start(),
+                matches[end - 1].end(),
+            ):
+                start = end
+                continue
+            embedded_end = self._has_embedded_number_fragment(
+                text, matches, words, start, end, stop
+            )
+            if embedded_end is not None:
+                start = embedded_end
+                continue
+            if end - start > 1 and any(
+                words[index] in type(self)._zero_words for index in range(start, end)
+            ):
+                start = end
+                continue
+            if not self._is_valid_number_span(text, matches, start, end):
+                start = end
+                continue
+            if (
+                end < stop
+                and self._is_number_word(words[end])
+                and not self._is_number_boundary_in_text(
+                    text, matches, words, start, end
+                )
+            ):
+                start = end + 1
+                continue
+            if value < 0 or (self.max_value is not None and value > self.max_value):
+                start = end
+                continue
+            replace_start, replace_end = self._replacement_offsets(
+                text, matches, start, end
+            )
+            if (
+                replace_start < 0
+                or replace_start > matches[start].end()
+                or replace_end < matches[end - 1].end()
+                or replace_end > len(text)
+                or replace_start > replace_end
+            ):
+                raise ValueError(
+                    f"{type(self).__name__} returned invalid replacement offsets"
+                )
+            source = text[replace_start:replace_end]
+            canonical = renderer(str(value))
+            if regex.search(r"\p{Nd}", canonical):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "non_english_word_canonicalization",
+                    "canonical_renderer_unsupported_value",
+                    source,
+                    reason="The paired renderer did not verbalize the parsed value.",
+                )
+                start = end
+                continue
+            replacements.append((replace_start, replace_end, canonical))
+            record_event(
+                "numeric_expression_normalized",
+                "non_english_word_canonicalization",
+                "number_word_canonicalization",
+                source,
+                canonical,
+                reason="Canonicalized a parsed number-word span with its paired renderer.",
+            )
+            start = end
+
+        for begin, end, canonical in reversed(replacements):
+            text = text[:begin] + canonical + text[end:]
+        return text
+
     def __call__(self, text: str) -> str:
         """Replace recognized number-word spans and preserve surrounding text.
 
@@ -1541,7 +2208,9 @@ class WordTokenToDigitsNumberNormalizer(WordToDigitsNumberNormalizer):
             parsed = self._parse_number_words(span_words, start)
             if parsed is not None:
                 candidate_end = parsed[1]
-                if not self._accept_number_span_in_text(
+                if self._preserve_conservative_currency_ambiguity(
+                    text, matches, span_words, start, candidate_end
+                ) or not self._accept_number_span_in_text(
                     text, matches, span_words, start, candidate_end
                 ):
                     parsed = None
@@ -1742,4 +2411,104 @@ class CharacterToDigitsNumberNormalizer(WordToDigitsNumberNormalizer):
 
         for start, end, value in reversed(replacements):
             text = text[:start] + value + text[end:]
+        return text
+
+    def canonicalize_number_words(self, text: str) -> str:
+        """Canonicalize compact script numerals with the paired renderer.
+
+        Args:
+            text: Text containing compact number expressions.
+
+        Returns:
+            Text with validated number expressions rendered canonically.
+        """
+        renderer_class = self.digits_to_words_normalizer_class
+        if renderer_class is None:
+            raise NotImplementedError(
+                f"{type(self).__name__} has no paired digits-to-words normalizer"
+            )
+        kwargs = {}
+        for name, parameter in signature(renderer_class).parameters.items():
+            if parameter.kind in {
+                Parameter.VAR_POSITIONAL,
+                Parameter.VAR_KEYWORD,
+            }:
+                continue
+            if hasattr(self, name):
+                kwargs[name] = deepcopy(getattr(self, name))
+            elif parameter.default is Parameter.empty:
+                raise NotImplementedError(
+                    f"{type(self).__name__} cannot preserve required renderer "
+                    f"setting {name!r} during number-word canonicalization"
+                )
+        renderer = renderer_class(**kwargs)
+
+        replacements = []
+        position = 0
+        while position < len(text):
+            if not self._is_number_character(text[position]):
+                position += 1
+                continue
+            start = position
+            position += 1
+            while position < len(text):
+                if self._is_number_character(text[position]):
+                    position += 1
+                    continue
+                if self._is_number_joiner(text[position]) and position > start:
+                    joiner_end = position + 1
+                    while joiner_end < len(text) and self._is_number_joiner(
+                        text[joiner_end]
+                    ):
+                        joiner_end += 1
+                    if joiner_end < len(text) and self._is_number_character(
+                        text[joiner_end]
+                    ):
+                        position = joiner_end
+                        continue
+                break
+            end = position
+            value = self._parse_number_characters(text, start, end)
+            if value is None:
+                position = end
+                continue
+            if (
+                value < 0
+                or (self.max_value is not None and value > self.max_value)
+                or not self._is_valid_number_span(text, start, end)
+                or self._has_adjacent_numeric_character(text, start, end)
+                or self._has_adjacent_unsupported_number_symbol_at_offsets(
+                    text, start, end, preserve_slash=False
+                )
+            ):
+                record_event(
+                    "ambiguous_expression_preserved",
+                    "non_english_word_canonicalization",
+                    "unsupported_compact_numeric_context",
+                    text[start:end],
+                    reason="Preserved a compact numeral in unsupported context.",
+                )
+                continue
+            canonical = renderer(str(value))
+            if regex.search(r"\p{Nd}", canonical):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "non_english_word_canonicalization",
+                    "canonical_renderer_unsupported_value",
+                    text[start:end],
+                    reason="The paired renderer did not verbalize the parsed value.",
+                )
+                continue
+            replacements.append((start, end, canonical))
+            record_event(
+                "numeric_expression_normalized",
+                "non_english_word_canonicalization",
+                "number_word_canonicalization",
+                text[start:end],
+                canonical,
+                reason="Canonicalized a compact numeral with its paired renderer.",
+            )
+
+        for start, end, canonical in reversed(replacements):
+            text = text[:start] + canonical + text[end:]
         return text

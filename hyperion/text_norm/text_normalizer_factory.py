@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 import sys
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 import langcodes
@@ -46,6 +47,15 @@ class TextNormalizerFactory:
         dialect_detail: str | None = None,
         use_replacers: bool = True,
         remove_fillers: bool | None = None,
+        expand_contractions: bool = True,
+        expand_abbreviations: bool = True,
+        normalize_colloquialisms: bool = True,
+        canonicalize_word_forms: bool = True,
+        normalize_filler_spellings: bool = True,
+        normalize_spellings: bool = True,
+        contraction_expansion_mode: str = "legacy",
+        abbreviation_expansion_mode: str = "legacy",
+        annotation_replacements: Mapping[str, str] | None = None,
         **kwargs: Any,
     ) -> Any:
         """Create a normalizer for a language.
@@ -72,9 +82,32 @@ class TextNormalizerFactory:
                 when supported.
             use_replacers: Apply the English regex substitution dictionary.
                 Ignored for other languages.
+            expand_contractions: Expand English contractions; ignored for
+                other languages and when ``use_replacers`` is false.
+            expand_abbreviations: Expand English titles; ignored for other
+                languages and when ``use_replacers`` is false.
+            normalize_colloquialisms: Normalize English colloquial forms;
+                ignored for other languages and when ``use_replacers`` is false.
+            canonicalize_word_forms: Normalize common English word forms;
+                ignored for other languages and when ``use_replacers`` is false.
+            normalize_filler_spellings: Canonicalize English filler spellings;
+                ignored for other languages and when ``use_replacers`` is false.
+            normalize_spellings: Apply British-to-American spelling conversion;
+                ignored for other languages and independent of ``use_replacers``.
+            contraction_expansion_mode: English contraction rules, either
+                ``legacy`` or ``conservative``; ignored for other languages.
+                Conservative mode leaves ambiguous ``'s``/``'d`` forms intact.
+            abbreviation_expansion_mode: English abbreviation rules, either
+                ``legacy`` or ``conservative``; ignored for other languages.
+                Conservative mode expands dotted ``Mr.`` and ``Mrs.`` only
+                before a following name token.
             remove_fillers: Override filler removal. None keeps the selected
                 class's default: enabled for English and disabled in the base.
-            **kwargs: Options forwarded to the selected normalizer.
+            annotation_replacements: Literal annotation strings mapped to
+                canonical fragments; empty values remove matched annotations.
+            **kwargs: Options forwarded to the selected normalizer, including
+                shared cleanup options such as ``preserve_punctuation`` and
+                ``preserve_symbols``.
 
         Returns:
             An instance of the selected language-specific normalizer.
@@ -159,10 +192,20 @@ class TextNormalizerFactory:
         }:
             kwargs["currency_locale"] = dialect_value
 
-        if language_code == "eng":
-            kwargs["use_replacers"] = use_replacers
+        kwargs.update(
+            use_replacers=use_replacers,
+            expand_contractions=expand_contractions,
+            expand_abbreviations=expand_abbreviations,
+            normalize_colloquialisms=normalize_colloquialisms,
+            canonicalize_word_forms=canonicalize_word_forms,
+            normalize_filler_spellings=normalize_filler_spellings,
+            normalize_spellings=normalize_spellings,
+            contraction_expansion_mode=contraction_expansion_mode,
+            abbreviation_expansion_mode=abbreviation_expansion_mode,
+        )
         if remove_fillers is not None:
             kwargs["remove_fillers"] = remove_fillers
+        kwargs["annotation_replacements"] = annotation_replacements
         return normalizer_class(**kwargs)
 
     @staticmethod
@@ -210,6 +253,36 @@ class TextNormalizerFactory:
             help="Remove symbols",
         )
         parser.add_argument(
+            "--preserve-punctuation",
+            default="",
+            help=(
+                "Literal individual Unicode punctuation code points to retain "
+                "when removing punctuation; applies after Unicode normalization "
+                "and does not "
+                "undo earlier replacements, annotation removal, or number conversion"
+            ),
+        )
+        parser.add_argument(
+            "--preserve-symbols",
+            default="",
+            help=(
+                "Literal individual Unicode symbol code points to retain when "
+                "removing symbols; "
+                "applies after Unicode normalization and does not undo earlier "
+                "replacements, annotation removal, or number conversion"
+            ),
+        )
+        parser.add_argument(
+            "--annotation-replacements",
+            type=dict[str, str],
+            default=None,
+            help=(
+                "JSON/YAML mapping of literal, case-sensitive annotation strings "
+                "to canonical output; an empty value removes a match. Explicit "
+                "mappings take precedence over generic bracket/parenthesis removal."
+            ),
+        )
+        parser.add_argument(
             "--remove-diacritics",
             default=False,
             action=ActionYesNo,
@@ -246,7 +319,70 @@ class TextNormalizerFactory:
             "--use-replacers",
             default=True,
             action=ActionYesNo,
-            help="Apply English regex substitutions, including contraction expansion",
+            help="Master switch for English replacements (default: true)",
+        )
+        parser.add_argument(
+            "--expand-contractions",
+            default=True,
+            action=ActionYesNo,
+            help=(
+                "Expand forms such as can't (default: true; overridden by "
+                "--no_use-replacers)"
+            ),
+        )
+        parser.add_argument(
+            "--expand-abbreviations",
+            default=True,
+            action=ActionYesNo,
+            help="Expand titles such as Dr. (default: true; English only)",
+        )
+        parser.add_argument(
+            "--normalize-colloquialisms",
+            default=True,
+            action=ActionYesNo,
+            help="Normalize forms such as gonna (default: true; English only)",
+        )
+        parser.add_argument(
+            "--canonicalize-word-forms",
+            default=True,
+            action=ActionYesNo,
+            help="Canonicalize forms such as okay (default: true; English only)",
+        )
+        parser.add_argument(
+            "--normalize-filler-spellings",
+            default=True,
+            action=ActionYesNo,
+            help=(
+                "Map filler spellings such as umm to hmm (default: true; "
+                "independent of filler removal)"
+            ),
+        )
+        parser.add_argument(
+            "--normalize-spellings",
+            default=True,
+            action=ActionYesNo,
+            help=(
+                "Convert British spellings to US spellings (default: true; "
+                "independent of English replacements)"
+            ),
+        )
+        parser.add_argument(
+            "--contraction-expansion-mode",
+            default="legacy",
+            choices=["legacy", "conservative"],
+            help=(
+                "English contraction rule set; conservative preserves ambiguous "
+                "forms (default: legacy; used when expansion is enabled)"
+            ),
+        )
+        parser.add_argument(
+            "--abbreviation-expansion-mode",
+            default="legacy",
+            choices=["legacy", "conservative"],
+            help=(
+                "English abbreviation rule set; conservative expands dotted Mr./Mrs. "
+                "before a name (default: legacy; used when expansion is enabled)"
+            ),
         )
         parser.add_argument(
             "--remove-fillers",
@@ -265,6 +401,84 @@ class TextNormalizerFactory:
             default=True,
             action=ActionYesNo,
             help="Remove text in parentheses",
+        )
+        for option, default, help_text in (
+            (
+                "standardize-numbers-words-to-digits",
+                False,
+                "Convert recognized number words to digits",
+            ),
+            (
+                "standardize-numbers-digits-to-words",
+                True,
+                "Convert digits to spoken number words",
+            ),
+            (
+                "canonicalize-number-words",
+                False,
+                "Canonicalize recognized spoken numbers",
+            ),
+            (
+                "contraction-spacing",
+                True,
+                "Repair supported language-specific contraction spacing",
+            ),
+            ("protect-urls", False, "Protect URL spans"),
+            ("protect-emails", False, "Protect email spans"),
+            ("protect-versions", False, "Protect dotted version identifiers"),
+            (
+                "lowercase-generated-units",
+                True,
+                "Lowercase generated number units when appropriate",
+            ),
+        ):
+            parser.add_argument(
+                "--" + option,
+                default=default,
+                action=ActionYesNo,
+                help=help_text,
+            )
+        parser.add_argument("--protected-literals", default=[], type=list[str])
+        parser.add_argument(
+            "--whitespace-policy",
+            default="collapse",
+            choices=["collapse", "preserve_lines", "preserve_paragraphs"],
+        )
+        parser.add_argument(
+            "--invisible-character-policy",
+            default="preserve",
+            choices=["preserve", "normalize", "remove"],
+        )
+        parser.add_argument(
+            "--markup-policy", default="plain", choices=["plain", "preserve", "reject"]
+        )
+        parser.add_argument(
+            "--measurement-mode", default="preserve", choices=["preserve", "verbalize"]
+        )
+        parser.add_argument(
+            "--currency-ambiguity-policy",
+            default="legacy",
+            choices=["legacy", "conservative"],
+        )
+        parser.add_argument(
+            "--range-mode", default="preserve", choices=["preserve", "to"]
+        )
+        parser.add_argument(
+            "--date-order", default="none", choices=["none", "YMD", "MDY", "DMY"]
+        )
+        parser.add_argument(
+            "--time-mode",
+            default="preserve",
+            choices=["preserve", "12_hour", "24_hour"],
+        )
+        parser.add_argument(
+            "--fraction-mode", default="preserve", choices=["preserve", "common"]
+        )
+        parser.add_argument(
+            "--year-mode", default="preserve", choices=["preserve", "contextual"]
+        )
+        parser.add_argument(
+            "--digit-sequence-mode", default="cardinal", choices=["cardinal", "digits"]
         )
 
         if prefix is not None:

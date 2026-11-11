@@ -42,6 +42,22 @@ def _explicit_word_parser_modules() -> list[str]:
 
 _EXPLICIT_MODULES = _explicit_word_parser_modules()
 _CUSTOM_MODULES = sorted(set(_MODULES) - set(_EXPLICIT_MODULES))
+
+
+def _get_digits_to_words_normalizer(text_normalizer):
+    """Return the configured digit-to-words converter from a text normalizer."""
+    normalizer = getattr(text_normalizer, "digits_to_words_number_normalizer", None)
+    if normalizer is None:
+        normalizer = getattr(text_normalizer, "number_normalizer", None)
+    return getattr(normalizer, "_normalizer", normalizer)
+
+
+def _get_words_to_digits_normalizer(text_normalizer):
+    """Return the configured words-to-digits converter from a text normalizer."""
+    normalizer = getattr(text_normalizer, "forward_number_normalizer", None)
+    return getattr(normalizer, "_normalizer", normalizer)
+
+
 _VALUES = (
     0,
     1,
@@ -157,20 +173,10 @@ def test_documented_whisper_number_normalizer_inventory_matches_factory() -> Non
     assert set(documented) == expected_codes
     for code, (forward_name, reverse_name) in documented.items():
         text_normalizer = TextNormalizerFactory.create(code)
-        digits_to_words_normalizer = getattr(
-            text_normalizer,
-            "standardize_numbers_rev",
-            getattr(
-                text_normalizer,
-                "standardize_numbers",
-                getattr(text_normalizer, "number_normalizer", None),
-            ),
-        )
+        digits_to_words_normalizer = _get_digits_to_words_normalizer(text_normalizer)
         assert type(digits_to_words_normalizer).__name__ == reverse_name, code
         if code != "en":
-            forward_normalizer = getattr(
-                text_normalizer, "forward_number_normalizer", None
-            )
+            forward_normalizer = _get_words_to_digits_normalizer(text_normalizer)
             assert type(forward_normalizer).__name__ == forward_name, code
             text_normalizer.forward_number_normalizer = ForwardParserProbe()
             assert text_normalizer("input") == "forwardprobe", code
@@ -207,6 +213,61 @@ def test_documented_whisper_number_normalizer_inventory_matches_factory() -> Non
                 code,
                 "forward coverage beyond reverse range must be documented",
             )
+
+
+def test_registered_digits_to_words_normalizers_preserve_zero_padded_sequences() -> (
+    None
+):
+    """A zero-padded token may be an identifier, not a cardinal number."""
+    from hyperion.text_norm import TextNormalizerFactory
+
+    for code in TextNormalizerFactory.normalizers:
+        text_normalizer = TextNormalizerFactory.create(code)
+        digits_to_words_normalizer = _get_digits_to_words_normalizer(text_normalizer)
+        assert digits_to_words_normalizer("0007") == "0007", code
+
+    protected_text, protected = BaseNumberNormalizer.protect_unsupported_numbers("٠٠٠٧")
+    assert (
+        BaseNumberNormalizer.restore_protected_numbers(protected_text, protected)
+        == "٠٠٠٧"
+    )
+
+
+def test_registered_digits_to_words_normalizers_preserve_malformed_numeric_tokens() -> (
+    None
+):
+    """Malformed decimals and common non-cardinal tokens must remain atomic."""
+    from hyperion.text_norm import TextNormalizerFactory
+
+    unsupported = (
+        "1.2.3",  # malformed decimal/version-like token
+        "1,2,3",  # malformed grouped/decimal token
+        "1..2",  # repeated decimal punctuation
+        "1,,2",  # repeated decimal punctuation
+        "1.2..3",  # repeated punctuation after a valid-looking decimal
+        "1e+",  # malformed scientific notation
+        "1×10^3e4",  # chained scientific notation with a valid-looking suffix
+        "1e2e3",  # repeated exponent markers
+        "1×10^2×10^3",  # chained multiplication/exponent expressions
+        "1e2×10^3",  # mixed scientific notation forms
+        "2024-07-03",  # date
+        "10:30",  # time
+        "1/2",  # fraction
+        "1-2",  # range
+        "--1",  # conflicting unary signs
+        "+-1",  # conflicting unary signs
+        "-+1",  # conflicting unary signs
+        "+USD -1",  # conflicting signs around an explicit currency code
+        "USD +-1",  # conflicting signs after a currency code
+        "$+-1",  # conflicting signs after a currency symbol
+        "USD 1 EUR",  # conflicting explicit currency codes
+        "$1€",  # conflicting currency symbols
+    )
+    for code in TextNormalizerFactory.normalizers:
+        text_normalizer = TextNormalizerFactory.create(code)
+        digits_to_words_normalizer = _get_digits_to_words_normalizer(text_normalizer)
+        for token in unsupported:
+            assert digits_to_words_normalizer(token) == token, (code, token)
 
 
 def test_whisper_support_inventory_documents_scope_sources_and_limitations() -> None:

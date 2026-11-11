@@ -28,6 +28,7 @@ class GalicianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     """
 
     max_value = 999_999_999_999
+    _SCIENTIFIC_PERCENT_PATTERN = BaseNumberNormalizer._SCIENTIFIC_PERCENT_PATTERN
     _units_m = (
         "cero",
         "un",
@@ -116,6 +117,7 @@ class GalicianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             decimal_separator=",",
             grouping_separators=(".", " ", "\u00a0", "\u202f"),
         )
+        text = self._replace_scientific_percentages(text)
         text = BaseNumberNormalizer._replace_scientific_expressions(
             text, self._replace_scientific
         )
@@ -171,6 +173,8 @@ class GalicianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
                     and len(fraction) <= 18
                     and not (len(exponent) > 1 and exponent.startswith("0"))
                 )
+            if cls._is_supported_scientific_percent(token):
+                return True
             if not BaseNumberNormalizer._is_supported_decimal_percent_expression(
                 token,
                 max_value=cls.max_value,
@@ -209,14 +213,18 @@ class GalicianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
 
     def _replace_scientific(self, match):
         """Verbalize a scientific expression without evaluating its exponent."""
-        components = self._scientific_components(match.group())
+        return self._render_scientific_token(match.group())
+
+    def _render_scientific_token(self, token: str) -> str:
+        """Render one Galician scientific number without its percent marker."""
+        components = self._scientific_components(token)
         if components is None:
-            return match.group()
+            return token
         sign, integer, fraction, exponent_sign, exponent = components
         if (len(integer) > 1 and integer.startswith("0")) or (
             len(exponent) > 1 and exponent.startswith("0")
         ):
-            return match.group()
+            return token
 
         mantissa = integer + ("," + fraction if fraction else "")
         if sign:
@@ -237,6 +245,32 @@ class GalicianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         if exponent_sign in {"-", "−"}:
             exponent_words = "menos " + exponent_words
         return f"{mantissa_words} multiplicado por dez elevado a {exponent_words}"
+
+    def _replace_scientific_percentages(self, text: str) -> str:
+        """Append Galician ``por cento`` to supported scientific readings."""
+        return BaseNumberNormalizer._replace_scientific_percent_expressions(
+            text,
+            self._is_supported_scientific_percent,
+            self._render_scientific_token,
+            " por cento",
+        )
+
+    @classmethod
+    def _is_supported_scientific_percent(cls, token: str) -> bool:
+        """Validate supported Galician scientific percentages atomically."""
+        match = cls._SCIENTIFIC_PERCENT_PATTERN.fullmatch(token)
+        if match is None:
+            return False
+        components = cls._scientific_components(match.group("number"))
+        if components is None:
+            return False
+        sign, integer, fraction, _, exponent = components
+        return (
+            sign != "+"
+            and not (len(integer) > 1 and integer.startswith("0"))
+            and len(fraction) <= 18
+            and not (len(exponent) > 1 and exponent.startswith("0"))
+        )
 
     def _replace(self, match: re.Match[str]) -> str:
         value = int(match.group())

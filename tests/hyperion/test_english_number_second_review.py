@@ -59,7 +59,7 @@ from hyperion.text_norm.english_number_normalizers import (
 def test_forward_mixed_input_boundaries(text, expected):
     assert EnglishWordToDigitsNumberNormalizer()(text) == expected
     forward = EnglishTextNormalizer(
-        standardize_numbers=True, standardize_numbers_rev=False
+        standardize_numbers_words_to_digits=True, standardize_numbers_digits_to_words=False
     )
     assert forward(text) == expected
 
@@ -142,14 +142,14 @@ def test_ordinary_verbs_and_explicit_currency_codes(text, digits, words):
     assert EnglishWordToDigitsNumberNormalizer()(text) == digits
     assert EnglishDigitsToWordsNumberNormalizer()(text) == words
     forward = EnglishTextNormalizer(
-        standardize_numbers=True, standardize_numbers_rev=False
+        standardize_numbers_words_to_digits=True, standardize_numbers_digits_to_words=False
     )
     assert forward(text) == digits
     assert EnglishTextNormalizer()(text) == words
 
 
 def test_currency_code_case_preservation_respects_disabled_number_conversion():
-    normalize = EnglishTextNormalizer(standardize_numbers_rev=False)
+    normalize = EnglishTextNormalizer(standardize_numbers_digits_to_words=False)
     assert normalize("TRY 12") == "try 12"
     assert normalize("TRY AGAIN") == "try again"
     assert normalize("RUB1.5") == "rub1.5"

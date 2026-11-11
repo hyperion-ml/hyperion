@@ -32,7 +32,7 @@ from hyperion.text_norm.english_number_normalizers import (
 def test_unsupported_minor_units_are_not_partially_combined(text, expected):
     assert EnglishWordToDigitsNumberNormalizer()(text) == expected
     normalize = EnglishTextNormalizer(
-        standardize_numbers=True, standardize_numbers_rev=False
+        standardize_numbers_words_to_digits=True, standardize_numbers_digits_to_words=False
     )
     assert normalize(text) == expected
 

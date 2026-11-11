@@ -27,6 +27,7 @@ from .base_number_normalizer import (
     DigitsToWordsNumberNormalizer,
     WordToDigitsNumberNormalizer,
 )
+from .normalization_diagnostics import record_event
 
 
 class ThaiDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
@@ -765,4 +766,90 @@ class ThaiWordToDigitsNumberNormalizer(WordToDigitsNumberNormalizer):
 
         for start, end, value in reversed(replacements):
             text = text[:start] + value + text[end:]
+        return text
+
+    def canonicalize_number_words(self, text: str) -> str:
+        """Canonicalize bounded Thai number words with the paired renderer.
+
+        Args:
+            text: Thai text containing cardinal expressions.
+
+        Returns:
+            Text with supported Thai number words rendered canonically.
+        """
+        renderer = self.digits_to_words_normalizer_class()
+        replacements = []
+        position = 0
+        while position < len(text):
+            parsed = self._read_number(text, position)
+            if parsed is None:
+                if self._match(text, position, self._numeric_tokens) is not None:
+                    position = self._skip_numeric_run(text, position)
+                    continue
+                position += 1
+                continue
+            value, end = parsed
+            if end <= position:
+                raise ValueError("Thai number parser returned an invalid span")
+            if not self._safe_left_boundary(text, position):
+                position = end
+                continue
+            ordinal_prefix = text[:position].rstrip(" \t\u00a0")
+            if ordinal_prefix.endswith("ที่") or self._has_unsupported_prefix(
+                text, position
+            ):
+                position = end
+                continue
+            if self._has_unsupported_suffix(text, end):
+                record_event(
+                    "ambiguous_expression_preserved",
+                    "thai_word_canonicalization",
+                    "unsupported_number_suffix",
+                    text[position:end],
+                    reason="Preserved a Thai number word with an unsupported suffix.",
+                )
+                position = end
+                continue
+            context_end = end
+            counter = next(
+                (item for item in self._counters if text.startswith(item, end)), None
+            )
+            if counter is not None:
+                context_end += len(counter)
+                if self._has_unsupported_suffix(text, context_end):
+                    position = context_end
+                    continue
+            if BaseNumberNormalizer._has_adjacent_unsupported_number_symbol_at_offsets(
+                text, position, context_end, preserve_slash=False
+            ) or BaseNumberNormalizer._has_adjacent_numeric_character(
+                text, position, context_end
+            ):
+                position = end
+                continue
+            if not self._safe_right_boundary(text, end):
+                if any(text.startswith(token, end) for token in self._numeric_tokens):
+                    position = self._skip_numeric_run(text, end)
+                else:
+                    position += 1
+                continue
+            if value < 0 or value > self.max_value:
+                position = end
+                continue
+            canonical = renderer(str(value))
+            if regex.search(r"\p{Nd}", canonical):
+                position = end
+                continue
+            replacements.append((position, end, canonical))
+            record_event(
+                "numeric_expression_normalized",
+                "thai_word_canonicalization",
+                "number_word_canonicalization",
+                text[position:end],
+                canonical,
+                reason="Canonicalized a parsed Thai cardinal with its paired renderer.",
+            )
+            position = end
+
+        for start, end, canonical in reversed(replacements):
+            text = text[:start] + canonical + text[end:]
         return text

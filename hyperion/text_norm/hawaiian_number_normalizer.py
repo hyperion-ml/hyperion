@@ -47,6 +47,7 @@ class HawaiianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     """
 
     max_value = 999_999_999_999
+    _SCIENTIFIC_PERCENT_PATTERN = BaseNumberNormalizer._SCIENTIFIC_PERCENT_PATTERN
     _standalone = {
         0: "ʻole",
         1: "ʻekahi",
@@ -127,6 +128,7 @@ class HawaiianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         """
         text, protected = self.protect_unsupported_numbers(text)
         text = self._replace_positive_integers(text)
+        text = self._replace_scientific_percentages(text)
         text = BaseNumberNormalizer._replace_scientific_expressions(
             text, self._replace_scientific_expression
         )
@@ -168,6 +170,11 @@ class HawaiianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     @classmethod
     def _is_supported_numeric_expression(cls, token: str) -> bool:
         """Validate one Hawaiian decimal, percentage, or scientific token."""
+        scientific_percent = cls._SCIENTIFIC_PERCENT_PATTERN.fullmatch(token)
+        if scientific_percent is not None:
+            return cls._is_supported_numeric_expression(
+                scientific_percent.group("number")
+            )
         positive_integer = cls._POSITIVE_INTEGER_PATTERN.fullmatch(token)
         if positive_integer is not None:
             digits = "".join(
@@ -198,6 +205,15 @@ class HawaiianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             return False
         return True
 
+    def _replace_scientific_percentages(self, text: str) -> str:
+        """Append Hawaiian ``pākēneka`` to supported scientific readings."""
+        return BaseNumberNormalizer._replace_scientific_percent_expressions(
+            text,
+            self._is_supported_numeric_expression,
+            self._render_scientific_token,
+            " pākēneka",
+        )
+
     def _replace_positive_integers(self, text: str) -> str:
         """Render explicit positive integer signs with sourced Hawaiian wording."""
 
@@ -224,9 +240,13 @@ class HawaiianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
 
     def _replace_scientific_expression(self, match: regex.Match[str]) -> str:
         """Render a scientific literal using the sourced terms as a convention."""
-        parts = self._scientific_components(match.group())
-        if parts is None or not self._is_supported_numeric_expression(match.group()):
-            return match.group()
+        return self._render_scientific_token(match.group())
+
+    def _render_scientific_token(self, token: str) -> str:
+        """Render a supported scientific literal without evaluating it."""
+        parts = self._scientific_components(token)
+        if parts is None or not self._is_supported_numeric_expression(token):
+            return token
         sign, integer_digits, fraction_digits, exponent_sign, exponent_digits = parts
         mantissa = self._spell(int(integer_digits))
         if fraction_digits:

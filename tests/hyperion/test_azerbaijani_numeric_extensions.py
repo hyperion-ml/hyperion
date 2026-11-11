@@ -9,6 +9,12 @@ https://www.trims.edu.az/noduploads/book/quot-riyaziyyat-quot-fanni-uzra-6-ci-si
 
 The manat/qəpik relationship follows the Central Bank of Azerbaijan:
 https://www.cbar.az/page-73/questions-and-answers
+
+The Iranian rial's Azerbaijani name is listed by Azerbaijan's State Statistical
+Committee as ``İran rialı`` (IRR):
+https://www.azstat.gov.az/tesnifat/cedeveller/valyuta.jsp?parm=valyuta
+AZLEKS explains that Azerbaijani nouns after cardinal numerals remain singular:
+https://azleks.az/index.php/en/dictionary/mueyyen-miqdar-saylari
 """
 
 from hyperion.text_norm.azerbaijani_number_normalizer import (
@@ -45,6 +51,13 @@ def test_azerbaijani_manat_and_qepik_amounts() -> None:
     assert AzerbaijaniTextNormalizer()("Məbləğ: ₼2,50.") == (
         "məbləğ iki manat əlli qəpik"
     )
+
+
+def test_azerbaijani_whole_unit_iranian_rial_amounts() -> None:
+    normalize = AzerbaijaniDigitsToWordsNumberNormalizer()
+    assert normalize("IRR 1") == "bir İran rialı"
+    assert normalize("2 IRR") == "iki İran rialı"
+    assert normalize("−IRR 25") == "mənfi iyirmi beş İran rialı"
 
 
 def test_azerbaijani_unsupported_precision_and_currency_stay_unchanged() -> None:

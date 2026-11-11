@@ -5,6 +5,7 @@ Apache 2.0  (http://www.apache.org/licenses/LICENSE-2.0)
 
 import re
 from collections.abc import Callable
+from datetime import date
 from fractions import Fraction
 from typing import Iterator, List, Match, Optional, Union
 
@@ -16,9 +17,32 @@ from .base_number_normalizer import (
     DigitsToWordsNumberNormalizer,
     WordToDigitsNumberNormalizer,
 )
+from .normalization_diagnostics import record_event
 
 # English short scale: the largest supported reverse cardinal is 999 billion.
 _MAX_REVERSE_INTEGER = 999_999_999_999
+_MEASUREMENT_UNITS = {
+    "mg": ("milligram", "milligrams"),
+    "kg": ("kilogram", "kilograms"),
+    "km": ("kilometer", "kilometers"),
+    "m": ("meter", "meters"),
+    "°C": ("degree Celsius", "degrees Celsius"),
+    "°F": ("degree Fahrenheit", "degrees Fahrenheit"),
+}
+_MONTH_NAMES = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
 _MULTIPLIERS = {
     "hundred": 100,
     "thousand": 1_000,
@@ -182,15 +206,43 @@ _VALID_NUMERIC_LITERAL = re.compile(
     rf"|[+\-−]?{_DECIMAL_NUMBER}(?:%|{_CURRENCY_PATTERN})"
     rf"|(?:[+\-−]?{_CURRENCY_PATTERN}|{_CURRENCY_PATTERN}[+\-−]){_DECIMAL_NUMBER})"
 )
+_RANGE_NUMERIC_EXPRESSION = (
+    rf"[+\-−]?{_DECIMAL_NUMBER}[ \t]*[\-‐‑‒–—―][ \t]*"
+    rf"[+\-−]?{_DECIMAL_NUMBER}"
+    r"(?:[ \t]*(?:°[cCfF]|mg|kg|km|m))?"
+)
+_DATE_NUMERIC_EXPRESSION = (
+    r"(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}-\d{1,2}-\d{2,4}|"
+    r"\d{4}/\d{1,2}/\d{1,2}|\d{1,2}/\d{1,2}/\d{2,4})"
+)
+_TIME_NUMERIC_EXPRESSION = (
+    # The candidate grammar is deliberately wider than the supported HH:MM
+    # grammar: malformed seconds and offsets must never expose a digit fragment.
+    r"\d{1,2}:\d+(?::\d+)*(?:\.\d+)?"
+    r"(?:[ \t]*(?i:a\.?m\.?|p\.?m\.?))?"
+    r"(?:[ \t]*(?i:UTC|GMT|[ECMP][SD]T|CEST|CET|BST|IST|JST|Z)"
+    r"(?:[+\-]\d+(?::\d+)?)?|[+\-]\d+(?::\d+)?)?"
+)
+# Compound units are candidates for preservation, not supported verbalizations.
+_MEASUREMENT_UNIT_EXPRESSION = (
+    r"(?:°[cCfF]|mg|kg|km|m)(?:/[A-Za-z°][\w°]*(?:\^[+\-−]?\d+)?)*"
+)
 _NUMERIC_EXPRESSION = (
-    rf"(?<!\w)(?:\p{{Sc}}[ \t]+)?(?:[+\-−%]|\p{{Sc}}|{_CURRENCY_CODE_PATTERN})*"
-    r"(?:\d+(?:(?:[.,:/−-]+\d+)|(?:[ \u00a0]\d{3}))*|\.\d+)"
+    rf"(?<!\w)(?:{_DATE_NUMERIC_EXPRESSION}|{_TIME_NUMERIC_EXPRESSION}|"
+    rf"{_RANGE_NUMERIC_EXPRESSION}|[+\-−]?\d+[ \t]+\d+/\d+|"
+    rf"(?:\p{{Sc}}[ \t]+)?(?:[+\-−%]|\p{{Sc}}|{_CURRENCY_CODE_PATTERN})*"
+    r"(?:\d+(?:(?:[.,:/−\-‐‑‒–—―]+\d+)|(?:[ \u00a0]\d{3}))*|\.\d+)"
     r"(?:(?:[eE]|[ \t]*[×x*][ \t]*10(?:\^|\*\*))"
     r"[+\-−]*(?:\d+(?:[.,:/−-]+\d+)*)?)*"
     rf"(?:{_MAGNITUDE_PATTERN})?"
     rf"(?:st|nd|rd|th|s)?(?:%|\p{{Sc}}|{_CURRENCY_CODE_PATTERN})*"
     rf"(?:{_MAGNITUDE_PATTERN})?"
-    r"(?:[ \t]+\p{Sc}(?![ \t]*[+\-−]?(?:\d|\.\d)))?(?!\w)"
+    r"(?:[ \t]+\p{Sc}(?![ \t]*[+\-−]?(?:\d|\.\d)))?"
+    rf"(?:[ \t]*{_MEASUREMENT_UNIT_EXPRESSION})?"
+    r")"
+    # Keep malformed numeric identifiers atomic so character cleanup cannot
+    # erase their separators or let a later stage convert only one component.
+    r"(?:-[A-Za-z][\w-]*)?(?!\w|[.,:/−\-‐‑‒–—―]\d)"
 )
 _NUMERIC_EXPRESSION_PATTERN = regex.compile(_NUMERIC_EXPRESSION)
 # Preserve case-folded currency syntax during character cleanup without
@@ -202,6 +254,31 @@ _NUMERIC_SYNTAX_EXPRESSION_PATTERN = regex.compile(_numeric_syntax)
 _NUMBER_OR_BOUNDARY_PATTERN = regex.compile(
     rf"(?P<number>{_NUMERIC_EXPRESSION})|(?P<boundary>[\p{{P}}\p{{S}}])"
 )
+
+
+def _structured_numeric_kind(expression: str) -> str | None:
+    """Classify visible date, time, range, and fraction syntax for diagnostics."""
+    if re.search(r"-[A-Za-z][\w-]*$", expression):
+        return None
+    if re.fullmatch(r"[+\-−]?\d+[ \t]+\d+/\d+", expression):
+        return "fraction"
+    if re.fullmatch(r"\d{4}-\d{1,2}-\d{1,2}", expression):
+        return "date"
+    if re.fullmatch(r"\d{1,2}-\d{1,2}-\d{2,4}", expression):
+        return "date"
+    if re.search(r"\d[ \t]*[\-‐‑‒–—―][ \t]*[+\-−]?\d", expression):
+        return "range"
+    if re.search(r"\d:\d", expression):
+        return "time"
+    if re.search(r"\d/\d", expression):
+        if re.fullmatch(r"\d{4}/\d{1,2}/\d{1,2}", expression):
+            return "date"
+        if re.fullmatch(r"\d{1,2}/\d{1,2}/\d{2,4}", expression):
+            return "date"
+        return "fraction"
+    if re.search(rf"{_MEASUREMENT_UNIT_EXPRESSION}$", expression):
+        return "measurement"
+    return None
 
 
 class _EnglishNumberNormalizerCommonMixin(BaseNumberNormalizer):
@@ -335,6 +412,44 @@ class _EnglishNumberNormalizerCommonMixin(BaseNumberNormalizer):
         """
         for match in _NUMERIC_SYNTAX_EXPRESSION_PATTERN.finditer(text):
             yield match.span()
+
+    @staticmethod
+    def _map_structured_numeric_candidates(
+        text: str,
+        kind: str,
+        pattern: re.Pattern[str],
+        render: Callable[[re.Match[str]], str],
+    ) -> str:
+        """Parse only whole candidates, preserving unsupported enclosing syntax.
+
+        Args:
+            text: Transcript with numeric syntax intact.
+            kind: Structured expression type handled by this stage.
+            pattern: Strict grammar for supported forms of that type.
+            render: Conversion or validation of a complete strict match.
+
+        Returns:
+            Text with supported candidates converted exactly once.
+        """
+
+        def replace(match: regex.Match[str]) -> str:
+            expression = match.group()
+            if _structured_numeric_kind(expression) != kind:
+                return expression
+            parsed = pattern.fullmatch(expression)
+            if parsed is None:
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "english_digits_to_words",
+                    f"unsupported_{kind}",
+                    expression,
+                    None,
+                    reason=f"The complete {kind} expression does not match a supported reading grammar.",
+                )
+                return expression
+            return render(parsed)
+
+        return _NUMERIC_EXPRESSION_PATTERN.sub(replace, text)
 
     @staticmethod
     def _map_number_phrases(text: str, convert: Callable[[str], str]) -> str:
@@ -1120,11 +1235,15 @@ class _EnglishNumberNormalizerCommonMixin(BaseNumberNormalizer):
         )
         return self._normalize_currency_spacing(s)
 
-    def _number_phrase_pattern(self, ordinals: bool = False) -> str:
+    def _number_phrase_pattern(
+        self, ordinals: bool = False, *, hyphenated_cardinals: bool = False
+    ) -> str:
         """Build a bounded vocabulary pattern for supported number phrases.
 
         Args:
             ordinals: Include ordinal words and numeric ordinal suffixes.
+            hyphenated_cardinals: Recognize tens-unit cardinal compounds without
+                rewriting the source text before successful validation.
 
         Returns:
             Regex matching a sequence of numeric tokens, without other words.
@@ -1136,8 +1255,13 @@ class _EnglishNumberNormalizerCommonMixin(BaseNumberNormalizer):
             words |= self.ones_ordinal.keys() | self.tens_ordinal.keys()
             words |= self.multipliers_ordinal.keys()
         suffix = r"(?:st|nd|rd|th)?" if ordinals else ""
+        hyphenated = ""
+        if hyphenated_cardinals:
+            units = "|".join(word for word, value in self.ones.items() if value < 10)
+            hyphenated = rf"(?:{'|'.join(self.tens)})[-‐‑](?:{units})|"
         atom = (
             r"(?:"
+            + hyphenated
             + "|".join(re.escape(word) for word in sorted(words, key=len, reverse=True))
             + rf"|[+\-−]?{_DECIMAL_NUMBER}{suffix})"
         )
@@ -1417,9 +1541,22 @@ class _EnglishNumberNormalizerCommonMixin(BaseNumberNormalizer):
         s = self._normalize_currency_spacing(s)
         s = self._remove_commas_between_digits(s)
         s = self._normalize_magnitude_spacing(s)
+        s, protected_ambiguous = self._protect_ambiguous_currency_words(s)
         invalid = []
         for match in _NUMERIC_EXPRESSION_PATTERN.finditer(s):
             token = match.group()
+            structured_kind = _structured_numeric_kind(token)
+            if structured_kind is not None:
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "english_word_to_digits",
+                    f"unsupported_{structured_kind}",
+                    token,
+                    None,
+                    reason=f"{structured_kind.title()} expressions are preserved atomically because no explicit {structured_kind} reading convention is configured.",
+                )
+                invalid.append(match)
+                continue
             scientific = _SCIENTIFIC_PATTERN.fullmatch(token)
             if scientific is not None:
                 if self._scientific_parts(scientific) is not None:
@@ -1427,6 +1564,14 @@ class _EnglishNumberNormalizerCommonMixin(BaseNumberNormalizer):
             elif _VALID_NUMERIC_LITERAL.fullmatch(token):
                 continue
             invalid.append(match)
+            record_event(
+                "unsupported_numeric_expression_preserved",
+                "english_word_to_digits",
+                "unsupported_numeric_envelope",
+                token,
+                None,
+                reason="The numeric expression failed the normalizer's supported-literal validation.",
+            )
         if invalid:
             pieces = []
             start = 0
@@ -1434,7 +1579,10 @@ class _EnglishNumberNormalizerCommonMixin(BaseNumberNormalizer):
                 pieces.extend((self(s[start : match.start()]), match.group()))
                 start = match.end()
             pieces.append(self(s[start:]))
-            return "".join(pieces)
+            result = "".join(pieces)
+            for marker, original in protected_ambiguous.items():
+                result = result.replace(marker, original)
+            return result
         s = self._normalize_currency_spacing(s)
         unit_words = [word for word, value in self.ones.items() if value < 10]
         unit_words += [
@@ -1448,7 +1596,10 @@ class _EnglishNumberNormalizerCommonMixin(BaseNumberNormalizer):
         s = self._normalize_halves(s)
         s = self._normalize_scientific_words(s)
         s = self._normalize_currency_words(s)
-        return self._map_number_phrases(s, self._normalize_numbers)
+        s = self._map_number_phrases(s, self._normalize_numbers)
+        for marker, original in protected_ambiguous.items():
+            s = s.replace(marker, original)
+        return s
 
     def _normalize_numbers(self, s: str) -> str:
         """Convert a phrase without surrounding punctuation boundaries.
@@ -1474,13 +1625,29 @@ class _EnglishNumberNormalizerCommonMixin(BaseNumberNormalizer):
             sign = mantissa[:1] if mantissa[:1] in {"-", "+"} else ""
             result = mantissa.lstrip("+-") + "e" + str(int(exponent))
             return sign + (result + "%" if unit == "%" else unit + result)
-        if _SCIENTIFIC_CANDIDATE_PATTERN.fullmatch(s):
+        if (
+            _SCIENTIFIC_CANDIDATE_PATTERN.fullmatch(s)
+            and _structured_numeric_kind(s) is None
+        ):
             return s
         if (
             _NUMERIC_EXPRESSION_PATTERN.fullmatch(s)
             and re.search(r"[ \u00a0]\d", s)
-            and not _SCIENTIFIC_CANDIDATE_PATTERN.fullmatch(s)
+            and (
+                not _SCIENTIFIC_CANDIDATE_PATTERN.fullmatch(s)
+                or _structured_numeric_kind(s) is not None
+            )
         ):
+            structured_kind = _structured_numeric_kind(s)
+            if structured_kind is not None:
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "english_digits_to_words",
+                    f"unsupported_{structured_kind}",
+                    s,
+                    None,
+                    reason=f"{structured_kind.title()} expressions are preserved atomically because no explicit {structured_kind} reading convention is configured.",
+                )
             return s
         s = self.preprocess(s)
         s = " ".join(word for word in self.process_words(s.split()) if word is not None)
@@ -1492,7 +1659,103 @@ class _EnglishNumberNormalizerCommonMixin(BaseNumberNormalizer):
 class EnglishWordToDigitsNumberNormalizer(
     _EnglishNumberNormalizerCommonMixin, WordToDigitsNumberNormalizer
 ):
-    """Convert English number words and supported numeric expressions to digits."""
+    """Convert English number words and supported numeric expressions to digits.
+
+    ``currency_ambiguity_policy='conservative'`` preserves number phrases
+    followed by mass contexts such as ``two pounds of flour``. The legacy
+    policy retains the historical currency interpretation.
+    """
+
+    def __init__(self, currency_ambiguity_policy: str = "legacy") -> None:
+        super().__init__()
+        if currency_ambiguity_policy not in {"legacy", "conservative"}:
+            raise ValueError(
+                "currency_ambiguity_policy must be 'legacy' or 'conservative'"
+            )
+        self.currency_ambiguity_policy = currency_ambiguity_policy
+
+    def _protect_ambiguous_currency_words(
+        self, text: str
+    ) -> tuple[str, dict[str, str]]:
+        """Keep ambiguous currency/mass expressions intact in conservative mode."""
+        if self.currency_ambiguity_policy != "conservative":
+            return text, {}
+        phrase = self._number_phrase_pattern()
+        mass_units = r"pounds?|ounces?|stones?|tons?"
+        pattern = re.compile(
+            rf"(?<!\w)(?P<expression>{phrase}[ \t]+{mass_units})(?!\w)",
+            flags=re.IGNORECASE,
+        )
+        protected: dict[str, str] = {}
+        marker_codepoint = 0xF1000
+
+        def replace(match: re.Match[str]) -> str:
+            nonlocal marker_codepoint
+            while chr(marker_codepoint) in text:
+                marker_codepoint += 1
+            marker = chr(marker_codepoint)
+            marker_codepoint += 1
+            original = match.group("expression")
+            protected[marker] = original
+            record_event(
+                "ambiguous_expression_preserved",
+                "english_word_to_digits",
+                "currency_or_mass_context",
+                original,
+                original,
+                reason="A spoken unit word without an explicit currency marker is ambiguous between money and quantity.",
+            )
+            return marker
+
+        return pattern.sub(replace, text), protected
+
+    def canonicalize_number_words(self, text: str) -> str:
+        """Render recognized English cardinal phrases in one canonical form.
+
+        This opt-in helper recognizes the same supported phrase vocabulary as
+        the forward converter, parses each phrase to a numeric value, and
+        renders that value with the reverse converter. It handles conjunction
+        and hyphen variants plus ``zero``/``oh`` forms in recognized sequences.
+        It leaves unrecognized surrounding words and unsupported values intact.
+
+        Args:
+            text: Text containing possible cardinal number phrases.
+
+        Returns:
+            Text with successfully parsed cardinals rendered canonically.
+            Unsupported hyphenated values and ordinal compounds retain their
+            source spelling. Numeric words are recognized without case sensitivity.
+        """
+        pattern = regex.compile(
+            rf"(?<![\w\-‐‑])(?P<phrase>{self._number_phrase_pattern(hyphenated_cardinals=True)})(?![\w\-‐‑])",
+            flags=regex.IGNORECASE,
+        )
+        reverse = EnglishDigitsToWordsNumberNormalizer()
+
+        def canonicalize(match: re.Match[str]) -> str:
+            phrase = match.group("phrase")
+            if not re.search(r"[A-Za-z]", phrase):
+                return phrase
+            numeric = self._normalize_numbers(
+                re.sub(r"(?<=[A-Za-z])[-‐‑](?=[A-Za-z])", " ", phrase.lower())
+            )
+            if not _VALID_NUMERIC_LITERAL.fullmatch(numeric):
+                return phrase
+            canonical = reverse._normalize_numbers(numeric)
+            if re.search(r"\d", canonical):
+                return phrase
+            if canonical != phrase:
+                record_event(
+                    "numeric_words_canonicalized",
+                    "english_number_words",
+                    "equivalent_cardinal_expression",
+                    phrase,
+                    canonical,
+                    reason="A recognized English number phrase was parsed and rendered canonically.",
+                )
+            return canonical
+
+        return pattern.sub(canonicalize, text)
 
 
 class EnglishDigitsToWordsNumberNormalizer(
@@ -1550,6 +1813,36 @@ class EnglishDigitsToWordsNumberNormalizer(
         - Exact 100 and 1000 include "one", including inside decimals and
           scientific notation. Unknown currency symbols and malformed numeric
           tokens are preserved rather than partially verbalized.
+        - ``measurement_mode='verbalize'`` supports numeric quantities in
+          mg, kg, m, km, °C, and °F, using US ``meter`` spelling. The unit
+          names follow NIST SI references. Leading-point decimals and Unicode
+          minus signs are supported. Malformed grouped values and division-unit
+          constructions are preserved as complete quantities.
+        - ``range_mode='to'`` interprets supported dash-separated endpoints
+          as a range and says ``to``. The default preserves dashes, including
+          expressions that could instead be subtraction.
+        - ``date_order`` accepts YMD, MDY, or DMY input with four-digit years.
+          It validates Gregorian dates and renders values from 1000 through
+          2099 in the configured order. For example, YMD ``2024-02-29`` becomes
+          ``twenty twenty four February twenty ninth``. The default preserves
+          numeric dates.
+        - ``time_mode`` supports valid HH:MM values, optional AM/PM suffixes,
+          and explicit 12-hour or 24-hour readings. Seconds and time zones are
+          preserved. For example, 24-hour ``12:30`` becomes ``twelve thirty``;
+          ``00:05`` becomes ``zero oh five``.
+        - ``fraction_mode='common'`` reads simple fractions with denominators
+          1, 2, 3, 4, 5, 8, 10, and 16. Other denominators, mixed fractions,
+          zero-padded fields, unsupported numerator magnitudes, and zero
+          denominators are preserved. ``3/4`` becomes ``three
+          quarters``.
+        - ``year_mode='contextual'`` uses year pronunciation for values in
+          explicit cues such as ``in 2024``; other four-digit values retain
+          cardinal reading. Supported year readings are 1000–2099.
+        - ``digit_sequence_mode='digits'`` reads isolated integer tokens one
+          digit at a time and retains leading zeros. It does not infer that a
+          number is a telephone number or identifier. For example, ``0012``
+          becomes ``zero zero one two``. Unicode decimal digits are accepted;
+          digits inside a larger numeric candidate are never read separately.
 
     Attributes:
         int_to_ones (dict[int, str]):
@@ -1560,10 +1853,62 @@ class EnglishDigitsToWordsNumberNormalizer(
             Mapping from numeric strings with suffixes (e.g., '12th', '12s') to their spoken equivalents.
         str_to_tens_suffixed (dict[str, str]):
             Mapping from suffixed tens (e.g., '90s', '90th') to spelled-out versions like 'nineties', 'ninetieth'.
+        measurement_mode (str): Whether supported measurement units are spoken.
+        range_mode (str): Whether numeric ranges are preserved or read with ``to``.
+        date_order (str or None): Explicit input date order.
+        time_mode (str): Explicit 12-hour or 24-hour time convention.
+        fraction_mode (str): Whether supported simple fractions are spoken.
+        year_mode (str): Whether contextual years receive year pronunciation.
+        digit_sequence_mode (str): Cardinal or digit-by-digit integer reading.
+        lowercase_generated_units (bool): Lowercase generated month and
+            measurement names when requested by the text normalizer.
     """
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        measurement_mode: str = "preserve",
+        range_mode: str = "preserve",
+        date_order: str | None = None,
+        time_mode: str = "preserve",
+        fraction_mode: str = "preserve",
+        year_mode: str = "preserve",
+        digit_sequence_mode: str = "cardinal",
+        lowercase_generated_units: bool = False,
+    ) -> None:
+        """Initialize explicit policies for structured English numeric forms.
+
+        Args:
+            measurement_mode: ``preserve`` or ``verbalize`` supported units.
+            range_mode: ``preserve`` or ``to`` for dash-separated ranges.
+            date_order: ``YMD``, ``MDY``, ``DMY``, or ``None``.
+            time_mode: ``preserve``, ``12_hour``, or ``24_hour``.
+            fraction_mode: ``preserve`` or ``common``.
+            year_mode: ``preserve`` or ``contextual``.
+            digit_sequence_mode: ``cardinal`` or ``digits``.
+            lowercase_generated_units: Lowercase month and measurement names.
+        """
         super().__init__()
+        choices = {
+            "measurement_mode": (measurement_mode, {"preserve", "verbalize"}),
+            "range_mode": (range_mode, {"preserve", "to"}),
+            "date_order": (date_order, {None, "YMD", "MDY", "DMY"}),
+            "time_mode": (time_mode, {"preserve", "12_hour", "24_hour"}),
+            "fraction_mode": (fraction_mode, {"preserve", "common"}),
+            "year_mode": (year_mode, {"preserve", "contextual"}),
+            "digit_sequence_mode": (digit_sequence_mode, {"cardinal", "digits"}),
+            "lowercase_generated_units": (lowercase_generated_units, {True, False}),
+        }
+        for name, (value, valid) in choices.items():
+            if value not in valid:
+                raise ValueError(f"{name} must be one of {sorted(map(str, valid))}")
+        self.measurement_mode = measurement_mode
+        self.range_mode = range_mode
+        self.date_order = date_order
+        self.time_mode = time_mode
+        self.fraction_mode = fraction_mode
+        self.year_mode = year_mode
+        self.digit_sequence_mode = digit_sequence_mode
+        self.lowercase_generated_units = lowercase_generated_units
         # Reverse dictionaries
         self.int_to_ones = {v: k for k, v in self.ones.items()}
         self.int_to_tens = {v: k for k, v in self.tens.items()}
@@ -1588,6 +1933,8 @@ class EnglishDigitsToWordsNumberNormalizer(
             "1.5 million GBP". Unsupported scaled amounts remain complete,
             instead of verbalizing only their coefficient's currency unit.
         """
+        if self.measurement_mode == "verbalize":
+            text = self._verbalize_measurements(text)
         scales = "|".join(sorted(self.multipliers, key=len, reverse=True))
         names = "|".join(
             re.escape(name)
@@ -1677,6 +2024,75 @@ class EnglishDigitsToWordsNumberNormalizer(
         pieces.append(verbalize_segment(text[start:]))
         return "".join(pieces)
 
+    def _verbalize_measurements(self, text: str) -> str:
+        """Verbalize the explicitly supported English unit abbreviations.
+
+        Supported forms are decimal or signed numeric values followed by
+        ``mg``, ``kg``, ``m``, ``km``, ``°C``, or ``°F``, attached or
+        separated by horizontal whitespace. Unit symbols are case-sensitive
+        except that Celsius/Fahrenheit suffix letters may be uppercase or
+        lowercase after text-level case folding. Output uses US ``meter``
+        spelling. Other units remain untouched. Unit names
+        follow the NIST Guide to the SI:
+        https://www.nist.gov/pml/special-publication-811
+        """
+        pattern = re.compile(
+            rf"(?<![\w£$€¥₹₽¢])(?P<amount>[+\-−]?(?:\d{{1,3}}(?:,\d{{3}})+(?:\.\d+)?|{_DECIMAL_NUMBER}))[ \t]*"
+            rf"(?P<unit>°[cCfF]|mg|kg|km|m)(?!\w)"
+        )
+
+        def render(match: re.Match[str]) -> str:
+            amount = self._remove_commas_between_digits(match.group("amount"))
+            unit = match.group("unit")
+            canonical_unit = "°" + unit[-1].upper() if unit.startswith("°") else unit
+            words = self._normalize_numbers(amount)
+            if re.search(r"\d", words):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "english_digits_to_words",
+                    "unsupported_measurement",
+                    match.group(),
+                    None,
+                    reason="The measurement value is outside the supported number range.",
+                )
+                return match.group()
+            try:
+                singular = abs(Fraction(amount.replace("−", "-"))) == 1
+            except (ValueError, ZeroDivisionError):
+                return match.group()
+            singular_unit, plural_unit = _MEASUREMENT_UNITS[canonical_unit]
+            unit_words = singular_unit if singular else plural_unit
+            if self.lowercase_generated_units:
+                unit_words = unit_words.lower()
+            record_event(
+                "numeric_expression_normalized",
+                "english_digits_to_words",
+                "measurement_quantity",
+                match.group(),
+                words + " " + unit_words,
+                reason="Converted a supported numeric quantity and unit.",
+            )
+            return words + " " + unit_words
+
+        return self._map_structured_numeric_candidates(
+            text, "measurement", pattern, render
+        )
+
+    @staticmethod
+    def _report_preserved_measurements(text: str) -> None:
+        """Report complete recognized quantities when measurement reading is off."""
+        for match in _NUMERIC_EXPRESSION_PATTERN.finditer(text):
+            if _structured_numeric_kind(match.group()) != "measurement":
+                continue
+            record_event(
+                "unsupported_numeric_expression_preserved",
+                "english_digits_to_words",
+                "measurement_mode_required",
+                match.group(),
+                None,
+                reason="A numeric quantity with a supported unit was preserved because measurement reading is disabled.",
+            )
+
     def __call__(self, s: str) -> str:
         """
         Converts numeric expressions in a string back to their approximate spelled-out equivalents.
@@ -1695,7 +2111,456 @@ class EnglishDigitsToWordsNumberNormalizer(
         """
         s = self._normalize_currency_spacing(s)
         s = self._remove_commas_between_digits(s)
+        for match in _NUMERIC_EXPRESSION_PATTERN.finditer(s):
+            if re.search(r"-[A-Za-z][\w-]*$", match.group()):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "english_digits_to_words",
+                    "malformed_numeric_identifier",
+                    match.group(),
+                    None,
+                    reason="A numeric token with an unsupported attached hyphenated suffix was preserved atomically.",
+                )
+        if self.measurement_mode == "preserve":
+            self._report_preserved_measurements(s)
+        s = self._normalize_dates(s)
+        s = self._normalize_times(s)
+        s = self._normalize_fractions(s)
+        s = self._normalize_ranges(s)
+        s = self._normalize_years(s)
+        s = self._normalize_digit_sequences(s)
         return self._verbalize_scaled_currencies(s)
+
+    def _integer_words(self, value: int) -> str:
+        """Render an already validated integer cardinal."""
+        return self._normalize_numbers(str(value))
+
+    def _year_words(self, year: int) -> str:
+        """Render a year using the documented English year convention."""
+        if 1000 <= year <= 1999:
+            if year < 1100:
+                return self._integer_words(year)
+            century, remainder = divmod(year, 100)
+            if remainder == 0:
+                return self._integer_words(century) + " hundred"
+            if remainder < 10:
+                return (
+                    self._integer_words(century)
+                    + " oh "
+                    + self._integer_words(remainder)
+                )
+            return self._integer_words(century) + " " + self._integer_words(remainder)
+        if year == 2000:
+            return "two thousand"
+        if 2001 <= year <= 2009:
+            return "two thousand " + self._integer_words(year - 2000)
+        if 2010 <= year <= 2099:
+            return "twenty " + self._integer_words(year - 2000)
+        return self._integer_words(year)
+
+    def _normalize_dates(self, text: str) -> str:
+        """Read explicitly configured numeric dates; validate the calendar."""
+        pattern = re.compile(
+            r"(?<![\w/.-])(?:(?P<year_first>\d{4})[-/](?P<a>\d{1,2})[-/](?P<b>\d{1,2})"
+            r"|(?P<first>\d{1,2})[-/](?P<second>\d{1,2})[-/](?P<year>\d{4}))(?![\w/.-])"
+        )
+
+        if self.date_order is None:
+            for match in _NUMERIC_EXPRESSION_PATTERN.finditer(text):
+                if _structured_numeric_kind(match.group()) != "date":
+                    continue
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "english_digits_to_words",
+                    "date_order_required",
+                    match.group(),
+                    None,
+                    reason="A numeric date was preserved because no date order was configured.",
+                )
+            return text
+
+        def render(match: re.Match[str]) -> str:
+            if match.group("year_first") is not None:
+                if self.date_order != "YMD":
+                    record_event(
+                        "unsupported_numeric_expression_preserved",
+                        "english_digits_to_words",
+                        "date_order_mismatch",
+                        match.group(),
+                        None,
+                        reason="The date form does not match the configured date order.",
+                    )
+                    return match.group()
+                year, month, day = (
+                    int(match.group("year_first")),
+                    int(match.group("a")),
+                    int(match.group("b")),
+                )
+            else:
+                if self.date_order not in {"MDY", "DMY"}:
+                    record_event(
+                        "unsupported_numeric_expression_preserved",
+                        "english_digits_to_words",
+                        "date_order_mismatch",
+                        match.group(),
+                        None,
+                        reason="The date form does not match the configured date order.",
+                    )
+                    return match.group()
+                year = int(match.group("year"))
+                first, second = int(match.group("first")), int(match.group("second"))
+                month, day = (
+                    (first, second) if self.date_order == "MDY" else (second, first)
+                )
+            try:
+                date(year, month, day)
+            except ValueError:
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "english_digits_to_words",
+                    "invalid_calendar_date",
+                    match.group(),
+                    None,
+                    reason="The date is not a valid Gregorian calendar date.",
+                )
+                return match.group()
+            if not 1000 <= year <= 2099:
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "english_digits_to_words",
+                    "unsupported_date_year",
+                    match.group(),
+                    None,
+                    reason="The date year is outside the supported range 1000–2099.",
+                )
+                return match.group()
+            month_words = _MONTH_NAMES[month - 1]
+            day_words = self._normalize_numbers(str(day) + self._ordinal_suffix(day))
+            year_words = self._year_words(year)
+            if self.lowercase_generated_units:
+                month_words = month_words.lower()
+            if self.date_order == "YMD":
+                output = f"{year_words} {month_words} {day_words}"
+            elif self.date_order == "DMY":
+                output = f"{day_words} {month_words} {year_words}"
+            else:
+                output = f"{month_words} {day_words} {year_words}"
+            record_event(
+                "numeric_expression_normalized",
+                "english_digits_to_words",
+                "calendar_date",
+                match.group(),
+                output,
+                reason=f"Parsed a valid date using configured {self.date_order} order.",
+            )
+            return output
+
+        return self._map_structured_numeric_candidates(text, "date", pattern, render)
+
+    def _normalize_times(self, text: str) -> str:
+        """Read validated HH:MM times with an explicit 12/24-hour policy."""
+        pattern = re.compile(
+            r"(?<![\w:])(?P<hour>\d{1,2}):(?P<minute>\d{2})"
+            r"(?::(?P<second>\d{2}))?"
+            r"(?P<suffix>[ \t]*(?:a\.?m\.?|p\.?m\.?))?"
+            r"(?P<zone>[ \t]*(?:Z|UTC|GMT|[+\-]\d{2}:?\d{2}))?(?![\w:]|:\d)",
+            flags=re.IGNORECASE,
+        )
+
+        if self.time_mode == "preserve":
+            for match in _NUMERIC_EXPRESSION_PATTERN.finditer(text):
+                if _structured_numeric_kind(match.group()) != "time":
+                    continue
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "english_digits_to_words",
+                    "time_mode_required",
+                    match.group(),
+                    None,
+                    reason="A numeric time was preserved because no 12/24-hour reading mode was configured.",
+                )
+            return text
+
+        def preserve(match: re.Match[str], rule: str, reason: str) -> str:
+            record_event(
+                "unsupported_numeric_expression_preserved",
+                "english_digits_to_words",
+                rule,
+                match.group(),
+                None,
+                reason=reason,
+            )
+            return match.group()
+
+        def render(match: re.Match[str]) -> str:
+            hour, minute = int(match.group("hour")), int(match.group("minute"))
+            suffix = (match.group("suffix") or "").strip().lower().replace(".", "")
+            if match.group("zone") is not None:
+                return preserve(
+                    match,
+                    "unsupported_time_zone",
+                    "Times with time-zone syntax are recognized but are not verbalized.",
+                )
+            if match.group("second") is not None:
+                return preserve(
+                    match,
+                    "unsupported_time_seconds",
+                    "Times with seconds are recognized but are not verbalized.",
+                )
+            if minute > 59:
+                return preserve(
+                    match,
+                    "invalid_clock_time",
+                    "The minute field must be between 00 and 59.",
+                )
+            if suffix:
+                if not 1 <= hour <= 12:
+                    return preserve(
+                        match,
+                        "invalid_clock_time",
+                        "A 12-hour time with AM/PM must have an hour from 1 through 12.",
+                    )
+                if self.time_mode == "24_hour":
+                    hour = hour % 12 + (12 if suffix == "pm" else 0)
+                elif self.time_mode == "12_hour":
+                    hour = hour
+            elif self.time_mode == "12_hour" and not 1 <= hour <= 12:
+                return preserve(
+                    match,
+                    "invalid_clock_time",
+                    "A 12-hour clock hour must be from 1 through 12.",
+                )
+            elif self.time_mode == "24_hour" and not 0 <= hour <= 23:
+                return preserve(
+                    match,
+                    "invalid_clock_time",
+                    "A 24-hour clock hour must be from 0 through 23.",
+                )
+            hour_words = self._integer_words(hour)
+            minute_words = (
+                "oh " + self._integer_words(minute)
+                if minute < 10
+                else self._integer_words(minute)
+            )
+            output = hour_words + " " + minute_words
+            if self.time_mode == "12_hour" and suffix:
+                output += " " + suffix
+            record_event(
+                "numeric_expression_normalized",
+                "english_digits_to_words",
+                "clock_time",
+                match.group(),
+                output,
+                reason=f"Parsed a valid time using configured {self.time_mode} convention.",
+            )
+            return output
+
+        return self._map_structured_numeric_candidates(text, "time", pattern, render)
+
+    def _normalize_fractions(self, text: str) -> str:
+        """Read simple fractions with explicitly listed denominator names."""
+        names = {
+            1: ("whole", "whole"),
+            2: ("half", "halves"),
+            3: ("third", "thirds"),
+            4: ("quarter", "quarters"),
+            5: ("fifth", "fifths"),
+            8: ("eighth", "eighths"),
+            10: ("tenth", "tenths"),
+            16: ("sixteenth", "sixteenths"),
+        }
+        pattern = re.compile(
+            r"(?<![\w/+])(?P<sign>[-−]?)(?P<n>\d+)/(?P<d>\d+)(?![\w/])"
+        )
+        if self.fraction_mode != "common":
+            for match in _NUMERIC_EXPRESSION_PATTERN.finditer(text):
+                if _structured_numeric_kind(match.group()) != "fraction":
+                    continue
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "english_digits_to_words",
+                    "fraction_mode_required",
+                    match.group(),
+                    None,
+                    reason="A numeric fraction was preserved because fraction reading is disabled.",
+                )
+            return text
+
+        def preserve(match: re.Match[str], rule: str, reason: str) -> str:
+            record_event(
+                "unsupported_numeric_expression_preserved",
+                "english_digits_to_words",
+                rule,
+                match.group(),
+                None,
+                reason=reason,
+            )
+            return match.group()
+
+        def render(match: re.Match[str]) -> str:
+            n, d = match.group("n"), match.group("d")
+            if (len(n) > 1 and int(n[0]) == 0) or (len(d) > 1 and int(d[0]) == 0):
+                return preserve(
+                    match,
+                    "leading_zero_fraction",
+                    "Zero-padded fraction fields may be identifiers and are preserved.",
+                )
+            if len(n) > 12 or len(d) > 2:
+                return preserve(
+                    match,
+                    "unsupported_fraction_range",
+                    "A fraction component exceeds the supported cardinal or denominator range.",
+                )
+            numerator, denominator = int(n), int(d)
+            if denominator == 0:
+                return preserve(
+                    match,
+                    "zero_fraction_denominator",
+                    "A fraction with a zero denominator is unsupported.",
+                )
+            if denominator not in names:
+                return preserve(
+                    match,
+                    "unsupported_fraction_denominator",
+                    "The fraction denominator has no configured spoken form.",
+                )
+            numerator_words = self._integer_words(numerator)
+            if match.group("sign"):
+                numerator_words = "minus " + numerator_words
+            unit = names[denominator][0 if numerator == 1 else 1]
+            output = f"{numerator_words} {unit}"
+            record_event(
+                "numeric_expression_normalized",
+                "english_digits_to_words",
+                "simple_fraction",
+                match.group(),
+                output,
+                reason="Parsed a fraction with a supported denominator.",
+            )
+            return output
+
+        return self._map_structured_numeric_candidates(
+            text, "fraction", pattern, render
+        )
+
+    def _normalize_ranges(self, text: str) -> str:
+        """Read numeric ranges with ``to`` only when explicitly requested."""
+        pattern = re.compile(
+            rf"(?<![\w.$£€¥₹₽¢\-])(?P<left>[+\-−]?{_DECIMAL_NUMBER})[ \t]*"
+            r"(?P<separator>[\-‐‑‒–—―])[ \t]*"
+            rf"(?P<right>[+\-−]?{_DECIMAL_NUMBER})"
+            r"(?P<unit>[ \t]*(?:°[cCfF]|mg|kg|km|m))?"
+            r"(?![\w\-]|\.[0-9]|[ \t]*[‐‑‒–—―][ \t]*\d)"
+        )
+
+        if self.range_mode != "to":
+            for match in _NUMERIC_EXPRESSION_PATTERN.finditer(text):
+                if _structured_numeric_kind(match.group()) != "range":
+                    continue
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "english_digits_to_words",
+                    "range_mode_required",
+                    match.group(),
+                    None,
+                    reason="A numeric range was preserved because range reading is disabled.",
+                )
+            return text
+
+        def render(match: re.Match[str]) -> str:
+            if match.group("unit"):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "english_digits_to_words",
+                    "range_with_measurement_unit",
+                    match.group(),
+                    None,
+                    reason="Ranges with measurement units are preserved because endpoint/unit agreement is not implemented.",
+                )
+                return match.group()
+            left = self._normalize_numbers(match.group("left"))
+            right = self._normalize_numbers(match.group("right"))
+            if re.search(r"\d", left + right):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "english_digits_to_words",
+                    "unsupported_range_endpoint",
+                    match.group(),
+                    None,
+                    reason="At least one signed range endpoint is outside the supported endpoint convention.",
+                )
+                return match.group()
+            output = left + " to " + right
+            record_event(
+                "numeric_expression_normalized",
+                "english_digits_to_words",
+                "numeric_range",
+                match.group(),
+                output,
+                reason="Interpreted a dash-separated numeric expression as a range by configuration.",
+            )
+            return output
+
+        return self._map_structured_numeric_candidates(text, "range", pattern, render)
+
+    def _normalize_years(self, text: str) -> str:
+        """Read years only in explicit year contexts, for 1000–2099."""
+        if self.year_mode != "contextual":
+            return text
+        pattern = re.compile(
+            r"(?i)(?P<context>\b(?:in|since|during|year(?: of)?|born(?: in)?))"
+            r"(?P<space>[ \t]+)(?P<year>1\d{3}|20\d{2})\b"
+        )
+        numeric_spans = set(self.numeric_expression_spans(text))
+
+        def render(match: re.Match[str]) -> str:
+            if match.span("year") not in numeric_spans:
+                return match.group()
+            output = (
+                match.group("context")
+                + match.group("space")
+                + self._year_words(int(match.group("year")))
+            )
+            record_event(
+                "numeric_expression_normalized",
+                "english_digits_to_words",
+                "contextual_year",
+                match.group(),
+                output,
+                reason="Read a four-digit value as a year in a configured year context.",
+            )
+            return output
+
+        return pattern.sub(render, text)
+
+    def _normalize_digit_sequences(self, text: str) -> str:
+        """Read isolated integer strings digit by digit when configured."""
+        if self.digit_sequence_mode != "digits":
+            return text
+        names = {
+            "0": "zero",
+            **{str(i): self.int_to_ones[i] for i in range(1, 10)},
+        }
+        pattern = re.compile(r"(?P<sign>[-−]?)(?P<digits>\d+)")
+
+        def render(candidate: regex.Match[str]) -> str:
+            match = pattern.fullmatch(candidate.group())
+            if match is None:
+                return candidate.group()
+            output = " ".join(names[str(int(digit))] for digit in match.group("digits"))
+            if match.group("sign"):
+                output = "minus " + output
+            record_event(
+                "numeric_expression_normalized",
+                "english_digits_to_words",
+                "digit_sequence",
+                match.group(),
+                output,
+                reason="Read an isolated integer as a configured digit sequence, retaining leading zeros.",
+            )
+            return output
+
+        return _NUMERIC_EXPRESSION_PATTERN.sub(render, text)
 
     def _normalize_numbers(self, s: str) -> str:
         """Verbalize a phrase without surrounding punctuation boundaries.
@@ -1725,6 +2590,14 @@ class EnglishDigitsToWordsNumberNormalizer(
                 except ValueError:
                     return w
                 if len(w) > 1 and int(w[0]) == 0:
+                    record_event(
+                        "unsupported_numeric_expression_preserved",
+                        "english_digits_to_words",
+                        "leading_zero_number",
+                        w,
+                        None,
+                        reason="Leading-zero digit sequences are preserved.",
+                    )
                     return w
                 if num == 0:
                     return "zero"
@@ -1757,21 +2630,53 @@ class EnglishDigitsToWordsNumberNormalizer(
                             head = coefficient + " " + name
                             tail = number_to_words(str(remainder)) if remainder else ""
                             return head + (" " + tail if tail else "")
-                return w  # case not handled
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "english_digits_to_words",
+                    "unsupported_integer_range",
+                    w,
+                    None,
+                    reason="The integer is outside the reverse normalizer's supported range.",
+                )
+                return w
             else:
                 ordinal = re.fullmatch(r"(\d+)(st|nd|rd|th)", w)
                 if ordinal:
                     digits, suffix = ordinal.groups()
                     if len(digits) > 1 and int(digits[0]) == 0:
+                        record_event(
+                            "unsupported_numeric_expression_preserved",
+                            "english_digits_to_words",
+                            "leading_zero_ordinal",
+                            w,
+                            None,
+                            reason="Leading-zero ordinals are preserved.",
+                        )
                         return w
                     try:
                         value = int(digits)
                     except ValueError:
                         return w
                     if not 0 <= value <= _MAX_REVERSE_INTEGER:
+                        record_event(
+                            "unsupported_numeric_expression_preserved",
+                            "english_digits_to_words",
+                            "unsupported_ordinal_range",
+                            w,
+                            None,
+                            reason="The ordinal is outside the reverse normalizer's supported range.",
+                        )
                         return w
                     expected_suffix = self._ordinal_suffix(value)
                     if suffix != expected_suffix:
+                        record_event(
+                            "unsupported_numeric_expression_preserved",
+                            "english_digits_to_words",
+                            "invalid_ordinal_suffix",
+                            w,
+                            None,
+                            reason="The ordinal suffix does not match the number.",
+                        )
                         return w
                     if value == 0:
                         return "zeroth"
@@ -1804,10 +2709,23 @@ class EnglishDigitsToWordsNumberNormalizer(
 
         def replace_expression(match: re.Match[str]) -> str:
             expression = match.group()
+            structured_kind = _structured_numeric_kind(expression)
+            if structured_kind is not None:
+                # Structured-form handlers report their own successful or
+                # unsupported decision. Reporting again here duplicated events.
+                return expression
             scientific = _SCIENTIFIC_PATTERN.fullmatch(expression)
             if scientific:
                 parts = self._scientific_parts(scientific)
                 if parts is None:
+                    record_event(
+                        "unsupported_numeric_expression_preserved",
+                        "english_digits_to_words",
+                        "unsupported_scientific_notation",
+                        expression,
+                        None,
+                        reason="The scientific expression is not supported by the number normalizer.",
+                    )
                     return expression
                 mantissa, exponent, unit = parts
 
@@ -1825,6 +2743,14 @@ class EnglishDigitsToWordsNumberNormalizer(
                 spoken_mantissa = signed_words(mantissa)
                 spoken_exponent = signed_words(exponent, exponent=True)
                 if re.search(r"\d", spoken_mantissa + spoken_exponent):
+                    record_event(
+                        "unsupported_numeric_expression_preserved",
+                        "english_digits_to_words",
+                        "unsupported_scientific_component",
+                        expression,
+                        None,
+                        reason="A scientific-notation component could not be verbalized.",
+                    )
                     return expression
                 spoken = (
                     spoken_mantissa + " times ten to the power of " + spoken_exponent
@@ -1843,14 +2769,38 @@ class EnglishDigitsToWordsNumberNormalizer(
                 prefix = negative.group(1) or negative.group(2) or ""
                 suffix = negative.group(4)
                 if prefix and suffix:
+                    record_event(
+                        "unsupported_numeric_expression_preserved",
+                        "english_digits_to_words",
+                        "conflicting_currency_signs",
+                        expression,
+                        None,
+                        reason="A currency prefix and suffix occur together.",
+                    )
                     return expression
                 unsigned = prefix + negative.group(3) + suffix
                 unsigned_match = _NUMERIC_EXPRESSION_PATTERN.fullmatch(unsigned)
                 if unsigned_match is None:
+                    record_event(
+                        "unsupported_numeric_expression_preserved",
+                        "english_digits_to_words",
+                        "unsupported_signed_expression",
+                        expression,
+                        None,
+                        reason="The unsigned numeric expression was not recognized.",
+                    )
                     return expression
                 spoken = replace_expression(unsigned_match)
                 # Do not expand just the sign of an unsupported numeric value.
                 if re.search(r"\d", spoken):
+                    record_event(
+                        "unsupported_numeric_expression_preserved",
+                        "english_digits_to_words",
+                        "unsupported_signed_value",
+                        expression,
+                        None,
+                        reason="The signed value contains an unsupported numeric component.",
+                    )
                     return expression
                 return "minus " + spoken
             currency = re.fullmatch(
@@ -1868,6 +2818,14 @@ class EnglishDigitsToWordsNumberNormalizer(
                     integer = integer or "0"
                     spoken_integer = number_to_words(integer)
                     if spoken_integer == integer:
+                        record_event(
+                            "unsupported_numeric_expression_preserved",
+                            "english_digits_to_words",
+                            "unsupported_currency_decimal",
+                            expression,
+                            None,
+                            reason="The currency decimal integer part could not be verbalized.",
+                        )
                         return expression
                     if len(fraction) <= 2 and symbol in _CURRENCY_MINOR_UNITS:
                         minor = int(fraction.ljust(2, "0"))
@@ -1888,6 +2846,14 @@ class EnglishDigitsToWordsNumberNormalizer(
                     unit = plural
                 spoken = number_to_words(value)
                 if re.search(r"\d", spoken):
+                    record_event(
+                        "unsupported_numeric_expression_preserved",
+                        "english_digits_to_words",
+                        "unsupported_currency_amount",
+                        expression,
+                        None,
+                        reason="The currency amount contains an unsupported number.",
+                    )
                     return expression
                 return spoken + " " + unit
             percent = re.fullmatch(r"(\d+(?:\.\d+)?|\.\d+)%", expression)
@@ -1895,6 +2861,14 @@ class EnglishDigitsToWordsNumberNormalizer(
                 value = percent.group(1)
                 spoken = number_to_words(value)
                 if re.search(r"\d", spoken):
+                    record_event(
+                        "unsupported_numeric_expression_preserved",
+                        "english_digits_to_words",
+                        "unsupported_percentage",
+                        expression,
+                        None,
+                        reason="The percentage value could not be verbalized.",
+                    )
                     return expression
                 return spoken + " percent"
             return number_to_words(expression)

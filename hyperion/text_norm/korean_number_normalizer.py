@@ -47,6 +47,7 @@ from .base_number_normalizer import (
     DigitsToWordsNumberNormalizer,
     WordToDigitsNumberNormalizer,
 )
+from .normalization_diagnostics import record_event
 
 _KOREAN_DIGITS = ("영", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구")
 _KOREAN_SMALL_UNITS = {"십": 10, "백": 100, "천": 1_000}
@@ -279,6 +280,13 @@ class KoreanDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         rf"(?P<suffix>(?i:USD|US\$|CAD|CA\$)))"
         rf"(?![\p{{Latin}}\p{{M}}\p{{N}}\p{{Pc}}]|[.,]\p{{Nd}})"
     )
+    _JPY_AMOUNT_PATTERN = regex.compile(
+        rf"(?<![\p{{L}}\p{{M}}\p{{N}}\p{{Pc}}.,:/+\-−])"
+        rf"(?P<sign_before>[+\-−]?)(?:(?P<prefix>(?i:JPY))\s*"
+        rf"(?P<sign_after>[+\-−]?)\s*(?P<prefix_integer>{_KRW_NUMBER_TEXT})|"
+        rf"(?P<suffix_integer>{_KRW_NUMBER_TEXT})\s*(?P<suffix>(?i:JPY)))"
+        rf"(?![\p{{Latin}}\p{{M}}\p{{N}}\p{{Pc}}]|[.,]\p{{Nd}})"
+    )
     _UNSUPPORTED_KRW_PATTERN = regex.compile(
         r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
         r"[+\-−]?\s*(?:(?:KRW|[₩￦])\s*[+\-−]?\s*"
@@ -295,10 +303,22 @@ class KoreanDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         rf"[+\-−]?\p{{Nd}}+(?:[.,:/+\-−]\p{{Nd}}+)*\s*(?i:USD|US\$|CAD|CA\$))"
         rf"(?![\p{{Latin}}\p{{M}}\p{{N}}\p{{Pc}}])"
     )
+    _UNSUPPORTED_JPY_PATTERN = regex.compile(
+        rf"(?<![\p{{L}}\p{{M}}\p{{N}}\p{{Pc}}])(?:"
+        rf"[+\-−]?(?i:JPY)\s*[+\-−]?\s*\p{{Nd}}+"
+        rf"(?:[.,:/+\-−]\p{{Nd}}+)*|"
+        rf"[+\-−]?\p{{Nd}}+(?:[.,:/+\-−]\p{{Nd}}+)*\s*(?i:JPY))"
+        rf"(?![\p{{Latin}}\p{{M}}\p{{N}}\p{{Pc}}])"
+    )
     _UNSUPPORTED_KOREAN_CURRENCY_PATTERN = regex.compile(
         rf"(?:{_UNSUPPORTED_KRW_PATTERN.pattern}|"
-        rf"{_UNSUPPORTED_USD_PATTERN.pattern})",
-        flags=_UNSUPPORTED_KRW_PATTERN.flags | _UNSUPPORTED_USD_PATTERN.flags,
+        rf"{_UNSUPPORTED_USD_PATTERN.pattern}|"
+        rf"{_UNSUPPORTED_JPY_PATTERN.pattern})",
+        flags=(
+            _UNSUPPORTED_KRW_PATTERN.flags
+            | _UNSUPPORTED_USD_PATTERN.flags
+            | _UNSUPPORTED_JPY_PATTERN.flags
+        ),
     )
     _PERCENT_WITH_PARTICLE_PATTERN = regex.compile(
         r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-−\p{Sc}\p{Sm}])"
@@ -348,11 +368,12 @@ class KoreanDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             Text with supported expressions canonicalized to Sino-Korean.
         """
         text, arithmetic_protected = BaseNumberNormalizer.protect_currency_arithmetic(
-            text, r"KRW|₩|원|원화|USD|US\$|CAD|CA\$"
+            text, r"KRW|₩|원|원화|USD|US\$|CAD|CA\$|JPY"
         )
         text = self._replace_kpw_amounts(text)
         text = self._replace_krw_amounts(text)
         text = self._replace_usd_amounts(text)
+        text = self._replace_jpy_amounts(text)
         text, protected = self.protect_unsupported_numbers(text)
         protected = BaseNumberNormalizer.merge_protected_numbers(
             arithmetic_protected, protected
@@ -481,6 +502,8 @@ class KoreanDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             return True
         if cls._is_supported_usd_amount(token):
             return True
+        if cls._parse_jpy_amount(token) is not None:
+            return True
         if BaseNumberNormalizer._is_supported_decimal_percent_expression(
             token,
             max_value=cls.max_value,
@@ -553,6 +576,47 @@ class KoreanDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         return cls._parse_usd_amount(token) is not None
 
     @classmethod
+    def _parse_jpy_amount(cls, token: str) -> tuple[str, int] | None:
+        """Parse an explicitly identified whole-yen amount."""
+        match = cls._JPY_AMOUNT_PATTERN.fullmatch(token)
+        if match is None:
+            return None
+        sign_before = match.group("sign_before") or ""
+        sign_after = match.group("sign_after") or ""
+        if sign_before and sign_after or "+" in (sign_before, sign_after):
+            return None
+        integer = match.group("prefix_integer") or match.group("suffix_integer")
+        groups = integer.split(",")
+        if len(groups) > 1 and (
+            not 1 <= len(groups[0]) <= 3 or any(len(group) != 3 for group in groups[1:])
+        ):
+            return None
+        digits = "".join(
+            str(unicodedata.decimal(char)) for char in integer if char != ","
+        )
+        if len(digits) > 1 and digits.startswith("0"):
+            return None
+        value = int(digits)
+        if value > 999_999_999_999:
+            return None
+        return sign_before or sign_after, value
+
+    @classmethod
+    def _replace_jpy_amounts(cls, text: str) -> str:
+        """Render explicitly coded Japanese-yen whole-unit amounts."""
+        normalizer = cls()
+
+        def replace(match: regex.Match[str]) -> str:
+            parsed = cls._parse_jpy_amount(match.group())
+            if parsed is None:
+                return match.group()
+            sign, value = parsed
+            words = f"{normalizer._spell(value)} 엔"
+            return f"마이너스 {words}" if sign in {"-", "−"} else words
+
+        return cls._JPY_AMOUNT_PATTERN.sub(replace, text)
+
+    @classmethod
     def _replace_usd_amounts(cls, text: str) -> str:
         """Render explicit USD amounts using Korean dollar and cent terms."""
         normalizer = cls()
@@ -564,9 +628,7 @@ class KoreanDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             sign, dollars, cents = parsed
             currency = match.group("prefix") or match.group("suffix")
             currency_name = (
-                "캐나다 달러"
-                if currency.upper() in {"CAD", "CA$"}
-                else "미국 달러"
+                "캐나다 달러" if currency.upper() in {"CAD", "CA$"} else "미국 달러"
             )
             words = f"{normalizer._spell(dollars)} {currency_name}"
             if cents:
@@ -1169,6 +1231,38 @@ class KoreanWordToDigitsNumberNormalizer(WordToDigitsNumberNormalizer):
                 output.append(converted[converted_start:converted_end])
         return "".join(output)
 
+    def canonicalize_number_words(self, text: str) -> str:
+        """Canonicalize validated native and Sino-Korean number spans.
+
+        Args:
+            text: Korean text containing number expressions.
+
+        Returns:
+            Text with supported number words rendered using the paired
+            Sino-Korean normalizer, while preserving counters and context.
+        """
+        normalized, source_boundaries = self._normalize_hangul_jamo(text)
+        converted = self._normalize_precomposed_text(
+            normalized, canonicalize_numbers=True
+        )
+        if normalized == text:
+            return converted
+
+        matcher = difflib.SequenceMatcher(a=normalized, b=converted, autojunk=False)
+        output = []
+        for (
+            operation,
+            start,
+            end,
+            converted_start,
+            converted_end,
+        ) in matcher.get_opcodes():
+            if operation == "equal":
+                output.append(text[source_boundaries[start] : source_boundaries[end]])
+            else:
+                output.append(converted[converted_start:converted_end])
+        return "".join(output)
+
     @staticmethod
     def _normalize_hangul_jamo(text: str) -> tuple[str, list[int]]:
         """Compose decomposed Hangul clusters while retaining source offsets.
@@ -1203,10 +1297,39 @@ class KoreanWordToDigitsNumberNormalizer(WordToDigitsNumberNormalizer):
                 source_boundaries.extend([match.end()] * len(normalized))
         return "".join(pieces), source_boundaries
 
-    def _normalize_precomposed_text(self, text: str) -> str:
+    def _normalize_precomposed_text(
+        self, text: str, *, canonicalize_numbers: bool = False
+    ) -> str:
         """Parse precomposed Korean text using the existing span rules."""
 
         text, protected = self._protect_date_and_time_expressions(text)
+        renderer = (
+            self.digits_to_words_normalizer_class() if canonicalize_numbers else None
+        )
+        canonical_native: dict[str, str] = {}
+        occupied = set(text) | set(protected)
+
+        def canonical_marker(value: int, source: str) -> str:
+            if renderer is None:
+                return str(value)
+            canonical = renderer(str(value))
+            if regex.search(r"\p{Nd}", canonical):
+                return source
+            marker_code = 0xF0000
+            while chr(marker_code) in occupied:
+                marker_code += 1
+            marker = chr(marker_code)
+            occupied.add(marker)
+            canonical_native[marker] = canonical
+            record_event(
+                "numeric_expression_normalized",
+                "korean_word_canonicalization",
+                "number_word_canonicalization",
+                source,
+                canonical,
+                reason="Canonicalized a validated Korean number span to Sino-Korean.",
+            )
+            return marker
 
         def replace_native(match: re.Match[str]) -> str:
             left = text[: match.start("number")].rstrip()
@@ -1223,7 +1346,8 @@ class KoreanWordToDigitsNumberNormalizer(WordToDigitsNumberNormalizer):
             # Render directly to digits. Routing through Sino-Korean words and
             # rescanning them would reinterpret a counted ``해`` (year) as the
             # large-number scale ``해`` when the counter is attached.
-            return str(self._native_values[match.group("number")])
+            number = match.group("number")
+            return canonical_marker(self._native_values[number], number)
 
         text = self._native_counted_pattern.sub(replace_native, text)
         text = self._native_standalone_pattern.sub(replace_native, text)
@@ -1237,8 +1361,9 @@ class KoreanWordToDigitsNumberNormalizer(WordToDigitsNumberNormalizer):
             ):
                 return match.group()
             particle_start = match.end("number") - match.start()
+            number = match.group("number")
             return (
-                str(self._native_values[match.group("number")])
+                canonical_marker(self._native_values[number], number)
                 + match.group()[particle_start:]
             )
 
@@ -1292,11 +1417,14 @@ class KoreanWordToDigitsNumberNormalizer(WordToDigitsNumberNormalizer):
             if unsupported_end > end:
                 position = unsupported_end
                 continue
-            replacements.append((start, end, str(value)))
+            replacement = canonical_marker(value, text[start:end])
+            replacements.append((start, end, replacement))
             position = end
 
         for start, end, value in reversed(replacements):
             text = text[:start] + value + text[end:]
         for marker, original in protected.items():
             text = text.replace(marker, original)
+        for marker, canonical in canonical_native.items():
+            text = text.replace(marker, canonical)
         return text

@@ -88,6 +88,7 @@ including:
    trials
    data_prep
    text_norm
+   english_text_normalizer_rules
    text_norm_language_support
    cli
 

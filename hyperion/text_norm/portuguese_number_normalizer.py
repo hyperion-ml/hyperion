@@ -24,10 +24,40 @@ percentages append ``por cento`` without evaluating the exponent.
 https://literature.hpcalc.org/official/hp10biiplus-ug-pt.pdf
 https://ienci.if.ufrgs.br/index.php/ienci/article/download/1027/pdf/2756
 https://justica.gov.pt/sdj/Normas-dos-servicos-digitais/Criacao-de-Conteudos/Livro-de-Estilo/Escrever-II-a-coerencia
+
+Numeric dates use ``primeiro`` for day one, cardinal day numbers otherwise,
+lowercase month names, and ``de`` before the year. This follows guidance from
+Portugal's linguistic portal and the Brazilian Federal Senate's writing
+manual:
+https://linguagem.pt/aprender/numeros-datas-e-horas/
+https://www12.senado.leg.br/manualdecomunicacao/estilos/datas
+
+Simple fraction terminology follows the Portuguese grammatical inventory of
+``meio``, ``terço``, and denominator-specific forms; denominators above ten
+use a cardinal followed by ``avos``. The accepted canonical subset is limited
+to 1, 2, 3, 4, 5, 8, 10, and 16:
+https://www.aulete.com.br/gram/cap10-03-quadro_dos_numerais
+https://linguagem.pt/gramatica/numerais/
+Range mode uses ``de ... a ...``, as in RTP's ``Números de 1 a 10`` title;
+Portuguese linguistic guidance also attests ``de segunda a sexta``:
+https://ensina.rtp.pt/artigo/numeros-de-1-a-10-comeca-a-contar/
+https://ciberduvidas.iscte-iul.pt/consultorio/perguntas/a-construcao-desde-ate-com-sentido-temporal/32533
+
+Measurement symbols follow Portuguese SI terminology published by INMETRO.
+The normalizer reads mg, kg, m, km, °C, and °F. The kilometer spelling
+follows the configured Portuguese variety:
+https://www.gov.br/inmetro/pt-br/assuntos/metrologia-cientifica/documentos-tecnicos-em-metrologia/si_versao_final.pdf/view
+https://www.gov.br/inmetro/pt-br/centrais-de-conteudo/publicacoes/documentos-tecnicos-em-metrologia/vim_2012.pdf
+
+Time readings follow the European Portuguese guidance on ordinary and 24-hour
+clock forms (``três e dez``, ``catorze e trinta``):
+https://linguagem.pt/aprender/numeros-datas-e-horas/
 """
 
 import re
 import unicodedata
+from datetime import date
+from decimal import Decimal, InvalidOperation
 
 import regex
 
@@ -37,6 +67,7 @@ from .base_number_normalizer import (
     WordToDigitsNumberNormalizer,
     WordTokenToDigitsNumberNormalizer,
 )
+from .normalization_diagnostics import record_event
 
 
 def _parse_portuguese_dialect(dialect: str | None) -> str:
@@ -52,14 +83,106 @@ def _parse_portuguese_dialect(dialect: str | None) -> str:
 
 
 class PortugueseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
-    """Spell supported Portuguese cardinal integers.
+    """Spell supported Portuguese cardinal and structured numeric expressions.
 
     Attributes:
         dialect: ``"pt"`` for European or ``"br"`` for Brazilian Portuguese.
         max_value: Largest supported cardinal integer.
+
+    ``range_mode="to"`` renders supported values with ``de ... a ...``;
+    examples include RTP's ``Números de 1 a 10`` and Ciberdúvidas's
+    ``de segunda a sexta`` construction.
+
+    ``time_mode`` supports validated HH:MM readings, with European Portuguese
+    24-hour forms such as ``catorze e trinta``. Seconds and time zones remain
+    preserved. ``measurement_mode="verbalize"`` reads mg, kg, m, km, °C, and
+    °F using the selected locale's generated unit names.
     """
 
     max_value = 999_999_999_999
+    _implemented_structured_modes = frozenset(
+        {
+            "date",
+            "fraction_mode",
+            "range_mode",
+            "time_mode",
+            "measurement_mode",
+            "lowercase_generated_units",
+        }
+    )
+    _MONTH_NAMES = (
+        "janeiro",
+        "fevereiro",
+        "março",
+        "abril",
+        "maio",
+        "junho",
+        "julho",
+        "agosto",
+        "setembro",
+        "outubro",
+        "novembro",
+        "dezembro",
+    )
+    _DATE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"(?P<first>\p{Nd}{1,4})(?P<separator>[-/.])"
+        r"(?P<second>\p{Nd}{1,2})(?P=separator)(?P<third>\p{Nd}{1,4})"
+        r"(?P<suffix>(?:[-/.][\p{L}\p{M}\p{N}_-]+|"
+        r"T\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?(?:Z|[+\-]\p{Nd}{2}:?\p{Nd}{2})?|"
+        r"[ \t]+\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?"
+        r"(?:[ \t]*(?:Z|UTC|GMT|[+\-]\p{Nd}{2}:?\p{Nd}{2}))?))?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+    )
+    _RANGE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/])"
+        r"(?P<left>[+\-−]?(?:\p{Nd}{1,3}(?:\.\p{Nd}{3})+|\p{Nd}+)(?:,\p{Nd}+)?)"
+        r"[ \t]*(?P<separator>[-‐‑‒–—―])[ \t]*"
+        r"(?P<right>[+\-−]?(?:\p{Nd}{1,3}(?:\.\p{Nd}{3})+|\p{Nd}+)(?:,\p{Nd}+)?)"
+        r"(?P<unit>[ \t]*(?:%|‰|°[cCfF]|mg|kg|km|m))?"
+        r"(?P<suffix>(?:[\p{L}\p{M}\p{N}_-]+|"
+        r"[.,:/+\-−]\p{Nd}[\p{Nd}.,:/+\-−]*))?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,:/+\-−]\p{Nd}|[ \u00a0\u202f]\p{Nd}{3})",
+        flags=regex.IGNORECASE,
+    )
+    _MEASUREMENT_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}\p{Sc}.,:/+\-−‐‑‒–—―])"
+        r"(?P<amount>[+\-−]?\p{Nd}+(?:[.,:/+\-−]\p{Nd}+|"
+        r"[ \u00a0\u202f]\p{Nd}+)*)[ \t]*"
+        r"(?P<unit>(?i:mg|kg|km|m)|°[cCfF])"
+        r"(?P<suffix>[\p{L}\p{M}\p{N}_/-]*)"
+        r"(?![.,]\p{Nd})"
+    )
+    _TIME_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}:+\-−])"
+        r"(?P<sign>[+\-−]?)(?P<hour>\p{Nd}{1,2}):(?P<minute>\p{Nd}{2})"
+        r"(?::(?P<second>\p{Nd}{2}))?"
+        r"(?P<suffix>[ \t]*(?:a\.?m\.?|p\.?m\.?))?"
+        r"(?P<zone>[ \t]*(?:Z|UTC|GMT|[+\-]\p{Nd}{2}:?\p{Nd}{2}))?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}:]|:\p{Nd})",
+        flags=regex.IGNORECASE,
+    )
+    _MEASUREMENT_UNITS = {
+        "mg": ("miligrama", "miligramas"),
+        "kg": ("quilograma", "quilogramas"),
+        "m": ("metro", "metros"),
+        "km": ("quilómetro", "quilómetros"),
+        "°C": ("grau Celsius", "graus Celsius"),
+        "°F": ("grau Fahrenheit", "graus Fahrenheit"),
+    }
+    _MIXED_FRACTION_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"[+\-−]?\p{Nd}+[ \u00a0\u202f]+\p{Nd}+[/⁄]\p{Nd}+"
+        r"(?:[/⁄]\p{Nd}+)*(?:[ \t]*\p{Sc}|[\p{L}\p{M}_-]+)?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+    )
+    _FRACTION_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-−])"
+        r"(?P<sign>[+\-−]?)(?P<numerator>\p{Nd}+)"
+        r"(?P<separator>[/⁄])(?P<denominator>\p{Nd}+)"
+        r"(?P<suffix>(?:[/⁄]\p{Nd}+|[\p{L}\p{M}_-]+|\p{Sc})?)"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,:/⁄]\p{Nd})"
+    )
     _SCIENTIFIC_NUMBER = (
         r"(?:\p{Nd}+(?:,\p{Nd}+)?|,\p{Nd}+)"
         r"(?:[eE][+\-−]?\p{Nd}+|\s*[xX×*·⋅]\s*10"
@@ -264,7 +387,12 @@ class PortugueseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         Returns:
             Text with supported integers spelled in the selected dialect.
         """
+        text = self._replace_dates(text)
+        text = self._replace_times(text)
+        text = self._replace_fractions(text)
         text = self._replace_ordinals(text)
+        text = self._replace_ranges(text)
+        text = self._replace_measurements(text)
         text, arithmetic_protected = BaseNumberNormalizer.protect_currency_arithmetic(
             text,
             rf"EUR|€|BRL|R\$|{self._REGIONAL_CURRENCY_CODES}|euros?",
@@ -306,6 +434,478 @@ class PortugueseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             ambiguous_three_digit_fraction=False,
         )
         return self.restore_protected_numbers(text, protected)
+
+    @classmethod
+    def _date_components(
+        cls, token: str, date_order: str | None
+    ) -> tuple[int, int, int] | None:
+        """Parse one complete, explicitly ordered Gregorian date."""
+        match = cls._DATE_CANDIDATE_PATTERN.fullmatch(token)
+        if match is None or match.group("suffix") or date_order is None:
+            return None
+        fields = [
+            "".join(str(unicodedata.decimal(char)) for char in match.group(name))
+            for name in ("first", "second", "third")
+        ]
+        first, second, third = fields
+        if date_order == "YMD":
+            if len(first) != 4 or len(second) > 2 or len(third) > 2:
+                return None
+            year, month, day_value = int(first), int(second), int(third)
+        else:
+            if len(third) != 4 or len(first) > 2 or len(second) > 2:
+                return None
+            year = int(third)
+            month, day_value = (
+                (int(first), int(second))
+                if date_order == "MDY"
+                else (int(second), int(first))
+            )
+        if not 1000 <= year <= 2099:
+            return None
+        try:
+            date(year, month, day_value)
+        except ValueError:
+            return None
+        return year, month, day_value
+
+    @classmethod
+    def _is_supported_range(cls, token: str) -> bool:
+        """Validate complete Portuguese range endpoints and grouping syntax."""
+        match = cls._RANGE_CANDIDATE_PATTERN.fullmatch(token)
+        if match is None or match.group("unit") or match.group("suffix"):
+            return False
+        return all(
+            BaseNumberNormalizer._is_supported_decimal_percent_expression(
+                endpoint,
+                max_value=cls.max_value,
+                decimal_separators=(",",),
+                grouping_separators=(".",),
+                ambiguous_three_digit_fraction=False,
+                allow_positive_sign=True,
+            )
+            for endpoint in (match.group("left"), match.group("right"))
+        )
+
+    def _replace_ranges(self, text: str) -> str:
+        """Read supported Portuguese ranges with ``de ... a ...`` wording."""
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if self.range_mode != "to" or not self._is_supported_range(token):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "portuguese_digits_to_words",
+                    "range_preserved",
+                    token,
+                    reason=(
+                        "The range is disabled, malformed, out of range, or "
+                        "contains an unsupported unit."
+                    ),
+                )
+                return token
+            left = self(match.group("left"))
+            right = self(match.group("right"))
+            if regex.search(r"\p{Nd}", left) or regex.search(r"\p{Nd}", right):
+                record_event(
+                    "ambiguous_expression_preserved",
+                    "portuguese_digits_to_words",
+                    "ambiguous_range_endpoint",
+                    token,
+                    reason="At least one endpoint could not be verbalized completely.",
+                )
+                return token
+            replacement = f"de {left} a {right}"
+            record_event(
+                "numeric_expression_normalized",
+                "portuguese_digits_to_words",
+                "numeric_range",
+                token,
+                replacement,
+                reason="Read a supported Portuguese numeric range.",
+            )
+            return replacement
+
+        return self._RANGE_CANDIDATE_PATTERN.sub(replace, text)
+
+    def _replace_measurements(self, text: str) -> str:
+        """Read supported Portuguese SI quantities when explicitly enabled."""
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            amount = match.group("amount")
+            unit = match.group("unit")
+            if self.measurement_mode != "verbalize":
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "portuguese_digits_to_words",
+                    "measurement_mode_required",
+                    token,
+                    reason="Measurement reading is disabled.",
+                )
+                return token
+            if match.group("suffix") or unit not in self._MEASUREMENT_UNITS:
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "portuguese_digits_to_words",
+                    "unsupported_measurement",
+                    token,
+                    reason="The unit symbol or quantity syntax is unsupported.",
+                )
+                return token
+
+            normalized = "".join(
+                (
+                    str(unicodedata.decimal(char))
+                    if unicodedata.category(char) == "Nd"
+                    else char
+                )
+                for char in amount
+            ).replace("−", "-")
+            if not BaseNumberNormalizer._is_supported_decimal_percent_expression(
+                normalized,
+                max_value=self.max_value,
+                decimal_separators=(",",),
+                grouping_separators=(".", " ", "\u00a0", "\u202f"),
+                ambiguous_three_digit_fraction=False,
+            ):
+                record_event(
+                    "ambiguous_expression_preserved",
+                    "portuguese_digits_to_words",
+                    "ambiguous_measurement_amount",
+                    token,
+                    reason="The quantity has ambiguous or unsupported numeric syntax.",
+                )
+                return token
+
+            spoken_amount = BaseNumberNormalizer._replace_decimal_percent_expressions(
+                normalized,
+                self._spell,
+                max_value=self.max_value,
+                decimal_separator=",",
+                decimal_word="vírgula",
+                negative_word="menos",
+                positive_word="mais",
+                percent_words=" por cento",
+                fractional_reading="cardinal",
+                grouping_separators=(".", " ", "\u00a0", "\u202f"),
+                ambiguous_three_digit_fraction=False,
+            )
+            if regex.search(r"\p{Nd}", spoken_amount):
+                record_event(
+                    "ambiguous_expression_preserved",
+                    "portuguese_digits_to_words",
+                    "ambiguous_measurement_amount",
+                    token,
+                    reason="The quantity could not be rendered completely.",
+                )
+                return token
+
+            canonical = (
+                normalized.lstrip("+-").replace("\u00a0", " ").replace("\u202f", " ")
+            )
+            if "," in canonical:
+                canonical = canonical.replace(".", "").replace(",", ".")
+            else:
+                canonical = canonical.replace(".", "")
+            canonical = canonical.replace(" ", "")
+            try:
+                numeric_value = Decimal(canonical)
+            except InvalidOperation:
+                return token
+
+            singular, plural = self._MEASUREMENT_UNITS[unit]
+            if unit == "km" and self.dialect == "br":
+                singular, plural = "quilômetro", "quilômetros"
+            unit_words = singular if abs(numeric_value) == 1 else plural
+            if self.lowercase_generated_units:
+                unit_words = unit_words.lower()
+            replacement = f"{spoken_amount} {unit_words}"
+            record_event(
+                "numeric_expression_normalized",
+                "portuguese_digits_to_words",
+                "measurement_quantity",
+                token,
+                replacement,
+                reason="Read a supported Portuguese SI quantity with unit agreement.",
+            )
+            return replacement
+
+        return self._MEASUREMENT_CANDIDATE_PATTERN.sub(replace, text)
+
+    def _replace_times(self, text: str) -> str:
+        """Read supported Portuguese HH:MM times under the configured policy."""
+        date_spans = [
+            match.span() for match in self._DATE_CANDIDATE_PATTERN.finditer(text)
+        ]
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if any(
+                start <= match.start() and match.end() <= end
+                for start, end in date_spans
+            ):
+                return token
+            if self.time_mode == "preserve":
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "portuguese_digits_to_words",
+                    "time_mode_required",
+                    token,
+                    reason="Preserved the time because time reading is disabled.",
+                )
+                return token
+
+            def decimal_value(name: str) -> int:
+                return int(
+                    "".join(
+                        str(unicodedata.decimal(char)) for char in match.group(name)
+                    )
+                )
+
+            hour = decimal_value("hour")
+            minute = decimal_value("minute")
+            suffix = (match.group("suffix") or "").strip().lower().replace(".", "")
+            if match.group("sign"):
+                rule = "signed_time_unsupported"
+                reason = "Signed clock times are not supported."
+            elif match.group("zone") is not None:
+                rule = "unsupported_time_zone"
+                reason = (
+                    "Times with timezone syntax are preserved as whole expressions."
+                )
+            elif match.group("second") is not None:
+                rule = "unsupported_time_seconds"
+                reason = "Times with seconds are preserved as whole expressions."
+            elif minute > 59:
+                rule = "invalid_clock_time"
+                reason = "The minute field must be between 00 and 59."
+            elif suffix and not 1 <= hour <= 12:
+                rule = "invalid_clock_time"
+                reason = (
+                    "A time with AM/PM notation must have an hour from 1 through 12."
+                )
+            elif suffix and self.time_mode == "24_hour":
+                hour = hour % 12 + (12 if suffix == "pm" else 0)
+                rule = None
+                reason = None
+            elif self.time_mode == "12_hour" and not 1 <= hour <= 12:
+                rule = "invalid_clock_time"
+                reason = "A 12-hour clock hour must be from 1 through 12."
+            elif self.time_mode == "24_hour" and not 0 <= hour <= 23:
+                rule = "invalid_clock_time"
+                reason = "A 24-hour clock hour must be from 0 through 23."
+            else:
+                rule = None
+                reason = None
+
+            if rule is not None:
+                record_event(
+                    "invalid_numeric_expression_preserved",
+                    "portuguese_digits_to_words",
+                    rule,
+                    token,
+                    reason=reason,
+                )
+                return token
+
+            if self.time_mode == "12_hour" and suffix and hour == 12:
+                if suffix == "am":
+                    hour_phrase = "meia-noite"
+                else:
+                    hour_phrase = "meio-dia"
+                if minute == 0:
+                    replacement = hour_phrase
+                elif minute == 45:
+                    replacement = "uma menos um quarto"
+                else:
+                    minute_phrase = "meia" if minute == 30 else self._spell(minute)
+                    replacement = f"{hour_phrase} e {minute_phrase}"
+            elif self.time_mode == "12_hour" and minute == 45:
+                next_hour = hour % 12 + 1
+                next_hour_words = "uma" if next_hour == 1 else self._spell(next_hour)
+                replacement = f"{next_hour_words} menos um quarto"
+            else:
+                hour_words = "uma" if hour == 1 else self._spell(hour)
+                if minute == 0:
+                    unit = "hora" if hour == 1 else "horas"
+                    replacement = f"{hour_words} {unit}"
+                elif self.time_mode == "12_hour" and minute == 30:
+                    replacement = f"{hour_words} e meia"
+                elif self.time_mode == "12_hour" and minute == 15:
+                    replacement = f"{hour_words} e um quarto"
+                else:
+                    replacement = f"{hour_words} e {self._spell(minute)}"
+            if self.time_mode == "12_hour" and suffix and hour != 12:
+                replacement += " da manhã" if suffix == "am" else " da tarde"
+            elif self.time_mode == "12_hour" and suffix and hour == 12 and minute == 45:
+                replacement += " da manhã" if suffix == "am" else " da tarde"
+
+            record_event(
+                "numeric_expression_normalized",
+                "portuguese_digits_to_words",
+                "clock_time",
+                token,
+                replacement,
+                reason=f"Read a valid time using the configured {self.time_mode} convention.",
+            )
+            return replacement
+
+        return self._TIME_CANDIDATE_PATTERN.sub(replace, text)
+
+    def _replace_dates(self, text: str) -> str:
+        """Verbalize validated dates under the configured input order."""
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if self.date_order is None:
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "portuguese_digits_to_words",
+                    "date_order_required",
+                    token,
+                    reason="Preserved the date because its input order is unspecified.",
+                )
+                return token
+            components = self._date_components(token, self.date_order)
+            if components is None:
+                record_event(
+                    "invalid_numeric_expression_preserved",
+                    "portuguese_digits_to_words",
+                    "invalid_or_unsupported_date",
+                    token,
+                    reason=(
+                        "The date is invalid, has unsupported syntax, or is outside "
+                        "the supported year range."
+                    ),
+                )
+                return token
+            year, month, day_value = components
+            day_words = "primeiro" if day_value == 1 else self._spell(day_value)
+            replacement = (
+                f"{day_words} de {self._MONTH_NAMES[month - 1]} de {self._spell(year)}"
+            )
+            record_event(
+                "numeric_expression_normalized",
+                "portuguese_digits_to_words",
+                "gregorian_date",
+                token,
+                replacement,
+                reason="Read a validated Portuguese numeric Gregorian date.",
+            )
+            return replacement
+
+        return self._DATE_CANDIDATE_PATTERN.sub(replace, text)
+
+    def _replace_fractions(self, text: str) -> str:
+        """Read a sourced subset of simple Portuguese fractions."""
+        date_spans = [
+            match.span() for match in self._DATE_CANDIDATE_PATTERN.finditer(text)
+        ]
+        mixed_matches = list(self._MIXED_FRACTION_CANDIDATE_PATTERN.finditer(text))
+        for match in mixed_matches:
+            if any(
+                start <= match.start() and match.end() <= end
+                for start, end in date_spans
+            ):
+                continue
+            record_event(
+                "unsupported_numeric_expression_preserved",
+                "portuguese_digits_to_words",
+                "mixed_fraction_unsupported",
+                match.group(),
+                reason="Preserved the complete mixed fraction; only simple fractions are supported.",
+            )
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if any(
+                start <= match.start() and match.end() <= end
+                for start, end in date_spans
+            ) or any(
+                mixed.start() <= match.start() and match.end() <= mixed.end()
+                for mixed in mixed_matches
+            ):
+                return token
+            if self.fraction_mode != "common":
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "portuguese_digits_to_words",
+                    "fraction_mode_required",
+                    token,
+                    reason="Preserved the fraction because fraction reading is disabled.",
+                )
+                return token
+
+            numerator_text = "".join(
+                str(unicodedata.decimal(char)) for char in match.group("numerator")
+            )
+            denominator_text = "".join(
+                str(unicodedata.decimal(char)) for char in match.group("denominator")
+            )
+            numerator, denominator = int(numerator_text), int(denominator_text)
+            if (
+                match.group("suffix")
+                or denominator == 0
+                or numerator > self.max_value
+                or numerator_text.startswith("0")
+                and len(numerator_text) > 1
+                or denominator_text.startswith("0")
+                and len(denominator_text) > 1
+                or denominator not in {1, 2, 3, 4, 5, 8, 10, 16}
+            ):
+                rule = (
+                    "zero_fraction_denominator"
+                    if denominator == 0
+                    else "unsupported_fraction"
+                )
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "portuguese_digits_to_words",
+                    rule,
+                    token,
+                    reason="The fraction is malformed or outside the validated subset.",
+                )
+                return token
+
+            numerator_words = self._spell(numerator)
+            denominator_words = {
+                1: "inteiro",
+                2: "meio",
+                3: "terço",
+                4: "quarto",
+                5: "quinto",
+                8: "oitavo",
+                10: "décimo",
+            }
+            if denominator == 16:
+                denominator_phrase = f"{self._spell(denominator)} avos"
+            else:
+                denominator_phrase = denominator_words[denominator]
+            if numerator != 1:
+                if denominator == 16:
+                    denominator_phrase = f"{self._spell(denominator)} avos"
+                else:
+                    denominator_phrase += "s"
+                if denominator == 1:
+                    denominator_phrase = "inteiros"
+            sign = match.group("sign")
+            replacement = f"{numerator_words} {denominator_phrase}"
+            if sign in {"-", "−"}:
+                replacement = f"menos {replacement}"
+            elif sign == "+":
+                replacement = f"mais {replacement}"
+            record_event(
+                "numeric_expression_normalized",
+                "portuguese_digits_to_words",
+                "simple_fraction",
+                token,
+                replacement,
+                reason="Read a supported Portuguese fraction without simplifying it.",
+            )
+            return replacement
+
+        return self._FRACTION_CANDIDATE_PATTERN.sub(replace, text)
 
     def _replace_ordinals(self, text: str) -> str:
         """Spell validated masculine and feminine ordinal abbreviations 1–20."""
@@ -794,7 +1394,13 @@ class PortugueseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
                 )
             ),
             additional_pattern=regex.compile(
-                rf"(?:{PortugueseDigitsToWordsNumberNormalizer._BRL_CANDIDATE_PATTERN.pattern}|"
+                rf"(?:{PortugueseDigitsToWordsNumberNormalizer._DATE_CANDIDATE_PATTERN.pattern}|"
+                rf"{PortugueseDigitsToWordsNumberNormalizer._TIME_CANDIDATE_PATTERN.pattern}|"
+                rf"{PortugueseDigitsToWordsNumberNormalizer._RANGE_CANDIDATE_PATTERN.pattern}|"
+                rf"{PortugueseDigitsToWordsNumberNormalizer._MEASUREMENT_CANDIDATE_PATTERN.pattern}|"
+                rf"{PortugueseDigitsToWordsNumberNormalizer._MIXED_FRACTION_CANDIDATE_PATTERN.pattern}|"
+                rf"{PortugueseDigitsToWordsNumberNormalizer._FRACTION_CANDIDATE_PATTERN.pattern}|"
+                rf"{PortugueseDigitsToWordsNumberNormalizer._BRL_CANDIDATE_PATTERN.pattern}|"
                 rf"{PortugueseDigitsToWordsNumberNormalizer._BRL_SCALED_CANDIDATE_PATTERN.pattern}|"
                 rf"{PortugueseDigitsToWordsNumberNormalizer._EUR_SCALED_CANDIDATE_PATTERN.pattern}|"
                 rf"{PortugueseDigitsToWordsNumberNormalizer._REGIONAL_FRACTIONAL_CANDIDATE_PATTERN.pattern}|"
@@ -805,6 +1411,12 @@ class PortugueseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
                 r"\s*(?:\+|−|-|×|x|X|÷|/)\s*[+\-−]?(?:\p{Nd}+(?:,\p{Nd}+)?|,\p{Nd}+)"
                 r"(?![\p{L}\p{M}\p{N}\p{Pc}]))",
                 flags=PortugueseDigitsToWordsNumberNormalizer._BRL_CANDIDATE_PATTERN.flags
+                | PortugueseDigitsToWordsNumberNormalizer._DATE_CANDIDATE_PATTERN.flags
+                | PortugueseDigitsToWordsNumberNormalizer._TIME_CANDIDATE_PATTERN.flags
+                | PortugueseDigitsToWordsNumberNormalizer._RANGE_CANDIDATE_PATTERN.flags
+                | PortugueseDigitsToWordsNumberNormalizer._MEASUREMENT_CANDIDATE_PATTERN.flags
+                | PortugueseDigitsToWordsNumberNormalizer._MIXED_FRACTION_CANDIDATE_PATTERN.flags
+                | PortugueseDigitsToWordsNumberNormalizer._FRACTION_CANDIDATE_PATTERN.flags
                 | PortugueseDigitsToWordsNumberNormalizer._REGIONAL_CURRENCY_CANDIDATE_PATTERN.flags,
             ),
         )

@@ -37,6 +37,7 @@ class BretonDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     # Meurgorf documents numerals composing before ``miliard``; the renderer
     # applies that productive scale rule through the English baseline bound.
     max_value = 999_999_999_999
+    _SCIENTIFIC_PERCENT_PATTERN = BaseNumberNormalizer._SCIENTIFIC_PERCENT_PATTERN
     max_currency_value = 999_999_999_999
     _units = (
         "zero",
@@ -85,6 +86,7 @@ class BretonDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         Text with supported values spelled in Breton.
         """
         text, protected = self.protect_unsupported_numbers(text)
+        text = self._replace_scientific_percentages(text)
         text = BaseNumberNormalizer._replace_scientific_expressions(
             text, self._replace_scientific
         )
@@ -113,6 +115,8 @@ class BretonDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
                 return 1 <= coefficient < 10 and not (
                     len(integer) > 1 and integer.startswith("0")
                 )
+            if cls._is_supported_scientific_percent(token):
+                return True
             currency_match = BaseNumberNormalizer._EURO_AMOUNT_PATTERN.fullmatch(token)
             if currency_match is not None:
                 if currency_match.group("sign_before") and currency_match.group(
@@ -167,13 +171,17 @@ class BretonDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
 
     def _replace_scientific(self, match: regex.Match[str]) -> str:
         """Render scientific notation with a documented Breton scoring phrase."""
-        parts = self._scientific_components(match.group())
+        return self._render_scientific_token(match.group())
+
+    def _render_scientific_token(self, token: str) -> str:
+        """Render one Breton scientific number without its percent marker."""
+        parts = self._scientific_components(token)
         if parts is None:
-            return match.group()
+            return token
         sign, integer, fraction, exponent_sign, exponent = parts
         coefficient = int(integer)
         if not 1 <= coefficient < 10 or (len(integer) > 1 and integer.startswith("0")):
-            return match.group()
+            return token
 
         mantissa = self._spell(coefficient)
         if fraction:
@@ -195,6 +203,32 @@ class BretonDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         # power. This is an explicit scoring readout composed from those
         # terms, not a claim of a unique spoken Breton formula.
         return f"{mantissa} liesaat dek d'ar mac'h {exponent_words}"
+
+    def _replace_scientific_percentages(self, text: str) -> str:
+        """Append Breton ``dre gant`` to supported scientific readings."""
+        return BaseNumberNormalizer._replace_scientific_percent_expressions(
+            text,
+            self._is_supported_scientific_percent,
+            self._render_scientific_token,
+            " dre gant",
+        )
+
+    @classmethod
+    def _is_supported_scientific_percent(cls, token: str) -> bool:
+        """Validate Breton scientific percentages with a normalized mantissa."""
+        match = cls._SCIENTIFIC_PERCENT_PATTERN.fullmatch(token)
+        if match is None:
+            return False
+        parts = cls._scientific_components(match.group("number"))
+        if parts is None:
+            return False
+        _, integer, _, _, exponent = parts
+        coefficient = int(integer)
+        return (
+            1 <= coefficient < 10
+            and not (len(integer) > 1 and integer.startswith("0"))
+            and not (len(exponent) > 1 and exponent.startswith("0"))
+        )
 
     def _replace_decimal_percent(self, text: str) -> str:
         """Read comma decimals, negative values, and percentages in Breton."""

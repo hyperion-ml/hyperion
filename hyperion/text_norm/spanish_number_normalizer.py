@@ -8,6 +8,9 @@ https://www.rae.es/gram%C3%A1tica/sintaxis/la-alternancia-ununo-art%C3%ADculos-y
 https://unicode.org/cldr/charts/49/summary/es.html
 https://www.canada.ca/en/immigration-refugees-citizenship/services/settle-canada/money.html
 https://laws-lois.justice.gc.ca/eng/acts/C-52/section-3.html
+The conservative currency ambiguity policy preserves a number before
+``real/reales`` because the RAE documents both adjectival and monetary uses:
+https://dle.rae.es/real
 Scientific readings use the RAE's ``por diez elevado a`` construction as
 demonstrated in the Xunta de Galicia's mathematics resource:
 https://recursos.edu.xunta.gal/sites/default/files/guia-creagal/1639064646/RC_MAT_2ESO_REA01_V01.pdf
@@ -19,10 +22,34 @@ as a deterministic composition; the exponent is not evaluated. Explicit
 currency-plus-scientific-percent forms remain unchanged. Explicit positive
 signs on marked currency amounts are retained with the scoring-convention
 word ``más``.
+
+``range_mode="to"`` renders validated ranges with Spanish ``de ... a ...``.
+The construction is documented in established Spanish usage as ``de dos a
+tres`` (for an interval):
+https://espanolavanzado.com/desde-o-de/
+Numeric Gregorian dates use the configured input order and are spoken as
+``veintinueve de febrero de dos mil veinticuatro``. FundéuRAE gives
+day-month-year as the Spanish order, supports ISO YMD in technical contexts,
+and documents ``uno``/``primero`` variation for day one; this normalizer uses
+the cardinal ``uno`` convention:
+https://www.fundeu.es/recomendacion/como-se-escriben-las-fechas/
+Simple fractions use a cardinal numerator plus the Spanish fractional form
+for denominators 1, 2, 3, 4, 5, 8, 10, and 16. Mixed fractions remain
+preserved; terminology and number construction follow FundéuRAE and the DLE:
+https://www.fundeu.es/consulta/numerales-fraccionarios-1993/
+https://www.fundeu.es/consulta/fracciones-de-la-unidad-1788/
+https://dle.rae.es/dieciseisavo
+https://dle.rae.es/d%C3%A9cimo
+Measurement symbols use the Spanish SI unit names and grammatical agreement.
+Symbols are case-sensitive and invariant in written form:
+https://www.fundeu.es/consulta/simbolos-2378/
+https://www.rae.es/diccionario-estudiante/docs/ortografia.pdf
 """
 
 import re
 import unicodedata
+from datetime import date
+from decimal import Decimal, InvalidOperation
 
 import regex
 
@@ -139,6 +166,7 @@ from .base_number_normalizer import (
     WordToDigitsNumberNormalizer,
     WordTokenToDigitsNumberNormalizer,
 )
+from .normalization_diagnostics import record_event
 
 
 class SpanishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
@@ -150,6 +178,97 @@ class SpanishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     """
 
     max_value = 999_999_999_999
+    _implemented_structured_modes = frozenset(
+        {"range_mode", "date", "fraction_mode", "measurement_mode"}
+    )
+    _MONTH_NAMES = (
+        "enero",
+        "febrero",
+        "marzo",
+        "abril",
+        "mayo",
+        "junio",
+        "julio",
+        "agosto",
+        "septiembre",
+        "octubre",
+        "noviembre",
+        "diciembre",
+    )
+    _DATE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"(?P<first>\p{Nd}{1,4})(?P<separator>[-/.])"
+        r"(?P<second>\p{Nd}{1,2})(?P=separator)(?P<third>\p{Nd}{1,4})"
+        r"(?P<suffix>(?:[-/.][\p{L}\p{M}\p{N}_-]+|"
+        r"T\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?(?:Z|[+\-]\p{Nd}{2}:?\p{Nd}{2})?|"
+        r"[ \t]+\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?"
+        r"(?:[ \t]*(?:Z|UTC|GMT|[+\-]\p{Nd}{2}:?\p{Nd}{2}))?))?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+    )
+    _FRACTION_ENDPOINT = r"[+\-−]?\p{Nd}+(?:[/⁄][+\-−]?\p{Nd}+)+"
+    _FRACTION_RANGE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        rf"{_FRACTION_ENDPOINT}[-‐‑‒–—―]{_FRACTION_ENDPOINT}"
+        r"(?:[ \t]*(?:°[cCfF]|mg|kg|km|m))?"
+        r"(?P<suffix>[\p{L}\p{M}\p{N}_-]+)?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+    )
+    _MIXED_FRACTION_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"[+\-−]?\p{Nd}+[ \u00a0\u202f]+\p{Nd}+[/⁄]"
+        r"[+\-−]?\p{Nd}+(?:[/⁄]\p{Nd}+)*"
+        r"(?:[ \t]+(?:°[cCfF]|mg|kg|km|m|metros?|kilómetros?|"
+        r"kilogramos?|miligramos?|euros?|dólares?|pesos?|libras?|reales?|"
+        r"(?i:USD|EUR|GBP|MXN|ARS|CLP|COP|PEN|VES|UYU|BOB|CRC|GTQ|PYG|DOP)))?"
+        r"(?:[ \t]*\p{Sc}|[\p{L}\p{M}_-]+)?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+    )
+    _FRACTION_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-−])"
+        r"(?P<currency_prefix>(?i:USD|EUR|GBP|MXN|ARS|CLP|COP|PEN|VES|"
+        r"UYU|BOB|CRC|GTQ|PYG|DOP)\s*|\p{Sc}\s*)?"
+        r"(?P<sign>[+\-−]?)(?P<numerator>\p{Nd}+)"
+        r"(?P<separator>[/⁄])(?P<denominator_sign>[+\-−]?)"
+        r"(?P<denominator>\p{Nd}+)"
+        r"(?P<suffix>(?:[ \t]*\p{Sc}|[ \t]+(?:°[cCfF]|mg|kg|km|m|metros?|kilómetros?|"
+        r"kilogramos?|miligramos?|euros?|dólares?|pesos?|libras?|reales?|"
+        r"(?i:USD|EUR|GBP|MXN|ARS|CLP|COP|PEN|VES|UYU|BOB|CRC|GTQ|PYG|DOP))|"
+        r"\p{Sc}|(?:[/⁄][+\-−]?\p{Nd}+)*[\p{L}\p{M}_-]*)"
+        r")"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,:/⁄]\p{Nd})"
+    )
+    _MEASUREMENT_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}\p{Sc}.,:/+\-−‐‑‒–—―])"
+        r"(?P<amount>[+\-−]?\p{Nd}+(?:[.,:/+\-−]\p{Nd}+|"
+        r"[ \u00a0\u202f]\p{Nd}+)*)[ \t]*"
+        r"(?P<unit>°[cCfF]|(?i:mg|kg|km|m|miligramas?|kilogramos?|"
+        r"kilómetros?|metros?|grados?[ \t]+Celsius|grados?[ \t]+Fahrenheit))"
+        r"(?P<suffix>[\p{N}_/-]*)"
+        r"(?![.,]\p{Nd})"
+    )
+    _MEASUREMENT_UNITS = {
+        "mg": ("miligramo", "miligramos"),
+        "kg": ("kilogramo", "kilogramos"),
+        "m": ("metro", "metros"),
+        "km": ("kilómetro", "kilómetros"),
+        "°C": ("grado Celsius", "grados Celsius"),
+        "°F": ("grado Fahrenheit", "grados Fahrenheit"),
+    }
+    _RANGE_ENDPOINT = (
+        r"[+\-−]?(?:\p{Nd}{1,3}(?:\.\p{Nd}{3})+|"
+        r"\p{Nd}{1,3}(?:[ \u00a0\u202f]\p{Nd}{3})+|\p{Nd}+)"
+        r"(?:,\p{Nd}+|\.\p{Nd}{1,2})?"
+    )
+    _RANGE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-−])"
+        rf"(?P<left>{_RANGE_ENDPOINT})[ \t]*"
+        r"(?P<separator>[-‐‑‒–—―])[ \t]*"
+        rf"(?P<right>{_RANGE_ENDPOINT})"
+        r"(?P<unit>[ \t]*(?:°[cCfF]|mg|kg|km|m))?"
+        r"(?P<suffix>[\p{L}\p{M}\p{N}_-]+)?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,:/+\-−]\p{Nd}|"
+        r"[ \u00a0\u202f]\p{Nd}{3})"
+    )
     _SCIENTIFIC_NUMBER = (
         r"\p{Nd}+(?:[.,]\p{Nd}+)?"
         r"(?:[eE][+\-−]?\p{Nd}+|\s*[xX×*·⋅]\s*10"
@@ -616,6 +735,10 @@ class SpanishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             rf"EUR|€|MXN|{self._REGIONAL_CURRENCY_CODES}|US\$|\$|euros?",
             scale_pattern=r"mil\s+millones|millón|millones",
         )
+        text = self._replace_dates(text)
+        text = self._replace_ranges(text)
+        text = self._replace_fractions(text)
+        text = self._replace_measurements(text)
         text = self.qualify_locale_currency_symbols(text)
         text = self.qualify_cad_currency_symbol(text)
         text = self.qualify_php_currency_symbol(text)
@@ -1571,6 +1694,12 @@ class SpanishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
                 rf"{SpanishDigitsToWordsNumberNormalizer._PAB_SYMBOL_CANDIDATE_PATTERN.pattern}|"
                 rf"{SpanishDigitsToWordsNumberNormalizer._CRC_SYMBOL_CANDIDATE_PATTERN.pattern}|"
                 rf"{SpanishDigitsToWordsNumberNormalizer._GTQ_SYMBOL_CANDIDATE_PATTERN.pattern}|"
+                rf"{SpanishDigitsToWordsNumberNormalizer._RANGE_CANDIDATE_PATTERN.pattern}|"
+                rf"{SpanishDigitsToWordsNumberNormalizer._DATE_CANDIDATE_PATTERN.pattern}|"
+                rf"{SpanishDigitsToWordsNumberNormalizer._FRACTION_RANGE_CANDIDATE_PATTERN.pattern}|"
+                rf"{SpanishDigitsToWordsNumberNormalizer._MIXED_FRACTION_CANDIDATE_PATTERN.pattern}|"
+                rf"{SpanishDigitsToWordsNumberNormalizer._FRACTION_CANDIDATE_PATTERN.pattern}|"
+                rf"{SpanishDigitsToWordsNumberNormalizer._MEASUREMENT_CANDIDATE_PATTERN.pattern}|"
                 rf"{SpanishDigitsToWordsNumberNormalizer._ORDINAL_ABBREVIATION_CANDIDATE_PATTERN.pattern}|"
                 rf"{SpanishDigitsToWordsNumberNormalizer._DEGREE_AMOUNT_CANDIDATE_PATTERN.pattern}|"
                 rf"{SpanishDigitsToWordsNumberNormalizer._UNSUPPORTED_FRANC_AMOUNT_CANDIDATE_PATTERN.pattern}|"
@@ -1584,12 +1713,472 @@ class SpanishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
                 | SpanishDigitsToWordsNumberNormalizer._PAB_SYMBOL_CANDIDATE_PATTERN.flags
                 | SpanishDigitsToWordsNumberNormalizer._CRC_SYMBOL_CANDIDATE_PATTERN.flags
                 | SpanishDigitsToWordsNumberNormalizer._GTQ_SYMBOL_CANDIDATE_PATTERN.flags
+                | SpanishDigitsToWordsNumberNormalizer._RANGE_CANDIDATE_PATTERN.flags
+                | SpanishDigitsToWordsNumberNormalizer._DATE_CANDIDATE_PATTERN.flags
+                | SpanishDigitsToWordsNumberNormalizer._FRACTION_RANGE_CANDIDATE_PATTERN.flags
+                | SpanishDigitsToWordsNumberNormalizer._MIXED_FRACTION_CANDIDATE_PATTERN.flags
+                | SpanishDigitsToWordsNumberNormalizer._FRACTION_CANDIDATE_PATTERN.flags
+                | SpanishDigitsToWordsNumberNormalizer._MEASUREMENT_CANDIDATE_PATTERN.flags
                 | SpanishDigitsToWordsNumberNormalizer._ORDINAL_ABBREVIATION_CANDIDATE_PATTERN.flags
                 | SpanishDigitsToWordsNumberNormalizer._DEGREE_AMOUNT_CANDIDATE_PATTERN.flags
                 | SpanishDigitsToWordsNumberNormalizer._UNSUPPORTED_FRANC_AMOUNT_CANDIDATE_PATTERN.flags
                 | SpanishDigitsToWordsNumberNormalizer._CURRENCY_SCIENTIFIC_PERCENT_CANDIDATE_PATTERN.flags,
             ),
         )
+
+    @classmethod
+    def _is_supported_range(cls, token: str, range_mode: str) -> bool:
+        """Validate complete Spanish range syntax and both numeric endpoints."""
+        match = cls._RANGE_CANDIDATE_PATTERN.fullmatch(token)
+        if (
+            match is None
+            or match.group("unit")
+            or match.group("suffix")
+            or range_mode != "to"
+        ):
+            return False
+        for endpoint in (match.group("left"), match.group("right")):
+            normalized = "".join(
+                (
+                    str(unicodedata.decimal(char))
+                    if unicodedata.category(char) == "Nd"
+                    else char
+                )
+                for char in endpoint
+            )
+            unsigned = normalized.lstrip("+−-")
+            integer, _, fraction = (
+                unsigned.replace("\u00a0", " ").replace("\u202f", " ").partition(",")
+            )
+            groups = integer.split(".")
+            if len(groups) > 1 and len(groups[-1]) in {1, 2}:
+                if len(groups) != 2:
+                    return False
+                integer, fraction = groups[0], groups[1]
+            else:
+                integer = "".join(groups)
+            integer = integer.replace(" ", "")
+            if not integer.isdigit() or len(fraction) > 18:
+                return False
+            if int(integer) > cls.max_value:
+                return False
+        return True
+
+    def _replace_ranges(self, text: str) -> str:
+        """Render supported ranges using Spanish ``de ... a ...`` wording."""
+        date_spans = [
+            match.span() for match in self._DATE_CANDIDATE_PATTERN.finditer(text)
+        ]
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if any(
+                start <= match.start() and match.end() <= end
+                for start, end in date_spans
+            ):
+                return token
+            if not self._is_supported_range(token, self.range_mode):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "spanish_digits_to_words",
+                    "range_preserved",
+                    token,
+                    reason=(
+                        "The range is disabled, out of range, or has an "
+                        "unsupported unit."
+                    ),
+                )
+                return token
+
+            left = self._render_range_endpoint(match.group("left"))
+            right = self._render_range_endpoint(match.group("right"))
+            if regex.search(r"\p{Nd}", left) or regex.search(r"\p{Nd}", right):
+                record_event(
+                    "ambiguous_expression_preserved",
+                    "spanish_digits_to_words",
+                    "ambiguous_range_endpoint",
+                    token,
+                    reason=(
+                        "At least one endpoint has an ambiguous or unsupported "
+                        "Spanish numeric format."
+                    ),
+                )
+                return token
+            replacement = f"de {left} a {right}"
+            record_event(
+                "numeric_expression_normalized",
+                "spanish_digits_to_words",
+                "numeric_range",
+                token,
+                replacement,
+                reason="Read a supported Spanish numeric range.",
+            )
+            return replacement
+
+        return self._RANGE_CANDIDATE_PATTERN.sub(replace, text)
+
+    @staticmethod
+    def _render_range_endpoint(endpoint: str) -> str:
+        """Reuse Spanish's existing numeral renderer for a validated endpoint."""
+        normalizer = SpanishDigitsToWordsNumberNormalizer(range_mode="preserve")
+        return normalizer(endpoint)
+
+    @classmethod
+    def _date_components(
+        cls, token: str, date_order: str | None
+    ) -> tuple[int, int, int] | None:
+        """Parse a valid supported Gregorian date under explicit input order."""
+        match = cls._DATE_CANDIDATE_PATTERN.fullmatch(token)
+        if match is None or match.group("suffix") or date_order is None:
+            return None
+        fields = [
+            "".join(str(unicodedata.decimal(char)) for char in match.group(name))
+            for name in ("first", "second", "third")
+        ]
+        first, second, third = fields
+        if date_order == "YMD":
+            if len(first) != 4 or len(second) > 2 or len(third) > 2:
+                return None
+            year, month, day = int(first), int(second), int(third)
+        else:
+            if len(third) != 4 or len(first) > 2 or len(second) > 2:
+                return None
+            year = int(third)
+            month, day = (
+                (int(first), int(second))
+                if date_order == "MDY"
+                else (int(second), int(first))
+            )
+        if not 1000 <= year <= 2099:
+            return None
+        try:
+            date(year, month, day)
+        except ValueError:
+            return None
+        return year, month, day
+
+    def _replace_dates(self, text: str) -> str:
+        """Read valid dates using configured input order and Spanish grammar."""
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            components = self._date_components(token, self.date_order)
+            if components is None:
+                rule = (
+                    "date_order_required"
+                    if self.date_order is None
+                    else "invalid_gregorian_date"
+                )
+                reason = (
+                    "Preserved the date because input order is unspecified."
+                    if self.date_order is None
+                    else "Preserved an invalid, unsupported, or suffixed date."
+                )
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "spanish_digits_to_words",
+                    rule,
+                    token,
+                    reason=reason,
+                )
+                return token
+
+            year, month, day = components
+            day_words = "uno" if day == 1 else _cardinal(day)
+            replacement = (
+                f"{day_words} de {self._MONTH_NAMES[month - 1]} de {_cardinal(year)}"
+            )
+            record_event(
+                "numeric_expression_normalized",
+                "spanish_digits_to_words",
+                "gregorian_date",
+                token,
+                replacement,
+                reason=(
+                    f"Read a valid Gregorian date using configured "
+                    f"{self.date_order} input order."
+                ),
+            )
+            return replacement
+
+        return self._DATE_CANDIDATE_PATTERN.sub(replace, text)
+
+    @classmethod
+    def _fraction_components(
+        cls, match: regex.Match[str], fraction_mode: str
+    ) -> tuple[int, int, str] | None:
+        """Parse a supported simple fraction without reducing its value."""
+        if (
+            fraction_mode != "common"
+            or match.group("currency_prefix")
+            or match.group("suffix")
+            or match.group("denominator_sign")
+        ):
+            return None
+        numerator_text = match.group("numerator")
+        denominator_text = match.group("denominator")
+        if any(
+            len(value) > 1 and unicodedata.decimal(value[0]) == 0
+            for value in (numerator_text, denominator_text)
+        ):
+            return None
+        numerator = int(
+            "".join(str(unicodedata.decimal(char)) for char in numerator_text)
+        )
+        denominator = int(
+            "".join(str(unicodedata.decimal(char)) for char in denominator_text)
+        )
+        if (
+            numerator == 0
+            or numerator > cls.max_value
+            or denominator not in {1, 2, 3, 4, 5, 8, 10, 16}
+        ):
+            return None
+        return numerator, denominator, match.group("sign")
+
+    def _replace_fractions(self, text: str) -> str:
+        """Read a bounded set of Spanish simple fractions without arithmetic."""
+        date_spans = [
+            match.span() for match in self._DATE_CANDIDATE_PATTERN.finditer(text)
+        ]
+        protected_spans = [
+            match.span()
+            for pattern in (
+                self._DATE_CANDIDATE_PATTERN,
+                self._FRACTION_RANGE_CANDIDATE_PATTERN,
+                self._MIXED_FRACTION_CANDIDATE_PATTERN,
+            )
+            for match in pattern.finditer(text)
+        ]
+        for pattern, rule, reason in (
+            (
+                self._FRACTION_RANGE_CANDIDATE_PATTERN,
+                "fraction_range_unsupported",
+                "Preserved the complete range because fraction endpoints are unsupported.",
+            ),
+            (
+                self._MIXED_FRACTION_CANDIDATE_PATTERN,
+                "mixed_fraction_unsupported",
+                "Preserved the complete mixed fraction; only simple fractions are supported.",
+            ),
+        ):
+            for match in pattern.finditer(text):
+                if any(
+                    start <= match.start() and match.end() <= end
+                    for start, end in date_spans
+                ):
+                    continue
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "spanish_digits_to_words",
+                    rule,
+                    match.group(),
+                    reason=reason,
+                )
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if any(
+                start <= match.start() and match.end() <= end
+                for start, end in protected_spans
+            ):
+                return token
+            if self.fraction_mode != "common":
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "spanish_digits_to_words",
+                    "fraction_mode_required",
+                    token,
+                    reason="Preserved the fraction because fraction reading is disabled.",
+                )
+                return token
+            if (
+                match.group("denominator")
+                and int(
+                    "".join(
+                        str(unicodedata.decimal(char))
+                        for char in match.group("denominator")
+                    )
+                )
+                == 0
+            ):
+                rule = "zero_fraction_denominator"
+                reason = "A fraction with a zero denominator is unsupported."
+            elif match.group("suffix"):
+                rule = "malformed_fraction"
+                reason = "Preserved a malformed or suffixed fraction atomically."
+            elif any(
+                len(value) > 1 and unicodedata.decimal(value[0]) == 0
+                for value in (match.group("numerator"), match.group("denominator"))
+            ):
+                rule = "leading_zero_fraction"
+                reason = "Preserved a fraction with a zero-padded component."
+            else:
+                rule = "unsupported_fraction"
+                reason = "The fraction is outside the validated Spanish subset."
+            components = self._fraction_components(match, self.fraction_mode)
+            if components is None:
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "spanish_digits_to_words",
+                    rule,
+                    token,
+                    reason=reason,
+                )
+                return token
+
+            numerator, denominator, sign = components
+            numerator_words = _cardinal(numerator)
+            if numerator == 1:
+                numerator_words = self._apocopate_currency_count(numerator_words)
+            if denominator == 1:
+                denominator_word = "entero" if numerator == 1 else "enteros"
+            else:
+                denominator_word = {
+                    2: "medio",
+                    3: "tercio",
+                    4: "cuarto",
+                    5: "quinto",
+                    8: "octavo",
+                    10: "décimo",
+                    16: "dieciseisavo",
+                }[denominator]
+                if numerator != 1:
+                    denominator_word += "s"
+            replacement = f"{numerator_words} {denominator_word}"
+            if sign in {"-", "−"}:
+                replacement = f"menos {replacement}"
+            elif sign == "+":
+                replacement = f"más {replacement}"
+            record_event(
+                "numeric_expression_normalized",
+                "spanish_digits_to_words",
+                "simple_fraction",
+                token,
+                replacement,
+                reason="Read a supported Spanish fraction without simplifying it.",
+            )
+            return replacement
+
+        return self._FRACTION_CANDIDATE_PATTERN.sub(replace, text)
+
+    def _replace_measurements(self, text: str) -> str:
+        """Read supported Spanish measurements when explicitly enabled."""
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            amount = match.group("amount")
+            unit = match.group("unit")
+            if self.measurement_mode != "verbalize":
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "spanish_digits_to_words",
+                    "measurement_mode_required",
+                    token,
+                    reason="Measurement reading is disabled.",
+                )
+                return token
+            if match.group("suffix") or unit not in self._MEASUREMENT_UNITS:
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "spanish_digits_to_words",
+                    "unsupported_measurement",
+                    token,
+                    reason="The unit spelling or quantity syntax is unsupported.",
+                )
+                return token
+
+            normalized = "".join(
+                (
+                    str(unicodedata.decimal(char))
+                    if unicodedata.category(char) == "Nd"
+                    else char
+                )
+                for char in amount
+            ).replace("−", "-")
+            if not BaseNumberNormalizer._is_supported_decimal_percent_expression(
+                normalized,
+                max_value=self.max_value,
+                decimal_separators=(",", "."),
+                grouping_separators=(".", " ", "\u00a0", "\u202f"),
+                ambiguous_three_digit_fraction=False,
+                ambiguous_single_grouping_separator=True,
+            ):
+                record_event(
+                    "ambiguous_expression_preserved",
+                    "spanish_digits_to_words",
+                    "ambiguous_measurement_amount",
+                    token,
+                    reason="The quantity has ambiguous or unsupported numeric syntax.",
+                )
+                return token
+
+            spoken_amount = BaseNumberNormalizer._replace_decimal_percent_expressions(
+                normalized,
+                _cardinal,
+                max_value=self.max_value,
+                decimal_separator=",",
+                alternate_decimal_separator=".",
+                decimal_word="coma",
+                negative_word="menos",
+                positive_word="más",
+                percent_words=" por ciento",
+                grouping_separators=(".", " ", "\u00a0", "\u202f"),
+                ambiguous_three_digit_fraction=False,
+                ambiguous_single_grouping_separator=True,
+            )
+            if regex.search(r"\p{Nd}", spoken_amount):
+                record_event(
+                    "ambiguous_expression_preserved",
+                    "spanish_digits_to_words",
+                    "ambiguous_measurement_amount",
+                    token,
+                    reason="The quantity could not be rendered without ambiguity.",
+                )
+                return token
+
+            unsigned = normalized.lstrip("+-")
+            canonical = unsigned.replace("\u00a0", " ").replace("\u202f", " ")
+            if "," in canonical:
+                canonical = canonical.replace(".", "").replace(",", ".")
+            elif "." in canonical:
+                if canonical.count(".") > 1:
+                    canonical = canonical.replace(".", "")
+                else:
+                    _, fraction = canonical.split(".")
+                    if len(fraction) == 3:
+                        record_event(
+                            "ambiguous_expression_preserved",
+                            "spanish_digits_to_words",
+                            "ambiguous_measurement_amount",
+                            token,
+                            reason="A period followed by three digits is ambiguous grouping.",
+                        )
+                        return token
+            canonical = canonical.replace(" ", "")
+            try:
+                numeric_value = Decimal(canonical)
+            except InvalidOperation:
+                return token
+
+            singular, plural = self._MEASUREMENT_UNITS[unit]
+            unit_words = singular if abs(numeric_value) == 1 else plural
+            if self.lowercase_generated_units:
+                unit_words = unit_words.lower()
+            if not any(separator in normalized for separator in (",", ".")):
+                spoken_amount = self._apocopate_currency_count(spoken_amount)
+            replacement = f"{spoken_amount} {unit_words}"
+            record_event(
+                "numeric_expression_normalized",
+                "spanish_digits_to_words",
+                "measurement_quantity",
+                token,
+                replacement,
+                reason="Read a supported Spanish measurement and applied unit agreement.",
+            )
+            return replacement
+
+        return self._MEASUREMENT_CANDIDATE_PATTERN.sub(replace, text)
 
 
 class SpanishWordToDigitsNumberNormalizer(WordTokenToDigitsNumberNormalizer):
@@ -1601,6 +2190,7 @@ class SpanishWordToDigitsNumberNormalizer(WordTokenToDigitsNumberNormalizer):
     """
 
     digits_to_words_normalizer_class = SpanishDigitsToWordsNumberNormalizer
+    _supports_conservative_currency_ambiguity = True
     _zero_words = frozenset(["cero"])
     max_value = 999_999_999_999
     _unsupported_number_prefix_words = frozenset(
@@ -1883,6 +2473,38 @@ class SpanishWordToDigitsNumberNormalizer(WordTokenToDigitsNumberNormalizer):
             ):
                 return False
 
+        return True
+
+    def _preserve_conservative_currency_ambiguity(
+        self,
+        text: str,
+        matches: list[re.Match[str]],
+        words: list[str],
+        start: int,
+        end: int,
+    ) -> bool:
+        if (
+            getattr(self, "currency_ambiguity_policy", "legacy") != "conservative"
+            or end >= len(matches)
+            or words[end] not in {"real", "reales"}
+            or not self._is_joinable_gap(
+                text[matches[end - 1].end() : matches[end].start()]
+            )
+        ):
+            return False
+
+        span = (matches[start].start(), matches[end].end())
+        record_event(
+            "ambiguous_expression",
+            "spanish_word_to_digits",
+            "ambiguous_currency_unit",
+            text[span[0] : span[1]],
+            input_span=span,
+            reason=(
+                "real/reales can be an adjective or a monetary noun; "
+                "the conservative policy preserves the complete phrase."
+            ),
+        )
         return True
 
     _SMALL_VALUES = {

@@ -70,7 +70,7 @@ def test_english_replacements_do_not_change_unrelated_words():
 
 def test_conflicting_number_directions_raise_value_error():
     with pytest.raises(ValueError, match="mutually exclusive"):
-        EnglishTextNormalizer(standardize_numbers=True, standardize_numbers_rev=True)
+        EnglishTextNormalizer(standardize_numbers_words_to_digits=True, standardize_numbers_digits_to_words=True)
 
 
 @pytest.mark.parametrize(
@@ -185,7 +185,7 @@ def test_euro_and_pound_text_normalization_in_both_directions():
         "i owe twelve pounds and one euro"
     )
     forward = EnglishTextNormalizer(
-        standardize_numbers=True, standardize_numbers_rev=False
+        standardize_numbers_words_to_digits=True, standardize_numbers_digits_to_words=False
     )
     assert forward("one euro and twelve pounds.") == "€1 and £12"
 
@@ -206,7 +206,7 @@ def test_digit_sequences_and_unsupported_grouping_are_preserved(text):
 
 def test_english_digit_output_preserves_currency_and_decimals_around_one():
     normalize = EnglishTextNormalizer(
-        standardize_numbers=True, standardize_numbers_rev=False
+        standardize_numbers_words_to_digits=True, standardize_numbers_digits_to_words=False
     )
     assert normalize("one dollar, one point two five.") == "$1 1.25"
 
@@ -286,7 +286,6 @@ def test_base_protection_preserves_scientific_notation_as_a_whole_expression():
         "1e-",
         "1e3.4",
         "$1.2e+3",
-        "1e3%",
         "2×10^+",
         "2×10^3 €",
     ],
@@ -299,6 +298,30 @@ def test_non_english_text_normalizers_preserve_scientific_notation(
     module_name, class_name = normalizer_path.rsplit(".", 1)
     normalizer_class = getattr(import_module(module_name), class_name)
     assert normalizer_class()(text) == text
+
+
+@pytest.mark.parametrize(
+    ("normalizer_path", "expected"),
+    [
+        (
+            "hyperion.text_norm.spanish_text_normalizer.SpanishTextNormalizer",
+            "uno por diez elevado a tres por ciento",
+        ),
+        (
+            "hyperion.text_norm.french_text_normalizer.FrenchTextNormalizer",
+            "un fois dix puissance trois pour cent",
+        ),
+    ],
+)
+def test_non_english_text_normalizers_expand_supported_scientific_percentages(
+    normalizer_path, expected
+):
+    """Expand documented scientific percentages in Spanish and French."""
+    from importlib import import_module
+
+    module_name, class_name = normalizer_path.rsplit(".", 1)
+    normalizer_class = getattr(import_module(module_name), class_name)
+    assert normalizer_class()("1e3%") == expected
 
 
 def test_all_non_english_text_normalizers_preserve_unsupported_numeric_syntax():

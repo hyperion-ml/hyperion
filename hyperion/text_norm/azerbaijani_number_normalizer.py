@@ -10,9 +10,10 @@ https://minnacrd.ru/index.php/activities/azerbaidzancy-3369
 https://www.cbr.ru/eng/cash_circulation/
 
 Supports nonnegative cardinal integers through 999,999,999,999, Azerbaijani decimal
-expressions, AZN amounts, and whole-unit IRR/RUB values that retain their ISO
-codes because regional currency nouns and minor-unit readings are unverified. The
-canonical cardinal forms omit bir before yüz and min and use milyard for 10**9.
+expressions, AZN amounts, and whole-unit IRR amounts using the sourced name
+``İran rialı``. Whole-unit RUB amounts retain their ISO code because an Azerbaijani
+currency name has not been verified. IRR/RUB minor-unit readings are unsupported.
+The canonical cardinal forms omit bir before yüz and min and use milyard for 10**9.
 """
 
 import re
@@ -204,7 +205,7 @@ class AzerbaijaniDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         return int("".join(str(unicodedata.decimal(char)) for char in digits))
 
     def _replace_currency_amounts(self, text: str) -> str:
-        """Render AZN amounts and code-retained whole-unit IRR/RUB values."""
+        """Render AZN and whole-unit IRR amounts; retain RUB codes."""
 
         def replace(match: regex.Match[str]) -> str:
             if not self._is_supported_currency(match):
@@ -219,7 +220,8 @@ class AzerbaijaniDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             if currency in {"IRR", "RUB"}:
                 if comma or (len(integer_text) > 1 and integer_text.startswith("0")):
                     return match.group()
-                words = f"{self._spell(integer)} {currency}"
+                currency_name = "İran rialı" if currency == "IRR" else currency
+                words = f"{self._spell(integer)} {currency_name}"
                 if sign in {"-", "−"}:
                     return f"mənfi {words}"
                 return f"müsbət {words}" if sign == "+" else words

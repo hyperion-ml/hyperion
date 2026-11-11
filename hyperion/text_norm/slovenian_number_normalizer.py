@@ -1,11 +1,22 @@
-"""Slovenian cardinal integers with standard standalone forms.
+"""Slovenian cardinal and numeric-expression normalization.
 
 References:
 https://github.com/savoirfairelinux/num2words/blob/master/num2words/lang_SL.py
 https://github.com/savoirfairelinux/num2words/blob/master/tests/test_sl.py
 https://github.com/gregopet/zapis-slovenskih-stevil
+https://pravopis8v2.amebis.si/gen/sp8.html
+https://svetovalnica.zrc-sazu.si/topic/378/branje-in-pisanje-decimalno-zapis%C4%8Danih-%C5%A1tevil/1
+https://european-union.europa.eu/document/download/b9fdeae1-dc66-47a7-a902-fb941309e744_sl?filename=publication6336_en.pdf
 
-Supports ungrouped nonnegative cardinal integers through 999,999,999,999.
+The digit-to-words renderer supports cardinal integers through
+999,999,999,999, comma decimals, signed values, percentages, scientific
+notation, and explicitly marked EUR amounts. Decimal fractions preserve their
+written precision, reading zero-containing fractions digitwise and other
+fractions as cardinals. EUR amounts accept up to two cent digits and use
+Slovenian agreement for ``evro``/``cent``. Unsupported or ambiguous
+expressions remain unchanged. The configured cardinal ceiling is broader than
+the independently sourced examples and is not validated at every composition
+boundary.
 """
 
 import re

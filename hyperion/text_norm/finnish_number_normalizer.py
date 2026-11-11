@@ -83,6 +83,7 @@ class FinnishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         r"\s*\+\s*[+\-−]?\p{Nd}+(?:[,.]\p{Nd}+)?"
         r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
     )
+    _SCIENTIFIC_PERCENT_PATTERN = BaseNumberNormalizer._SCIENTIFIC_PERCENT_PATTERN
 
     def __call__(self, text: str) -> str:
         """Convert supported Finnish numeric expressions in text.
@@ -120,6 +121,7 @@ class FinnishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             positive_word="plus",
         )
         text = self._replace_sek_amounts(text)
+        text = self._replace_scientific_percentages(text)
         text = BaseNumberNormalizer._replace_scientific_expressions(
             text, self._replace_scientific_expression
         )
@@ -153,6 +155,19 @@ class FinnishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             if len(integer_digits) > 1 and integer_digits.startswith("0"):
                 return False
             return True
+        scientific_percent = (
+            FinnishDigitsToWordsNumberNormalizer._SCIENTIFIC_PERCENT_PATTERN.fullmatch(
+                token
+            )
+        )
+        if scientific_percent is not None:
+            components = FinnishDigitsToWordsNumberNormalizer._scientific_components(
+                scientific_percent.group("number")
+            )
+            if components is None:
+                return False
+            _, integer_digits, _, _, _ = components
+            return not (len(integer_digits) > 1 and integer_digits.startswith("0"))
         return (
             BaseNumberNormalizer._is_supported_euro_amount(
                 token,
@@ -171,6 +186,15 @@ class FinnishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
                 ambiguous_single_grouping_separator=True,
                 allow_positive_sign=True,
             )
+        )
+
+    def _replace_scientific_percentages(self, text: str) -> str:
+        """Render scientific percentages without evaluating their exponent."""
+        return BaseNumberNormalizer._replace_scientific_percent_expressions(
+            text,
+            self._is_supported_numeric_expression,
+            self._render_scientific_token,
+            " prosenttia",
         )
 
     @staticmethod
@@ -286,12 +310,16 @@ class FinnishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
 
     def _replace_scientific_expression(self, match: regex.Match[str]) -> str:
         """Render Finnish scientific notation without evaluating its power."""
-        parts = self._scientific_components(match.group())
+        return self._render_scientific_token(match.group())
+
+    def _render_scientific_token(self, token: str) -> str:
+        """Render one Finnish scientific token without its percent suffix."""
+        parts = self._scientific_components(token)
         if parts is None:
-            return match.group()
+            return token
         sign, integer_digits, fraction_digits, exponent_sign, exponent_digits = parts
         if len(integer_digits) > 1 and integer_digits.startswith("0"):
-            return match.group()
+            return token
         mantissa = self._spell(int(integer_digits))
         if fraction_digits:
             mantissa += " pilkku " + " ".join(

@@ -5,6 +5,75 @@ Text Normalization API
 ASR targets, and text-based evaluation. Normalization policy is task-specific:
 record the normalizer configuration with any metric result that depends on it.
 
+Configuration export and diagnostics
+------------------------------------
+
+``BasicTextNormalizer``, every registered language normalizer, and
+``MultilingualTextNormalizer`` expose ``get_config()``. It returns copied,
+JSON-compatible constructor arguments only; it does not include the class name,
+implementation version, runtime cache, or per-call data. Reconstruct an
+instance by passing the returned arguments to its known class:
+
+.. code-block:: python
+
+   config = normalizer.get_config()
+   restored = EnglishTextNormalizer(**config)
+
+Applications that need to select the class dynamically should keep that
+metadata in a separate envelope, for example ``{"class_name":
+type(normalizer).__name__, "config": config}``, and resolve the class through
+``TextNormalizerFactory`` rather than importing arbitrary names. Package and
+resource versions should also be recorded separately: constructor arguments
+cannot guarantee identical output after normalization code or external
+resources change. A language normalizer whose full constructor policy is not
+implemented for export raises ``NotImplementedError``. A class also raises
+``ValueError`` when its runtime text configuration can no longer be represented
+by its constructor arguments.
+
+``normalize_with_diagnostics(text)`` returns a ``NormalizationResult`` with
+``text`` and ordered ``events``. Call ``to_dict()`` on the result or an event
+to obtain JSON-compatible data. Each event contains ``category``, ``stage``,
+``rule``, ``original``, ``replacement``, ``input_span``, and ``reason``.
+``input_span`` is a zero-based, half-open ``(start, end)`` span in the original
+Python string; it is ``None`` when provenance cannot be established reliably.
+The current implementation can report exact spans for configured annotation
+matches. Most later-stage events have no span because Unicode, text, or number
+conversion may already have changed offsets.
+
+Implemented categories include ``removed_content`` for configured removals,
+``annotation_replacement_applied`` for configured canonical annotation
+mapping, ``character_mapping_applied`` for configured transliterations,
+``potentially_ambiguous_replacement_applied`` for selected English replacement
+and spelling rules, ``ambiguous_expression_preserved`` for the limited English
+apostrophe-contraction and conservative abbreviation detectors, and
+``unsupported_numeric_expression_preserved`` for numeric rejection paths
+instrumented in the English number normalizers. Numeric reporting is not
+exhaustive: an empty event list does not prove that every expression was
+understood or unambiguous. Diagnostics are currently implemented for the
+basic, English, and registered non-English text normalizers. Multilingual
+normalization delegates to the selected cached normalizer. Ordinary calls do
+not retain diagnostic state. Number diagnostics remain limited to decisions
+reported by the selected number-normalizer implementation.
+
+For training preparation, selected event categories can be used to flag a
+sample for review without rejecting it automatically:
+
+.. code-block:: python
+
+   result = normalizer.normalize_with_diagnostics(text)
+   review_categories = {
+       "ambiguous_expression_preserved",
+       "unsupported_numeric_expression_preserved",
+   }
+   if any(event.category in review_categories for event in result.events):
+       flag_sample(...)
+
+Apply the same normalization configuration independently to reference and
+hypothesis text for WER/CER. For ASR or TTS preparation, save the constructor
+configuration with the trained artifact and reuse it at inference. Pronunciation
+dictionaries and grapheme-to-phoneme conversion remain separately configured
+stages; this API does not serialize them.
+
 All text normalizers accept ``normalize_apostrophes=True`` by default. This
 replaces U+2019 (``’``) with the ASCII apostrophe (``'``) before
 language-specific processing. Set it to ``False`` to preserve that character
@@ -30,6 +99,194 @@ default to ``True``. They remove annotations such as ``[laughter]``,
 words. This can make ASR references and hypotheses comparable without scoring
 annotation conventions as word errors. Set either option to ``False`` when
 bracketed or parenthesized text is meaningful transcript content.
+
+Dataset-specific annotation policies can be configured with the
+``annotation_replacements`` mapping. Its keys are complete, literal,
+case-sensitive annotation strings, and its values are the desired output.
+An empty value removes a match; mapping an annotation to itself explicitly
+preserves it. The mapping defaults to ``None`` and is copied when a normalizer
+is constructed. Aliases should be listed explicitly, since the normalizer does
+not guess spellings or meanings.
+
+The input is Unicode-normalized before matching, using the selected form (or
+NFKD when ``remove_diacritics=True``). Mapping keys are not normalized behind
+the scenes, so write them in the form that appears after input normalization.
+Matching is literal and case-sensitive; if multiple keys match at the same
+position, the longest key wins. Replacement values are not matched again.
+Configured output fragments are protected from case, spelling, filler,
+number, annotation, punctuation, symbol, and diacritic processing. They are
+restored with word boundaries before final whitespace cleanup and optional
+character splitting.
+
+Explicit mappings take precedence over generic bracket and parenthesis
+removal for matched annotations. Unmapped content follows the existing
+``remove_bracketed_content`` and ``remove_parenthesized_content`` settings.
+If a mapped annotation is inside a larger annotation that generic removal
+deletes, removing the enclosing annotation also removes the mapped one.
+Disabling generic removal does not protect unmapped brackets from punctuation
+cleanup.
+
+For example, a dataset can remove known noise labels and map event aliases to a
+canonical token:
+
+.. code-block:: python
+
+   annotation_replacements = {
+       "[noise]": "",
+       "[laughing]": "<laugh>",
+       "(laughter)": "<laugh>",
+       "{breath}": "<breath>",
+   }
+   normalizer = EnglishTextNormalizer(
+       annotation_replacements=annotation_replacements,
+   )
+
+The same option is available through the factory CLI as a typed mapping. On
+the command line, provide one JSON object:
+
+.. code-block:: console
+
+   --annotation-replacements '{"[noise]": "", "[laughter]": "<laugh>"}'
+
+In a YAML configuration file, use a normal YAML mapping:
+
+.. code-block:: yaml
+
+   annotation_replacements:
+     "[noise]": ""
+     "[laughter]": "<laugh>"
+     "(laughing)": "<laugh>"
+     "{breath}": "<breath>"
+
+An ASR dataset can map event aliases to tokens supported by that model's
+vocabulary. A TTS dataset can use control tokens only when the target model
+supports them. These policies are dataset- and model-specific; the normalizer
+does not define a universal event-token inventory. For WER/CER, apply the same
+configured mapping independently to references and hypotheses.
+
+For a dataset where these labels are not part of the transcript target, remove
+only the labels confirmed for that dataset:
+
+.. code-block:: python
+
+   annotation_replacements = {
+       "[noise]": "",
+       "[inaudible]": "",
+       "(laughter)": "",
+   }
+
+For an ASR model whose vocabulary includes event tokens, aliases can share a
+canonical token:
+
+.. code-block:: python
+
+   annotation_replacements = {
+       "[laughing]": "<|laugh|>",
+       "[laughter]": "<|laugh|>",
+   }
+
+For a TTS model that accepts control tokens, a dataset can preserve or map
+events to those controls:
+
+.. code-block:: python
+
+   annotation_replacements = {
+       "[breathing]": "<breath>",
+       "[laughter]": "<laugh>",
+   }
+
+Use these example outputs only when the selected model supports them.
+
+English task defaults for CLI configuration
+------------------------------------------
+
+``EnglishTextNormalizer.add_wer_class_args(parser, prefix=None)``,
+``add_asr_class_args(parser, prefix=None)``, and
+``add_tts_class_args(parser, prefix=None)`` register the complete constructor
+argument inventory with ``jsonargparse``. Select one helper for each parser
+namespace. An optional prefix embeds a child parser through ``ActionParser``,
+following the same pattern as ``TextNormalizerFactory.add_class_args``. The
+section option also accepts a mapping or configuration-file path.
+
+The WER preset matches the existing constructor defaults. The ASR preset
+preserves spoken forms while producing lowercase text with expanded numerals.
+The TTS preset preserves the written input's pronunciation and formatting cues,
+and leaves numeral interpretation configurable for the model's frontend.
+
+.. list-table:: Defaults that differ by task
+   :header-rows: 1
+
+   * - Option
+     - WER
+     - ASR targets
+     - TTS training/inference
+   * - ``unicode_normalization``
+     - NFKC
+     - NFC
+     - NFC
+   * - ``lowercase``
+     - True
+     - True
+     - False
+   * - ``remove_punctuation`` / ``remove_symbols``
+     - True / True
+     - True / True
+     - False / False
+   * - ``preserve_punctuation``
+     - Empty
+     - ASCII apostrophe
+     - Empty (all punctuation retained)
+   * - ``remove_fillers``
+     - True
+     - False
+     - False
+   * - ``remove_bracketed_content`` / ``remove_parenthesized_content``
+     - True / True
+     - False / False
+     - False / False
+   * - Five replacement-category switches and ``normalize_spellings``
+     - True
+     - False
+     - False
+   * - Contraction / abbreviation expansion modes
+     - legacy / legacy
+     - conservative / conservative
+     - conservative / conservative
+   * - ``standardize_numbers_digits_to_words`` (digits to words)
+     - True
+     - True
+     - False
+
+All presets keep ``standardize_numbers_words_to_digits=False``, ``remove_diacritics=False``,
+``split_chars=False``, ``normalize_apostrophes=True``, and
+``annotation_replacements=None``. The replacement master switch
+``use_replacers`` stays enabled, so enabling an individual category works
+directly in the ASR and TTS presets. Their categories are disabled by default.
+Every argument can be overridden from CLI or YAML. To select word-to-digit
+conversion for WER or ASR, disable ``standardize_numbers_digits_to_words`` and enable
+``standardize_numbers_words_to_digits``; constructor validation still rejects both directions
+being enabled together.
+These directional names replace the older ``standardize_numbers`` and
+``standardize_numbers_rev`` config keys; update existing YAML and CLI configs.
+
+.. code-block:: python
+
+   from jsonargparse import ArgumentParser
+   from hyperion.text_norm import EnglishTextNormalizer
+
+   parser = ArgumentParser()
+   EnglishTextNormalizer.add_asr_class_args(parser, prefix="text_normalizer")
+   args = parser.parse_args()
+   normalizer = EnglishTextNormalizer(**args.text_normalizer.as_dict())
+
+For example, ``--text_normalizer.expand-contractions`` enables conservative
+contraction expansion in this ASR parser. Dataset annotations still require
+an explicit policy: with the ASR defaults, bracket punctuation is removed
+but its enclosed words remain. TTS preserves both. Configure annotation
+mappings or deletion switches for the dataset. Preserve case and punctuation
+for an ASR model that predicts them, and configure TTS number expansion to
+match its training frontend. Save the resulting ``get_config()`` alongside
+the model and use the same TTS configuration for training and inference.
 
 Core normalizers
 ----------------
@@ -80,7 +337,7 @@ Core normalizers
 
 .. autoclass:: hyperion.text_norm.EnglishTextNormalizer
    :no-index:
-   :members: __call__
+   :members: __call__, add_wer_class_args, add_asr_class_args, add_tts_class_args
 
 .. autoclass:: hyperion.text_norm.EstonianTextNormalizer
    :no-index:
@@ -250,10 +507,14 @@ the Central canonical scoring convention. A supplied detail takes precedence ove
 selecting regional number forms. A Norwegian
 ``no``/``nor`` input without a locale defaults to Bokmål. The factory's
 ``add_class_args`` method adds the language, locale, language-specific detail,
-and shared Unicode-normalization options to a ``jsonargparse`` CLI parser.
+and shared text and number policy options to a ``jsonargparse`` CLI parser.
+Language-specific replacement categories are available through the common
+interface. A category has an effect only when that language class has
+documented rules for it; these options do not copy English lexical rules into
+other languages.
 
-``MultilingualTextNormalizer`` accepts the same shared Unicode-normalization
-options and caches language normalizers on demand. Call it with the transcript,
+``MultilingualTextNormalizer`` accepts the common text-normalization and
+numeric-direction options and caches language normalizers on demand. Call it with the transcript,
 language, and optional locale and language-specific detail, for example
 ``normalizer("Olá 21", "por", dialect="pt-BR")``. Its bounded least-recently
 used cache distinguishes language, locale-selected policies, and detail
@@ -264,8 +525,27 @@ limit. Language-specific output settings can be supplied once through
 "cym": {"system": "vigesimal"}, "uzb": {"script": "cyrillic"}})``.
 Those settings apply deterministically whenever that language normalizer is
 created, so references and hypotheses use the same configured script, register,
-gender, or number system. They cannot override the shared text-normalization
-options.
+gender, or number system. They cannot override shared text or numeric options.
+The common replacement controls are category switches: only language classes
+with language-specific rules apply them. ``normalize_spellings`` does not apply
+English spelling mappings to other languages.
+
+Registered language normalizers expose the same common constructor options,
+``get_config()``, ``normalize_with_diagnostics()``, and static
+``add_wer_class_args()``, ``add_asr_class_args()``, and
+``add_tts_class_args()`` helpers. The helpers accept ``parser`` and an optional
+``prefix`` and use Hyperion's nested ``ActionParser`` convention. Language
+specific constructor settings remain available through the same interface.
+WER, ASR, and TTS argument helpers select different cleanup defaults; they do
+not make one normalization policy suitable for every dataset or model.
+
+Non-English filler inventories and lexical replacements remain
+language-specific. Shared replacement switches are no-ops in a language when
+there is no validated rule for that category. Common preservation controls
+include bracket and parenthesis removal, annotation mappings, URL/email/version
+protection, literal tokens, markup policy, selected invisible characters,
+whitespace modes, and Unicode grapheme splitting. Markup preservation returns
+the complete input unchanged; it does not parse or normalize SSML.
 
 Numbers and spelling
 --------------------
@@ -499,9 +779,112 @@ Set ``use_replacers=False`` to disable the English regex substitution dictionary
 including contraction expansion, title expansion, and common word replacements.
 It defaults to ``True`` and is also available through the factory CLI as
 ``--no_use-replacers`` and through ``MultilingualTextNormalizer``. The option
-is ignored for other languages. Contraction spacing repair, spelling
+is ignored for other languages. Contraction spacing repair, configured spelling
 normalization, and the configured filler, number, and character cleanup policies
 continue to apply independently.
+
+English dictionary substitutions can also be controlled by category. The
+factory CLI and ``EnglishTextNormalizer`` accept these options, each defaulting
+to ``True``:
+
+* ``expand_contractions`` expands forms such as ``can't`` to ``can not``.
+* ``expand_abbreviations`` expands titles such as ``Dr.`` and ``Mr.``.
+* ``normalize_colloquialisms`` maps forms such as ``gonna`` and ``wanna`` to
+  their existing canonical forms.
+* ``canonicalize_word_forms`` maps forms such as ``okay`` to ``ok`` and
+  ``wi-fi`` to ``wifi``.
+* ``normalize_filler_spellings`` maps supported variants such as ``umm`` to
+  ``hmm``.
+
+``use_replacers=False`` overrides all five category switches, even if an
+individual switch is true. The category switches only select which existing
+rules run; all enabled rules retain their original relative order. Filler
+spelling normalization is independent of ``remove_fillers``: it can canonicalize
+a filler without deleting it, and filler deletion can still remove a configured
+token when spelling normalization is off. Contraction-spacing repair remains a
+separate stage and still runs when ``use_replacers=False``. These options do not
+control number conversion or British-to-American spelling conversion.
+
+For example, enable digit expansion while disabling English replacement rules
+for ASR target text:
+
+.. code-block:: python
+
+   normalizer = EnglishTextNormalizer(
+       standardize_numbers_digits_to_words=True,
+       expand_contractions=False,
+       expand_abbreviations=False,
+       normalize_colloquialisms=False,
+       canonicalize_word_forms=False,
+       normalize_filler_spellings=False,
+   )
+
+Set ``use_replacers=False`` as well when the contraction-spacing repair should
+remain the only contraction-related preprocessing step.
+
+English spelling conversion is controlled separately by
+``normalize_spellings``. It defaults to ``True`` and applies the existing
+British-to-American mapping, including ``colour`` to ``color``. It is not a
+general spelling corrector. Set it to ``False`` to preserve spelling forms that
+might otherwise be collapsed when comparing references and hypotheses for WER;
+use the same setting for both texts. This option is independent of
+``use_replacers`` and all five replacement categories. For example:
+
+.. code-block:: python
+
+   normalizer = EnglishTextNormalizer(normalize_spellings=False)
+
+The factory CLI exposes the setting as ``--normalize-spellings`` (default
+enabled) and ``--no_normalize-spellings``. ``TextNormalizerFactory`` ignores it
+for non-English classes, and ``MultilingualTextNormalizer`` retains it for each
+English normalizer it creates.
+
+English contraction and abbreviation rules also have independent modes:
+``contraction_expansion_mode`` and ``abbreviation_expansion_mode`` each accept
+``legacy`` or ``conservative`` and default to ``legacy``. Legacy mode preserves
+the historical expansion rules. Conservative mode uses an explicit, limited
+set of rules. It expands supported ``n't``, ``'re``, ``'ll``, ``'ve``, and
+``'m`` forms only on recognized stems, ``let's`` and ``y'all``, plus selected
+pronoun/wh-word ``'s been``, ``'d been``, ``'d gone``, and ``'d done``
+constructions. It leaves ambiguous ``'s`` and general ``'d`` forms,
+possessives, ``'s gone``, ``'s got``, ``ain't``, ``han't``, and ``ma'am``
+intact. It preserves malformed suffixes such as ``John're`` instead of
+treating every letter-plus-suffix sequence as a contraction.
+``y'all`` has a stable second-person plural meaning; ``ma'am`` remains in its
+own address form instead of being changed to ``madam``.
+For abbreviations, it expands dotted ``Mr.`` and ``Mrs.`` only when followed by
+a name token. It leaves forms such as ``St.`` and ``Dr.`` intact because they
+can also refer to a street, and leaves ``Gen.``, ``Rep.``, and ``Assoc.``
+unexpanded because their roles depend on context. Conservative mode uses
+explicit rules; it does not perform full English grammatical analysis.
+
+The existing ``expand_contractions`` and ``expand_abbreviations`` switches
+still decide whether their categories run. ``use_replacers=False`` disables
+both categories regardless of mode. The two modes are independent, so one can
+use legacy contraction expansion with conservative abbreviation expansion.
+Contraction-spacing repair still runs separately. Conservative expansion
+preserves ambiguous text only at the expansion stage; configured punctuation
+cleanup can still remove its apostrophe or period. Preserve punctuation when
+the original form must remain visible.
+
+.. code-block:: python
+
+   normalizer = EnglishTextNormalizer(
+       contraction_expansion_mode="conservative",
+       abbreviation_expansion_mode="conservative",
+       remove_punctuation=False,
+   )
+
+Choose ASR training and TTS normalization to match the data and intended model
+behavior. For WER, apply the same configuration independently to references
+and hypotheses. Conservative modes reduce unsupported assumptions, but they do
+not resolve every grammatical ambiguity.
+
+The factory CLI exposes the modes through ``--contraction-expansion-mode`` and
+``--abbreviation-expansion-mode`` with choices ``legacy`` and ``conservative``.
+The multilingual wrapper retains both settings for cached English instances.
+The full rule-by-rule inventory, conservative boundaries, examples, and task
+configuration guidance are documented in :doc:`english_text_normalizer_rules`.
 
 ``BasicTextNormalizer`` provides a shared ``remove_fillers(text)`` method,
 controlled by the constructor's ``remove_fillers`` option. The switch is stored
@@ -519,6 +902,41 @@ it. The factory CLI uses ``--remove-fillers`` and ``--no_remove-fillers``.
 Language normalizers using the combined Unicode-cleanup helper inherit the
 shared filler pass; English calls it after its substitutions and before number
 conversion.
+
+Punctuation and symbol removal can retain selected literal Unicode characters
+through ``preserve_punctuation`` and ``preserve_symbols``. These strings are
+allowlists of individual code points: punctuation must have a Unicode category
+beginning with ``P`` and symbols one beginning with ``S``. For example, with
+punctuation removal enabled, ``preserve_punctuation="'-"`` retains apostrophes
+and hyphens while other punctuation is replaced by spaces. Set
+``preserve_symbols="$€£+"`` to retain those symbols while removing other
+symbols. The options default to empty strings, preserving existing behavior.
+
+An allowlist only affects its category when the corresponding removal switch is
+enabled; setting ``remove_punctuation=False`` or ``remove_symbols=False`` keeps
+the full category. Allowlist matching happens at character cleanup time, after
+Unicode normalization and earlier text transformations. For example, NFKC can
+turn fullwidth punctuation into ASCII punctuation, so preserve the ASCII result.
+The allowlists do not undo contraction expansion, annotation removal, or number
+conversion. Numeric-expression protections already used by the language
+normalizers remain in effect independently of these options. Use the same
+settings for references and hypotheses when calculating WER.
+
+.. code-block:: python
+
+   normalizer = EnglishTextNormalizer(
+       expand_contractions=False,
+       remove_punctuation=True,
+       preserve_punctuation="'",
+   )
+
+   sentence_normalizer = EnglishTextNormalizer(
+       remove_punctuation=True,
+       preserve_punctuation=".!?",
+   )
+
+Preserving punctuation alone does not make the pipeline suitable for every TTS
+model; configure its other text policies for the target dataset and model.
 
 ``BaseNumberNormalizer`` provides a shared scientific-percentage token pattern
 and a builder for protecting currency-attached scientific percentages. These
@@ -600,10 +1018,18 @@ The paired digit-to-words class is named
 options as their paired class, including script, dialect, and register where
 available. They recognize canonical cardinal forms and documented aliases;
 unsupported number types remain outside their conversion scope.
-Each non-English text normalizer applies its forward parser before its paired
-reverse converter, so confidently recognized word variants and digit input
-share the configured canonical output. Ambiguous and unsupported expressions
-remain governed by the language-specific parser rules.
+Non-English text normalizers use the same explicit number-direction options as
+English. ``standardize_numbers_words_to_digits=True`` selects words-to-digits conversion;
+``standardize_numbers_digits_to_words=True`` selects digits-to-words conversion. The
+defaults are false and true, respectively, and enabling both is an error.
+Disable both to leave number expressions to ordinary text cleanup. The former
+unconditional words-to-digits then digits-to-words chain is no longer the
+default. Number-word variants that previously became equivalent through that
+chain require ``canonicalize_number_words=True`` when the language's number
+normalizer implements its explicit canonicalization API. This option is
+disabled by default because isolated number words can also be ordinary words.
+Number parsing, protection, and unsupported-expression decisions remain in the
+number layer; the text layer does not add a second numeric grammar.
 Language-specific forward parsers can derive from
 ``WordTokenToDigitsNumberNormalizer`` to share Unicode-safe span replacement
 while implementing their own lexical and composition rules.

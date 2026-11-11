@@ -8,7 +8,10 @@ https://consumer.huawei.com/ro/support/content/ro-ro00408022/
 https://www.scientia.ro/images/A1_2019/Introducere-in-circuite-electrice-si-electronice.pdf
 
 Supports cardinal integers through 999,999,999,999, signs, decimals,
-percentages, and explicitly marked RON/MDL and local leu/bani amounts.
+percentages, and explicitly marked RON/MDL/EUR and local leu/bani amounts.
+EUR is recognized only by its explicit code or symbol, never inferred from
+Romanian locale; EUR subunits are rendered as ``cent``/``cenți`` rather than
+the local-currency ``ban``/``bani``.
 Scientific notation is read as the mantissa multiplied by ten to the written
 signed exponent, without evaluating the power.
 """
@@ -31,6 +34,7 @@ class RomanianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     """
 
     max_value = 999_999_999_999
+    _SCIENTIFIC_PERCENT_PATTERN = BaseNumberNormalizer._SCIENTIFIC_PERCENT_PATTERN
     _NUMERIC_PATTERN = regex.compile(
         r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,])(?P<sign>[+\-−]?)(?P<integer>"
         r"(?:\d{1,3}(?:[. \u00a0\u202f]\d{3})+|\d+))"
@@ -39,27 +43,27 @@ class RomanianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     )
     _CURRENCY_PATTERN = regex.compile(
         r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,])(?P<sign>[+\-−]?)"
-        r"(?:(?P<prefix>RON|MDL)\s*"
+        r"(?:(?P<prefix>RON|MDL|EUR|€)\s*"
         r"(?P<prefix_amount>(?:\d{1,3}(?:[. \u00a0\u202f]\d{3})+|\d+)"
         r"(?:,\d{1,2})?)|(?P<suffix_amount>"
         r"(?:\d{1,3}(?:[. \u00a0\u202f]\d{3})+|\d+)(?:,\d{1,2})?)\s*"
-        r"(?P<suffix>RON|MDL|leu|lei|ban|bani))"
+        r"(?P<suffix>RON|MDL|EUR|€|leu|lei|ban|bani))"
         r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,]\d)",
         flags=regex.IGNORECASE,
     )
     _CURRENCY_CANDIDATE_PATTERN = regex.compile(
         r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,])[+\-−]?"
-        r"(?:(?:RON|MDL)\s*)?\d+(?:[., \u00a0\u202f]\d+)*\s*"
-        r"(?:RON|MDL|leu|lei|ban|bani)"
+        r"(?:(?:RON|MDL|EUR|€)\s*)?\d+(?:[., \u00a0\u202f]\d+)*\s*"
+        r"(?:RON|MDL|EUR|€|leu|lei|ban|bani)"
         r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
         flags=regex.IGNORECASE,
     )
     _CURRENCY_SCIENTIFIC_CANDIDATE_PATTERN = regex.compile(
         r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,])[+\-−]?"
-        r"(?:(?:RON|MDL)\s*)?(?:\p{Nd}+(?:,\p{Nd}+)?|,\p{Nd}+)"
+        r"(?:(?:RON|MDL|EUR|€)\s*)?(?:\p{Nd}+(?:,\p{Nd}+)?|,\p{Nd}+)"
         r"(?:[eE][+\-−]?\p{Nd}+|\s*[xX×*·⋅]\s*10"
         r"(?:\^\s*[+\-−]?\p{Nd}+|\*\*[+\-−]?\p{Nd}+))"
-        r"\s*(?:RON|MDL|leu|lei|ban|bani)"
+        r"\s*(?:RON|MDL|EUR|€|leu|lei|ban|bani)"
         r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
         flags=regex.IGNORECASE,
     )
@@ -186,6 +190,7 @@ class RomanianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         protected = BaseNumberNormalizer.merge_protected_numbers(
             ordinal_protected, protected
         )
+        text = self._replace_scientific_percentages(text)
         text = BaseNumberNormalizer._replace_scientific_expressions(
             text, self._replace_scientific_expression
         )
@@ -214,24 +219,6 @@ class RomanianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
 
     def protect_unsupported_numbers(self, text: str) -> tuple[str, list[str]]:
         """Preserve unsupported numeric syntax while allowing Romanian forms."""
-
-        def supported(token: str) -> bool:
-            scientific = self._scientific_components(token)
-            if scientific is not None:
-                _, integer_digits, _, _, _ = scientific
-                return not (len(integer_digits) > 1 and integer_digits.startswith("0"))
-            currency = self._CURRENCY_PATTERN.fullmatch(token)
-            if currency:
-                amount = currency.group("prefix_amount") or currency.group(
-                    "suffix_amount"
-                )
-                return self._parse_amount(amount) is not None
-            numeric = self._NUMERIC_PATTERN.fullmatch(token)
-            if numeric is None:
-                return False
-            parsed = self._parse_numeric_parts(numeric)
-            return parsed is not None
-
         extra_pattern = regex.compile(
             rf"(?:{self._CURRENCY_CANDIDATE_PATTERN.pattern}|"
             rf"{self._CURRENCY_SCIENTIFIC_CANDIDATE_PATTERN.pattern}|"
@@ -242,9 +229,32 @@ class RomanianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         )
         return BaseNumberNormalizer.protect_unsupported_numbers(
             text,
-            supported_pattern=supported,
+            supported_pattern=self._is_supported_numeric_expression,
             additional_pattern=extra_pattern,
         )
+
+    @classmethod
+    def _is_supported_numeric_expression(cls, token: str) -> bool:
+        """Check whether a complete Romanian numeric token is supported."""
+        scientific = cls._scientific_components(token)
+        if scientific is not None:
+            _, integer_digits, _, _, _ = scientific
+            return not (len(integer_digits) > 1 and integer_digits.startswith("0"))
+        scientific_percent = cls._SCIENTIFIC_PERCENT_PATTERN.fullmatch(token)
+        if scientific_percent is not None:
+            components = cls._scientific_components(scientific_percent.group("number"))
+            if components is None:
+                return False
+            _, integer_digits, _, _, _ = components
+            return not (len(integer_digits) > 1 and integer_digits.startswith("0"))
+        currency = cls._CURRENCY_PATTERN.fullmatch(token)
+        if currency:
+            amount = currency.group("prefix_amount") or currency.group("suffix_amount")
+            return cls._parse_amount(amount) is not None
+        numeric = cls._NUMERIC_PATTERN.fullmatch(token)
+        if numeric is None:
+            return False
+        return cls._parse_numeric_parts(numeric) is not None
 
     @classmethod
     def _scientific_components(cls, token: str):
@@ -255,12 +265,16 @@ class RomanianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
 
     def _replace_scientific_expression(self, match: regex.Match[str]) -> str:
         """Render scientific notation without evaluating the exponent."""
-        parts = self._scientific_components(match.group())
+        return self._render_scientific_token(match.group())
+
+    def _render_scientific_token(self, token: str) -> str:
+        """Render one Romanian scientific token without its percent suffix."""
+        parts = self._scientific_components(token)
         if parts is None:
-            return match.group()
+            return token
         sign, integer_digits, fraction_digits, exponent_sign, exponent_digits = parts
         if len(integer_digits) > 1 and integer_digits.startswith("0"):
-            return match.group()
+            return token
         mantissa = self._spell(int(integer_digits or "0"))
         if fraction_digits:
             fraction_words = (
@@ -279,6 +293,15 @@ class RomanianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         elif exponent_sign == "+":
             exponent = "plus " + exponent
         return f"{mantissa} înmulțit cu zece la puterea {exponent}"
+
+    def _replace_scientific_percentages(self, text: str) -> str:
+        """Append Romanian ``la sută`` to supported scientific readings."""
+        return BaseNumberNormalizer._replace_scientific_percent_expressions(
+            text,
+            self._is_supported_numeric_expression,
+            self._render_scientific_token,
+            " la sută",
+        )
 
     @staticmethod
     def _parse_amount(
@@ -357,6 +380,24 @@ class RomanianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             singular, plural = "leu", "lei"
         elif marker == "mdl":
             singular, plural = "leu moldovenesc", "lei moldovenești"
+        elif marker in {"eur", "€"}:
+            major_words = "un" if value == 1 else self._spell(value)
+            if value >= 20:
+                major_words += " de"
+            words = f"{major_words} euro"
+            cents = int(fraction.ljust(2, "0")) if fraction else 0
+            if cents:
+                cents_words = "un cent" if cents == 1 else self._spell(cents)
+                if cents != 1:
+                    cents_words += " de" if cents >= 20 else ""
+                    cents_words += " cenți"
+                words = f"{words} și {cents_words}"
+            sign = match.group("sign")
+            if sign in {"-", "−"}:
+                words = f"minus {words}"
+            elif sign == "+":
+                words = f"plus {words}"
+            return words
         else:
             value_words = "un" if value == 1 else self._spell(value)
             if value >= 20:

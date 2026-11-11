@@ -7,7 +7,7 @@ from .croatian_number_normalizer import (
 from .text_normalizer import BasicTextNormalizer
 
 
-class CroatianTextNormalizer:
+class CroatianTextNormalizer(BasicTextNormalizer):
     """Normalize Croatian text and supported numeric expressions.
 
     Attributes:
@@ -19,9 +19,9 @@ class CroatianTextNormalizer:
     """
 
     def __init__(self, **kwargs):
+        super().__init__(**kwargs)
         self.forward_number_normalizer = CroatianWordToDigitsNumberNormalizer()
         self.number_normalizer = CroatianDigitsToWordsNumberNormalizer()
-        self.text_normalizer = BasicTextNormalizer(**kwargs)
 
     @staticmethod
     def language() -> str:
@@ -42,15 +42,18 @@ class CroatianTextNormalizer:
         Returns:
             Normalized lowercase text.
         """
-        if self.text_normalizer.normalize_apostrophes:
-            text = self.text_normalizer._normalize_apostrophes(text)
+        if self.normalize_apostrophes:
+            text = self._normalize_apostrophes(text)
         protected, originals = self.number_normalizer.protect_unsupported_numbers(
-            self.text_normalizer._normalize_case(text)
+            self._normalize_case(text)
         )
+        protected = self._remove_bracketed_text(protected)
+        protected = self._remove_parenthesized_text(protected)
         protected = self.forward_number_normalizer(protected)
         protected = self.number_normalizer(protected)
         text = self.number_normalizer.restore_protected_numbers(
-            self.text_normalizer(protected), originals
+            self._normalize_unicode_text(protected), originals
         )
-        text = self.text_normalizer._normalize_whitespace(text)
-        return self.text_normalizer._split_text_chars(text)
+        text = self._normalize_whitespace(text)
+        text = self._split_text_chars(text)
+        return text

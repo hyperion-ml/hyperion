@@ -1,4 +1,4 @@
-"""Japanese cardinals, scientific notation, and explicitly marked yen amounts.
+"""Japanese cardinals, scientific notation, and explicitly marked currency amounts.
 
 References:
 https://www.japanesepod101.com/japanese-numbers/
@@ -10,6 +10,8 @@ https://www.mext.go.jp/component/a_menu/education/micro_detail/__icsFiles/afield
 https://cms1.ishikawa-c.ed.jp/unokej/wysiwyg/file/download/1/2548
 https://www.gakushuin.ac.jp/~881791/radbookbasic/rbb20130117.pdf
 https://www.moj.go.jp/content/001432730.pdf
+https://unicode.org/cldr/charts/49/summary/ja.html
+https://kids.usmint.gov/about-the-mint/dollar
 
 Supports ungrouped nonnegative cardinal integers through 999,999,999,999,999,999.
 """
@@ -28,7 +30,7 @@ from .base_number_normalizer import (
 
 
 class JapaneseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
-    """Spell Japanese cardinals, scientific notation, and explicit yen amounts.
+    """Spell Japanese cardinals, scientific notation, and explicit currencies.
 
     Attributes:
         max_value: Largest supported cardinal integer.
@@ -40,6 +42,24 @@ class JapaneseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     _group_units = ("", "万", "億", "兆", "京")
     _JPY_AMOUNT_TEXT = r"(?:\p{Nd}{1,3}(?:,\p{Nd}{3})+|\p{Nd}+)"
     _CAD_AMOUNT_TEXT = rf"{_JPY_AMOUNT_TEXT}(?:\.\p{{Nd}}{{1,2}})?"
+    _USD_AMOUNT_TEXT = _CAD_AMOUNT_TEXT
+    _USD_AMOUNT_PATTERN = regex.compile(
+        rf"(?<![\p{{L}}\p{{M}}\p{{N}}\p{{Pc}}.,:/+\-])"
+        rf"(?P<sign_before>[+\-−]?)(?:(?P<prefix>(?i:USD|US\$))\s*"
+        rf"(?P<sign_after>[+\-−]?)\s*(?P<prefix_amount>{_USD_AMOUNT_TEXT})|"
+        rf"(?P<suffix_amount>{_USD_AMOUNT_TEXT})\s*(?P<suffix>(?i:USD|US\$)))"
+        rf"(?![\p{{L}}\p{{M}}\p{{N}}\p{{Pc}}%％‰]|[.,]\p{{Nd}})"
+    )
+    _USD_SCIENTIFIC_AMOUNT_PATTERN = regex.compile(
+        r"(?<![\p{Latin}\p{M}\p{N}\p{Pc}.,:/+\-])(?P<sign_before>[+\-−]?)(?:"
+        r"(?P<prefix>(?i:USD|US\$))\s*(?P<sign_after>[+\-−]?)\s*"
+        r"(?P<prefix_amount>[+\-−]?(?:\p{Nd}+(?:\.\p{Nd}+)?|\.\p{Nd}+)"
+        r"(?:[eE][+\-−]?\p{Nd}+|\s*[xX×*·⋅]\s*10(?:\^[+\-−]?\p{Nd}+|\*\*[+\-−]?\p{Nd}+)))|"
+        r"(?P<suffix_amount>[+\-−]?(?:\p{Nd}+(?:\.\p{Nd}+)?|\.\p{Nd}+)"
+        r"(?:[eE][+\-−]?\p{Nd}+|\s*[xX×*·⋅]\s*10(?:\^[+\-−]?\p{Nd}+|\*\*[+\-−]?\p{Nd}+)))\s*"
+        r"(?P<suffix>(?i:USD|US\$)))"
+        r"(?![\p{Latin}\p{M}\p{N}\p{Pc}%％‰]|[.,]\p{Nd})"
+    )
     _CAD_AMOUNT_PATTERN = regex.compile(
         rf"(?<![\p{{L}}\p{{M}}\p{{N}}\p{{Pc}}.,:/+\-])"
         rf"(?P<sign_before>[+\-−]?)(?:(?P<prefix>(?i:CAD|CA\$))\s*"
@@ -161,9 +181,11 @@ class JapaneseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             Text with supported integers written in Japanese kanji.
         """
         text, arithmetic_protected = BaseNumberNormalizer.protect_currency_arithmetic(
-            text, r"JPY|¥|￥|円|CAD|CA\$"
+            text, r"JPY|¥|￥|円|USD|US\$|CAD|CA\$"
         )
         text = self._replace_explicit_ordinals(text)
+        text = self._replace_usd_scientific_amounts(text)
+        text = self._replace_usd_amounts(text)
         text = self._replace_cad_scientific_amounts(text)
         text = self._replace_cad_amounts(text)
         text = self._replace_jpy_scientific_amounts(self._qualify_yen_symbol(text))
@@ -201,6 +223,54 @@ class JapaneseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         return self._EXPLICIT_ORDINAL_PATTERN.sub(replace, text)
 
     @classmethod
+    def _replace_usd_amounts(cls, text: str) -> str:
+        """Render explicit USD/US$ amounts using 米ドル and セント."""
+
+        def replace(match: regex.Match[str]) -> str:
+            if match.group("sign_before") and match.group("sign_after"):
+                return match.group()
+            raw = match.group("prefix_amount") or match.group("suffix_amount")
+            integer_text, separator, fraction_text = raw.partition(".")
+            value = cls._parse_jpy_integer(integer_text)
+            if value is None:
+                return match.group()
+            phrase = f"{cls()._spell(value)}米ドル"
+            if separator:
+                cents = int(
+                    "".join(str(unicodedata.decimal(char)) for char in fraction_text)
+                )
+                if len(fraction_text) == 1:
+                    cents *= 10
+                if cents:
+                    phrase += f"{cls()._spell(cents)}セント"
+            sign = match.group("sign_before") or match.group("sign_after") or ""
+            if sign in {"-", "−"}:
+                phrase = "マイナス" + phrase
+            elif sign == "+":
+                phrase = "プラス" + phrase
+            return phrase
+
+        return cls._USD_AMOUNT_PATTERN.sub(replace, text)
+
+    @classmethod
+    def _replace_usd_scientific_amounts(cls, text: str) -> str:
+        """Render explicitly identified USD scientific expressions."""
+
+        def replace(match: regex.Match[str]) -> str:
+            if match.group("sign_before") and match.group("sign_after"):
+                return match.group()
+            amount = match.group("prefix_amount") or match.group("suffix_amount")
+            sign = match.group("sign_before") or match.group("sign_after") or ""
+            if sign and amount[:1] in {"+", "-", "−"}:
+                return match.group()
+            rendered = cls._render_scientific_expression(sign + amount)
+            if rendered == sign + amount:
+                return match.group()
+            return rendered + "米ドル"
+
+        return cls._USD_SCIENTIFIC_AMOUNT_PATTERN.sub(replace, text)
+
+    @classmethod
     def _scientific_components(cls, token: str):
         """Parse Japanese scientific notation using the period decimal mark."""
         return BaseNumberNormalizer._parse_scientific_components(
@@ -209,8 +279,10 @@ class JapaneseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
 
     @classmethod
     def _is_supported_numeric_expression(cls, token: str) -> bool:
-        """Check explicitly supported JPY and scientific numeric expressions."""
+        """Check explicitly supported currency and scientific expressions."""
         if cls._is_supported_jpy_amount(token):
+            return True
+        if cls._USD_AMOUNT_PATTERN.fullmatch(token) is not None:
             return True
         decimal = cls._DECIMAL_PERCENT_PATTERN.fullmatch(token)
         if decimal is not None:
@@ -488,8 +560,10 @@ class JapaneseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         return self._JPY_SYMBOL_AMOUNT_PATTERN.sub(qualify, text)
 
     def protect_unsupported_numbers(self, text: str) -> tuple[str, list[str]]:
-        """Allow validated Japanese yen and Canadian dollar amounts."""
+        """Allow validated Japanese yen and coded dollar amounts."""
         text = self._replace_explicit_ordinals(text)
+        text = self._replace_usd_scientific_amounts(text)
+        text = self._replace_usd_amounts(text)
         text = self._replace_cad_scientific_amounts(text)
         text = self._replace_cad_amounts(text)
         text = self._qualify_yen_symbol(text)

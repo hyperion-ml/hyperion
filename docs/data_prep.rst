@@ -85,6 +85,59 @@ and region names, and ``alpha3_to_dialect_detail(code)`` decodes a detailed
 code to the language, region, and detail names. For example,
 ``eng-usa-new-york`` decodes to ``("english", "united states", "new york")``.
 
+ADD 2022 and ADD 2023
+--------------------
+
+The ``add2022`` and ``add2023`` preparers read the released label protocols
+and reference audio from the extracted corpus directories. ADD 2022 supports
+``train``, ``dev``, ``eval_t1``, ``eval_t3r1``, and ``eval_t3r2``. ADD 2023
+supports Track 1.2 ``train``, ``dev``, ``eval_t1r1``, and ``eval_t1r2``.
+Both also support ``eval_arena``, ``eval``, and ``all`` selections. ``eval``
+contains every local evaluation condition; ``eval_arena`` selects the
+conditions reported by Speech DF Arena. The conditions remain identified in
+the segment table and receive separate trial keys.
+
+For ADD 2022, ``eval_arena`` selects Track 1 and Track 3.2 round 2. Round 1
+remains available as ``eval_t3r1`` even though Arena does not report it as a
+separate condition. Track 3 round 1 and round 2 reuse filenames, so generated
+IDs include the condition. ADD 2023 selects both Track 1.2 evaluation rounds
+for ``eval_arena``. Evaluation rounds may contain overlapping source material.
+ADD 2023 Track 1.2 also reuses ADD 2022 training and development material;
+those releases should not be treated as independent training data.
+
+The released binary label is preserved as ``original_spoof_det``. ``spoof_det``
+uses the Hyperion interpretation that confirmed pure vocoder reconstruction
+without TTS or voice conversion is bonafide. When a released fake entry's
+generation process is unresolved, its released spoof label is retained
+provisionally, and ``vocoder_resynth`` remains empty. A vocoder name alone does
+not establish whether speech was resynthesized from original features or
+generated from TTS-predicted features. ADD 2023 evaluation ``log.txt`` mappings
+are retained in ``source_utterance`` and can identify some waveform models,
+but do not necessarily identify the acoustic model or generation process.
+
+Both outputs use Mandarin language code ``cmn``, measure sample rate and
+duration from audio, and set ``original_bandwidth`` to half the native sample
+rate. The ``target_sample_freq`` option does not change that value. The classes
+do not infer speaker identities from utterance IDs.
+
+For example, prepare ADD 2022 Track 3 round 1 or its Arena conditions with:
+
+.. code-block:: bash
+
+   hyperion-prepare-data add2022 --corpus-dir /export/fs05/corpora7/ADD_2022 \
+     --subset eval_t3r1 --output-dir data/add2022_t3r1
+   hyperion-prepare-data add2022 --corpus-dir /export/fs05/corpora7/ADD_2022 \
+     --subset eval_arena --output-dir data/add2022_arena
+
+Prepare ADD 2023 Track 1.2 round 1 or both Arena rounds with:
+
+.. code-block:: bash
+
+   hyperion-prepare-data add2023 --corpus-dir /export/fs05/corpora7/ADD_2023 \
+     --subset eval_t1r1 --output-dir data/add2023_t1r1
+   hyperion-prepare-data add2023 --corpus-dir /export/fs05/corpora7/ADD_2023 \
+     --subset eval_arena --output-dir data/add2023_arena
+
 SpoofCeleb
 ----------
 

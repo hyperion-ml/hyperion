@@ -24,8 +24,8 @@ from hyperion.text_norm.english_number_normalizers import (
 def test_signed_spoken_scientific_currencies(text, expected):
     assert EnglishWordToDigitsNumberNormalizer()(text) == expected
     normalize = EnglishTextNormalizer(
-        standardize_numbers=True,
-        standardize_numbers_rev=False,
+        standardize_numbers_words_to_digits=True,
+        standardize_numbers_digits_to_words=False,
         remove_punctuation=False,
     )
     assert normalize(text) == expected

@@ -206,6 +206,7 @@ class AmharicDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     units = _units
     _tens = _AMHARIC_TENS
     tens = _tens
+    _SCIENTIFIC_PERCENT_PATTERN = BaseNumberNormalizer._SCIENTIFIC_PERCENT_PATTERN
     _NUMERIC_PATTERN = BaseNumberNormalizer._decimal_percent_expression_pattern(
         decimal_separators=(".",),
         grouping_separators=(",",),
@@ -360,6 +361,8 @@ class AmharicDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     @classmethod
     def _is_supported_numeric_expression(cls, token: str) -> bool:
         """Validate supported Amharic decimals, signs, and percentages."""
+        if cls._is_supported_scientific_percentage(token):
+            return True
         if cls._scientific_components(token) is not None:
             return True
         if not BaseNumberNormalizer._is_supported_decimal_percent_expression(
@@ -395,9 +398,14 @@ class AmharicDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     @classmethod
     def _replace_scientific(cls, match: regex.Match[str]) -> str:
         """Render scientific notation using the sourced Amharic math reading."""
-        parts = cls._scientific_components(match.group())
+        return cls._render_scientific_token(match.group())
+
+    @classmethod
+    def _render_scientific_token(cls, token: str) -> str:
+        """Render one scientific expression without a trailing percent sign."""
+        parts = cls._scientific_components(token)
         if parts is None:
-            return match.group()
+            return token
         sign, integer, fraction, exponent_sign, exponent = parts
         mantissa = integer + ("." + fraction if fraction else "")
         words = cls()._replace_supported_expressions(mantissa)
@@ -411,6 +419,24 @@ class AmharicDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         elif exponent_sign == "+":
             exponent_words = "አዎንታዊ " + exponent_words
         return f"{words} ሲባዛ አስር ርቢ {exponent_words}"
+
+    @classmethod
+    def _is_supported_scientific_percentage(cls, token: str) -> bool:
+        """Check scientific percentages using the Amharic scientific parser."""
+        match = cls._SCIENTIFIC_PERCENT_PATTERN.fullmatch(token)
+        if match is None:
+            return False
+        return cls._scientific_components(match.group("number")) is not None
+
+    @classmethod
+    def _replace_scientific_percentages(cls, text: str) -> str:
+        """Append the sourced Amharic percent phrase to scientific readings."""
+        return BaseNumberNormalizer._replace_scientific_percent_expressions(
+            text,
+            cls._is_supported_scientific_percentage,
+            cls._render_scientific_token,
+            " በመቶ",
+        )
 
     @classmethod
     def protect_unsupported_numbers(cls, text: str) -> tuple[str, list[str]]:
@@ -449,6 +475,7 @@ class AmharicDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         protected = BaseNumberNormalizer.merge_protected_numbers(
             arithmetic_protected, protected
         )
+        text = self._replace_scientific_percentages(text)
         text = BaseNumberNormalizer._replace_scientific_expressions(
             text, self._replace_scientific
         )

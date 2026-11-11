@@ -5,6 +5,8 @@ import inspect
 import pkgutil
 import unicodedata
 
+import pytest
+
 import hyperion.text_norm
 from hyperion.text_norm import (
     AfrikaansTextNormalizer,
@@ -806,6 +808,7 @@ def test_yoruba_digits_to_words_renders_explicit_naira_and_kobo_amounts():
 
     normalize = YorubaDigitsToWordsNumberNormalizer()
     examples = {
+        "NGN 0.01": "kóbò kan",
         "NGN 3": "náírà ẹ̀ta",
         "NGN 20": "ogún náírà",
         "NGN 51": "oókànléláàádọ́ta náírà",
@@ -1004,9 +1007,11 @@ def test_yoruba_digits_to_words_renders_only_sourced_percentages():
         "2%": "ìdá méjì nínú ọgọ́rùn-ún",
         "27%": "ìdá ọgbọ̀n-ódín mẹ́ta",
         "29%": "ìdá mọ́kàndínlọ́gbọ̀n nínú ọgọ́rùn-ún",
+        "30%": "ìdá ọgbọ̀n nínú ọgọ́rùn-ún",
         "33%": "ìdá ọgbọ̀n-ólémẹ́ta",
         "40%": "ogójì nínú ọgọ́rùn-ún",
         "60%": "ìdá ọgọ́ta",
+        "70%": "ìdá àádọ́rin nínú ọgọ́rùn-ún",
         "98%": "ìdá ọgọ́rùn-ún ó dín méjì",
     }
     for source, expected in examples.items():
@@ -1027,6 +1032,9 @@ def test_yoruba_digits_to_words_renders_only_sourced_percentages():
     assert YorubaTextNormalizer()("Ìdá tí wọ́n rí jẹ́ 40%.") == (
         "ìdá tí wọ́n rí jẹ́ ogójì nínú ọgọ́rùn ún"
     )
+    assert YorubaTextNormalizer()("Àbájáde jẹ́ 30% àti 70%.") == (
+        "àbájáde jẹ́ ìdá ọgbọ̀n nínú ọgọ́rùn ún àti " "ìdá àádọ́rin nínú ọgọ́rùn ún"
+    )
 
 
 def test_yoruba_negative_cardinals_and_decimals_use_sourced_negative_term():
@@ -1045,6 +1053,8 @@ def test_yoruba_negative_cardinals_and_decimals_use_sourced_negative_term():
         "-2%",
         "-1/2",
         "-1.2.3",
+        "1.2.3",
+        "1.2,3",
         "-1,5",
         "-9999999",
     ):
@@ -1203,14 +1213,30 @@ def test_breton_cardinals_follow_standard_vigesimal_forms():
         "unan virgulenn pemp liesaat dek d'ar mac'h tri; "
         "tri virgulenn pemp negativel liesaat dek d'ar mac'h daou pozitivel"
     )
+    assert normalize("1e3%; 1,5e-3%; +1e3%") == (
+        "unan liesaat dek d'ar mac'h tri dre gant; "
+        "unan virgulenn pemp liesaat dek d'ar mac'h tri negativel dre gant; "
+        "unan pozitivel liesaat dek d'ar mac'h tri dre gant"
+    )
+    assert normalize("1×10^3%; 1,25×10^-3%") == (
+        "unan liesaat dek d'ar mac'h tri dre gant; "
+        "unan virgulenn daou pemp liesaat dek d'ar mac'h tri negativel dre gant"
+    )
     for unsupported in (
         "0,5e3",
         "10e3",
         "1e9999999999999",
-        "1e3%",
+        "01e3%",
+        "1e3%%",
+        "EUR 1e3%",
+        "1e3% EUR",
+        "1e100000000000000%",
         "1e3 EUR",
     ):
         assert normalize(unsupported) == unsupported
+    assert BretonTextNormalizer()("Rast eo 1e3%.") == (
+        "rast eo unan liesaat dek d ar mac h tri dre gant"
+    )
     assert text_normalize("1,25 × 10^-3") == (
         "unan virgulenn daou pemp liesaat dek d ar mac h tri negativel"
     )
@@ -1729,13 +1755,24 @@ def test_maltese_decimal_sign_percent_and_euro_normalization():
         "nieqes tnejn punt ħamsa darbiet għaxra għall-qawwa ta’ plus erbgħa"
     )
     assert normalize("1×10**2") == ("wieħed darbiet għaxra għall-qawwa ta’ tnejn")
+    assert normalize("1e3%; 1.20E-3%; −2.5×10^+4%; +1e3%") == (
+        "wieħed darbiet għaxra għall-qawwa ta’ tlieta fil-mija; "
+        "wieħed punt tnejn żero darbiet għaxra għall-qawwa ta’ nieqes tlieta fil-mija; "
+        "nieqes tnejn punt ħamsa darbiet għaxra għall-qawwa ta’ plus erbgħa fil-mija; "
+        "plus wieħed darbiet għaxra għall-qawwa ta’ tlieta fil-mija"
+    )
     for unsupported in (
         "0e3",
         "12e3",
         "1e1000001",
         "1e2000000",
         "1e",
-        "1e3%",
+        "0e3%",
+        "12e3%",
+        "1e1000001%",
+        "1e3%%",
+        "€1e3%",
+        "1e3% EUR",
         "€1e3",
     ):
         assert normalize(unsupported) == unsupported
@@ -1756,6 +1793,9 @@ def test_maltese_decimal_sign_percent_and_euro_normalization():
     )
     assert MalteseTextNormalizer()("Valur +2.5%") == (
         "valur plus tnejn punt ħamsa fil mija"
+    )
+    assert MalteseTextNormalizer()("Ir-rata hi 1e3%.") == (
+        "ir rata hi wieħed darbiet għaxra għall qawwa ta tlieta fil mija"
     )
 
 
@@ -1837,6 +1877,10 @@ def test_lao_cardinals_follow_standard_scale_and_compound_forms():
     assert normalize("1.500") == "ພັນຫ້າຮ້ອຍ"
     assert normalize("-50") == "ລົບຫ້າສິບ"
     assert normalize("LAK 1.500") == "ພັນຫ້າຮ້ອຍກີບ"
+    assert normalize("LAK 1,50") == "ໜຶ່ງກີບຈຸດຫ້າສູນ"
+    assert normalize("₭1,05") == "ໜຶ່ງກີບຈຸດສູນຫ້າ"
+    assert normalize("-1.500,25 ກີບ") == "ລົບພັນຫ້າຮ້ອຍກີບຈຸດຊາວຫ້າ"
+    assert normalize("LAK 1,1234567890123456789") == "LAK 1,1234567890123456789"
     assert normalize("+LAK 1.500") == "ບວກພັນຫ້າຮ້ອຍກີບ"
     assert normalize("₭1.500") == "ພັນຫ້າຮ້ອຍກີບ"
     assert normalize("-LAK 1.500") == "ລົບພັນຫ້າຮ້ອຍກີບ"
@@ -1848,7 +1892,7 @@ def test_lao_cardinals_follow_standard_scale_and_compound_forms():
     assert LaoTextNormalizer()("ຂ້ອຍມີ -2,5") == ("ຂ້ອຍມີ ລົບສອງຈຸດຫ້າ")
     assert LaoTextNormalizer()("80%") == "ແປດສິບສ່ວນຮ້ອຍ"
     assert LaoTextNormalizer()("1e3") == "ຫນຶ່ງ ຄູນ ສິບກໍາລັງ ສາມ"
-    assert LaoTextNormalizer()("LAK 1,500") == "lak 1,500"
+    assert LaoTextNormalizer()("LAK 1,500") == "ຫນຶ່ງກີບຈຸດຫ້າສູນສູນ"
     assert LaoTextNormalizer()("ລາຄາ +LAK 1.500") == ("ລາຄາ ບວກພັນຫ້າຮ້ອຍກີບ")
     assert LaoTextNormalizer()("abcສອງຄົນ") == "abcສອງຄົນ"
 
@@ -2045,6 +2089,13 @@ def test_hawaiian_decimal_sign_and_scientific_expressions():
             "emi ʻekolu kiko kekimala ʻelua ʻole hoʻonui i ka ʻumi "
             "pāhoʻonui emi ʻehā"
         ),
+        "3.2e4%": (
+            "ʻekolu kiko kekimala ʻelua hoʻonui i ka ʻumi " "pāhoʻonui ʻehā pākēneka"
+        ),
+        "−3.20 × 10^-4%": (
+            "emi ʻekolu kiko kekimala ʻelua ʻole hoʻonui i ka ʻumi "
+            "pāhoʻonui emi ʻehā pākēneka"
+        ),
     }
     for source, expected in examples.items():
         assert normalize(source) == expected, source
@@ -2052,6 +2103,9 @@ def test_hawaiian_decimal_sign_and_scientific_expressions():
     from hyperion.text_norm.hawaiian_text_normalizer import HawaiianTextNormalizer
 
     assert HawaiianTextNormalizer()("3.2e4") == examples["3.2e4"]
+    assert HawaiianTextNormalizer()("He 3.2e4%.") == (
+        "he ʻekolu kiko kekimala ʻelua hoʻonui i ka ʻumi " "pāhoʻonui ʻehā pākēneka"
+    )
     for unsupported in (
         "+2.5",
         "+1e3",
@@ -2060,7 +2114,12 @@ def test_hawaiian_decimal_sign_and_scientific_expressions():
         "1e1000000000000",
         "1000000000000e3",
         "USD 1e3",
-        "1e3%",
+        "1e3%%",
+        "01e3%",
+        "+1e3%",
+        "USD 1e3%",
+        "1e3% USD",
+        "1e1000000000000%",
         "1.2.3",
     ):
         assert normalize(unsupported) == unsupported, unsupported
@@ -2188,10 +2247,10 @@ def test_luxembourgish_cardinals_follow_speak_lu_compound_spelling():
         "dat kascht plus eent Euro fofzeg"
     )
     text_normalizer = LuxembourgishTextNormalizer()
+    assert text_normalizer("EUR 1.000.001") == "eng millioun eent Euro"
     for unsupported, expected in (
         ("EUR 1,00", "eur 1,00"),
         ("+EUR 1,05", "plus eent Euro fënnef"),
-        ("EUR 1.000.001", "eur 1.000.001"),
     ):
         assert text_normalizer(unsupported) == expected
 
@@ -2555,11 +2614,24 @@ def test_amharic_cardinals_follow_documented_geez_spelling():
     assert normalize("1e+") == "1e+"
     assert normalize("ETB 1e3") == "ETB 1e3"
     assert normalize("Br 1e3") == "Br 1e3"
-    assert normalize("1e3%") == "1e3%"
+    assert normalize("1e3%; 1.5e-3%; +2×10^4%") == (
+        "አንድ ሲባዛ አስር ርቢ ሶስት በመቶ; "
+        "አንድ ነጥብ አምስት ሲባዛ አስር ርቢ አሉታዊ ሶስት በመቶ; "
+        "አዎንታዊ ሁለት ሲባዛ አስር ርቢ አራት በመቶ"
+    )
+    for unsupported in (
+        "01e3%",
+        "ETB 1e3%",
+        "1e3% ETB",
+        "1e3%%",
+        "1e1000000000000%",
+    ):
+        assert normalize(unsupported) == unsupported
     assert AmharicTextNormalizer()("ETB 70.83") == ("ሰባ ብር ከሰማኒያ ሶስት ሳንቲም")
     assert AmharicTextNormalizer()("Br 70.83") == ("ሰባ ብር ከሰማኒያ ሶስት ሳንቲም")
     assert AmharicTextNormalizer()("ውጤቱ +5.") == "ውጤቱ አዎንታዊ አምስት"
     assert AmharicTextNormalizer()("9.2×10^7") == ("ዘጠኝ ነጥብ ሁለት ሲባዛ አስር ርቢ ሰባት")
+    assert AmharicTextNormalizer()("ምጣኔው 1e3%.") == ("ምጣኔው አንድ ሲባዛ አስር ርቢ ሶስት በመቶ")
 
 
 def test_amharic_reverse_normalizer_preserves_calendar_and_clock_context():
@@ -4062,7 +4134,7 @@ def test_non_english_text_normalizers_preserve_compatibility_numeric_expressions
     }
     assert len(normalizer_classes) == 98
     for normalizer_class in normalizer_classes:
-        normalize = normalizer_class()
+        normalize = normalizer_class(unicode_normalization="none")
         for expression in expressions:
             assert normalize(expression) == expression, (
                 normalizer_class.__name__,
@@ -4644,6 +4716,370 @@ def test_basic_normalizer_preserves_unicode_letters_and_normalizes_space():
     normalize = BasicTextNormalizer()
 
     assert normalize("  Καλημέρα，世界！  ") == "καλημέρα 世界"
+
+
+def test_basic_normalizer_selectively_preserves_punctuation_and_symbols():
+    normalize = BasicTextNormalizer(
+        preserve_punctuation="'-!?",
+        preserve_symbols="$+",
+    )
+    assert normalize("can't-stop, really!× $+€") == "can't-stop really! $+"
+
+
+def test_selective_character_preservation_is_independent_of_removal_switches():
+    punctuation_kept = BasicTextNormalizer(
+        remove_punctuation=False,
+        preserve_punctuation="'",
+    )
+    symbols_kept = BasicTextNormalizer(remove_symbols=False, preserve_symbols="$")
+    assert punctuation_kept("a,b!") == "a,b!"
+    assert symbols_kept("$+ x") == "$+ x"
+
+
+def test_allowlists_match_after_unicode_and_apostrophe_normalization():
+    normalize = BasicTextNormalizer(
+        preserve_punctuation="',",
+        normalize_apostrophes=True,
+        unicode_normalization="NFKC",
+    )
+    assert normalize("can’t，stop") == "can't,stop"
+
+
+def test_allowlisted_parentheses_do_not_restore_removed_annotations():
+    normalize = BasicTextNormalizer(preserve_punctuation="()")
+    assert normalize("keep (annotation) this") == "keep this"
+
+
+def test_allowlists_do_not_disable_diacritic_or_whitespace_normalization():
+    normalize = BasicTextNormalizer(
+        remove_diacritics=True,
+        unicode_normalization="none",
+        preserve_punctuation="'",
+        preserve_symbols="$",
+    )
+    assert normalize("  café,  $  now  ") == "cafe $ now"
+
+
+def test_allowlists_do_not_change_non_english_unsupported_number_protection():
+    from hyperion.text_norm import YorubaTextNormalizer
+
+    normalize = YorubaTextNormalizer(preserve_punctuation="'")
+    assert normalize("Price -2%. now!") == "price -2% now"
+
+
+@pytest.mark.parametrize(
+    "option, value",
+    [
+        ("preserve_punctuation", None),
+        ("preserve_symbols", 1),
+    ],
+)
+def test_preservation_allowlists_require_strings(option, value):
+    with pytest.raises(TypeError, match=option):
+        BasicTextNormalizer(**{option: value})
+
+
+@pytest.mark.parametrize(
+    "option, value",
+    [
+        ("preserve_punctuation", "a"),
+        ("preserve_punctuation", "1"),
+        ("preserve_punctuation", "$"),
+        ("preserve_punctuation", " "),
+        ("preserve_symbols", "a"),
+        ("preserve_symbols", "1"),
+        ("preserve_symbols", "!"),
+        ("preserve_symbols", " "),
+    ],
+)
+def test_preservation_allowlists_validate_unicode_categories(option, value):
+    with pytest.raises(ValueError, match=option):
+        BasicTextNormalizer(**{option: value})
+
+
+def test_preservation_allowlists_accept_duplicates_and_non_ascii_characters():
+    normalize = BasicTextNormalizer(
+        preserve_punctuation="———",
+        preserve_symbols="××",
+    )
+    assert normalize("a——b, × ∑") == "a——b ×"
+
+
+def test_factory_and_multilingual_normalizers_propagate_character_allowlists():
+    from hyperion.text_norm import MultilingualTextNormalizer, TextNormalizerFactory
+
+    factory_normalizer = TextNormalizerFactory.create(
+        "eng",
+        standardize_numbers_digits_to_words=False,
+        expand_contractions=False,
+        preserve_punctuation="'",
+        preserve_symbols="€",
+    )
+    assert factory_normalizer("can't! €") == "can't €"
+
+    multilingual = MultilingualTextNormalizer(
+        max_normalizers=1,
+        preserve_punctuation="'",
+        preserve_symbols="€",
+        expand_contractions=False,
+        standardize_numbers_digits_to_words=False,
+    )
+    assert multilingual("can't! €", "eng") == "can't €"
+    multilingual("bonjour!", "fra")
+    assert multilingual("can't! €", "eng") == "can't €"
+
+
+def test_registered_text_normalizers_accept_shared_character_allowlists():
+    from hyperion.text_norm import TextNormalizerFactory
+
+    for normalizer_class in set(TextNormalizerFactory.normalizers.values()):
+        normalizer = normalizer_class(
+            preserve_punctuation="'-",
+            preserve_symbols="$+",
+        )
+        assert normalizer is not None, normalizer_class.__name__
+
+
+def test_text_normalizer_cli_exposes_character_allowlists():
+    from jsonargparse import ArgumentParser
+
+    from hyperion.text_norm import TextNormalizerFactory
+
+    parser = ArgumentParser(exit_on_error=False)
+    TextNormalizerFactory.add_class_args(parser)
+    defaults = parser.parse_args(["--language", "eng"])
+    configured = parser.parse_args(
+        [
+            "--language",
+            "eng",
+            "--preserve-punctuation",
+            "'!?",
+            "--preserve-symbols",
+            "$+",
+        ]
+    )
+    assert defaults.preserve_punctuation == ""
+    assert defaults.preserve_symbols == ""
+    assert configured.preserve_punctuation == "'!?"
+    assert configured.preserve_symbols == "$+"
+
+
+def test_annotation_replacements_supports_removal_boundaries_and_aliases():
+    normalize = BasicTextNormalizer(
+        annotation_replacements={
+            "[noise]": "",
+            "[laugh]": "<laugh>",
+            "[laughter]": "<laugh>",
+            "{breath}": "<breath>",
+        }
+    )
+    assert normalize("hello[noise]world") == "hello world"
+    assert normalize("[laugh]hello[laughter]") == "<laugh> hello <laugh>"
+    assert normalize("a{breath}b") == "a <breath> b"
+    assert normalize("[noise][noise]") == ""
+
+
+def test_annotation_replacements_precede_generic_removal_and_are_not_recursive():
+    normalize = BasicTextNormalizer(
+        annotation_replacements={
+            "[noise]": "[laughter]",
+            "[laughter]": "<laugh>",
+            "[keep]": "[keep]",
+        }
+    )
+    assert normalize("a [noise] [keep] [unmapped noise] b") == ("a [laughter] [keep] b")
+
+    nested = BasicTextNormalizer(
+        annotation_replacements={"[laughter]": "<laugh>"},
+        remove_parenthesized_content=True,
+    )
+    assert nested("hello (editor note [laughter]) world") == "hello world"
+
+    generic_removal_disabled = BasicTextNormalizer(
+        annotation_replacements={"[keep]": "<kept>"},
+        remove_bracketed_content=False,
+    )
+    assert generic_removal_disabled("[keep] [unmapped]") == "<kept> unmapped"
+
+
+def test_longest_annotation_key_and_case_sensitive_literal_matching():
+    normalize = BasicTextNormalizer(
+        annotation_replacements={
+            "[noise]": "short",
+            "[noise level]": "long",
+            "[a.+]": "literal",
+        },
+        remove_bracketed_content=False,
+        remove_punctuation=False,
+        lowercase=False,
+    )
+    assert normalize("[noise level] [NOISE] [a.+]") == "long [NOISE] literal"
+
+
+def test_annotation_replacement_matching_uses_unicode_normalized_view():
+    normalize = BasicTextNormalizer(
+        annotation_replacements={"[noise]": "<EVENT2>"},
+        unicode_normalization="NFKC",
+    )
+    assert normalize("before［noise］after") == "before <EVENT2> after"
+
+    # The configured key itself is literal and is not compatibility-normalized.
+    no_hidden_key_normalization = BasicTextNormalizer(
+        annotation_replacements={"［noise］": "matched"},
+        unicode_normalization="NFKC",
+    )
+    assert no_hidden_key_normalization("[noise]") == ""
+
+
+def test_annotation_replacement_output_is_protected_from_english_processing():
+    from hyperion.text_norm import EnglishTextNormalizer
+
+    normalize = EnglishTextNormalizer(
+        annotation_replacements={"[tag]": "<MiX2> can't Café uh colour Mr."},
+        split_chars=False,
+    )
+    assert normalize("[tag]") == "<MiX2> can't Café uh colour Mr."
+
+    with_diacritics_removed = BasicTextNormalizer(
+        annotation_replacements={"[tag]": "<Café>"},
+        remove_diacritics=True,
+    )
+    assert with_diacritics_removed("[tag]") == "<Café>"
+
+
+def test_annotation_replacements_are_restored_before_character_splitting():
+    normalize = BasicTextNormalizer(
+        annotation_replacements={"[tag]": "<MiX>"},
+        split_chars=True,
+    )
+    assert normalize("a[tag]b") == "a < M i X > b"
+
+
+def test_annotation_protection_is_local_and_avoids_existing_private_use_text():
+    private_use = chr(0xF0000)
+    from hyperion.text_norm import UzbekTextNormalizer
+
+    normalize = UzbekTextNormalizer(
+        annotation_replacements={private_use: "configured", "[tag]": "<tag>"},
+    )
+    assert normalize(f"{private_use}[tag]") == "configured <tag>"
+    assert normalize("[tag]") == "<tag>"
+    assert normalize("[tag][tag]") == "<tag> <tag>"
+
+    keeps_input_marker = BasicTextNormalizer(annotation_replacements={"[tag]": "<tag>"})
+    assert keeps_input_marker(f"{private_use}[tag]") == f"{private_use} <tag>"
+
+
+def test_annotation_replacements_are_copied_and_validated():
+    replacements = {"[noise]": ""}
+    normalize = BasicTextNormalizer(annotation_replacements=replacements)
+    replacements["[noise]"] = "changed"
+    assert normalize("[noise]") == ""
+
+    assert BasicTextNormalizer(annotation_replacements={})("[noise]") == ""
+    sample = "before [noise] after"
+    assert BasicTextNormalizer(annotation_replacements=None)(sample) == (
+        BasicTextNormalizer(annotation_replacements={})(sample)
+    )
+    with pytest.raises(TypeError, match="mapping"):
+        BasicTextNormalizer(annotation_replacements=[("[noise]", "")])
+    with pytest.raises(ValueError, match="empty"):
+        BasicTextNormalizer(annotation_replacements={"": "value"})
+    with pytest.raises(TypeError, match="keys"):
+        BasicTextNormalizer(annotation_replacements={1: "value"})
+    with pytest.raises(TypeError, match="values"):
+        BasicTextNormalizer(annotation_replacements={"[noise]": None})
+
+
+def test_annotation_replacements_in_registered_language_normalizers():
+    from hyperion.text_norm import TextNormalizerFactory
+
+    classes = set(TextNormalizerFactory.normalizers.values())
+    for normalizer_class in classes:
+        normalize = normalizer_class(annotation_replacements={"{event}": "<MiX2>"})
+        assert normalize("{event}") == "<MiX2>", normalizer_class.__name__
+
+
+def test_annotation_replacements_factory_and_multilingual_cache_recreation():
+    from hyperion.text_norm import MultilingualTextNormalizer, TextNormalizerFactory
+
+    normalize = TextNormalizerFactory.create(
+        "eng", annotation_replacements={"[noise]": "<event2>"}
+    )
+    assert normalize("[noise]") == "<event2>"
+
+    replacements = {"[noise]": "<event2>"}
+    multilingual = MultilingualTextNormalizer(
+        max_normalizers=1,
+        annotation_replacements=replacements,
+        standardize_numbers_digits_to_words=False,
+    )
+    replacements["[noise]"] = "mutated"
+    assert multilingual("[noise]", "eng") == "<event2>"
+    multilingual("bonjour", "fra")
+    assert multilingual("[noise]", "eng") == "<event2>"
+
+    with pytest.raises(ValueError, match="shared options"):
+        MultilingualTextNormalizer(
+            normalizer_options={"eng": {"annotation_replacements": {}}}
+        )
+
+
+def test_annotation_replacements_jsonargparse_cli_and_yaml(tmp_path):
+    from jsonargparse import ArgumentParser
+
+    from hyperion.text_norm import TextNormalizerFactory
+
+    parser = ArgumentParser(exit_on_error=False)
+    TextNormalizerFactory.add_class_args(parser)
+    cli = parser.parse_args(
+        [
+            "--language",
+            "eng",
+            '--annotation-replacements={"[noise]":"","[laugh]":"<laugh>"}',
+        ]
+    )
+    assert cli.annotation_replacements == {"[noise]": "", "[laugh]": "<laugh>"}
+    cli_normalizer = TextNormalizerFactory.create(**vars(cli))
+    assert cli_normalizer("[noise] [laugh]") == "<laugh>"
+
+    config_path = tmp_path / "normalizer.yaml"
+    config_path.write_text(
+        'language: eng\nannotation_replacements:\n  "[noise]": ""\n'
+        '  "[laughter]": "<laugh>"\n',
+        encoding="utf-8",
+    )
+    yaml = parser.parse_path(str(config_path))
+    assert yaml.annotation_replacements == {
+        "[noise]": "",
+        "[laughter]": "<laugh>",
+    }
+
+    nested_parser = ArgumentParser(exit_on_error=False)
+    TextNormalizerFactory.add_class_args(nested_parser, prefix="text_normalizer")
+    nested = nested_parser.parse_args(
+        [
+            "--text_normalizer.language=eng",
+            '--text_normalizer.annotation-replacements={"[noise]":"<event>"}',
+        ]
+    )
+    assert nested.text_normalizer.annotation_replacements == {"[noise]": "<event>"}
+
+    nested_config_path = tmp_path / "nested.yaml"
+    nested_config_path.write_text(
+        "text_normalizer:\n  language: eng\n"
+        '  annotation_replacements:\n    "[noise]": "<event>"\n',
+        encoding="utf-8",
+    )
+    nested_yaml = nested_parser.parse_path(str(nested_config_path))
+    assert nested_yaml.text_normalizer.annotation_replacements == {"[noise]": "<event>"}
+
+    from argparse import ArgumentError
+
+    with pytest.raises(ArgumentError):
+        parser.parse_args(
+            ["--language", "eng", '--annotation-replacements={"[noise]":2}']
+        )
 
 
 def test_latin_cardinal_numerals_follow_classical_canonical_forms():
@@ -5465,6 +5901,9 @@ def test_somali_text_normalizer_expands_only_supported_cardinals():
     assert normalize("Taariikhdu waa 2024-01-02, qiimuhuna waa 1.50") == (
         "taariikhdu waa 2024-01-02 qiimuhuna waa kow dhibic shan eber"
     )
+    assert normalize("Sicirku waa 1e3%.") == (
+        "sicirku waa boqolkiiba kow lagu dhuftay toban la jibaaray saddex"
+    )
 
 
 def test_somali_digits_to_words_supports_sourced_numeric_expressions():
@@ -5509,9 +5948,24 @@ def test_somali_digits_to_words_supports_sourced_numeric_expressions():
         "kow dhibic laba shan lagu dhuftay toban la jibaaray taban saddex"
     )
     assert normalize("2 × 10^+4") == ("laba lagu dhuftay toban la jibaaray togan afar")
+    assert normalize("1e3%") == ("boqolkiiba kow lagu dhuftay toban la jibaaray saddex")
+    assert normalize("−1.25e-3%") == (
+        "taban boqolkiiba kow dhibic laba shan lagu dhuftay toban "
+        "la jibaaray taban saddex"
+    )
+    assert normalize("+2×10^+4%") == (
+        "togan boqolkiiba laba lagu dhuftay toban la jibaaray togan afar"
+    )
+    for unsupported in (
+        "01e3%",
+        "1e1000000000000%",
+        "1e3%%",
+        "USD 1e3%",
+        "1e3% USD",
+    ):
+        assert normalize(unsupported) == unsupported
     assert normalize("USD 1e3") == "USD 1e3"
     assert normalize("1e3 USD") == "1e3 USD"
-    assert normalize("1e3%") == "1e3%"
     assert normalize("1e3.4") == "1e3.4"
     assert normalize("1e1000000000000") == "1e1000000000000"
     assert normalize("$12.50") == "$12.50"
@@ -6905,10 +7359,25 @@ def test_bengali_cardinals_use_sourced_irregular_words_and_indic_scales():
     assert normalize("১২৩৪") == "এক হাজার দুইশো চৌত্রিশ"
     assert BengaliTextNormalizer()("আমার ২১টি বই আছে।") == "আমার একুশটি বই আছে"
     assert BengaliTextNormalizer()("আমার কুড়ি বই আছে।") == "আমার বিশ বই আছে"
+    assert BengaliTextNormalizer()("হার 1e3%।") == ("হার এক গুণ দশের তিন ঘাত শতাংশ")
     assert BengaliTextNormalizer()("দুই লক্ষ মানুষ") == "দুই লাখ মানুষ"
     assert normalize("+5; +2.5; +25%") == (
         "ধনাত্মক পাঁচ; ধনাত্মক দুই দশমিক পাঁচ; ধনাত্মক পঁচিশ শতাংশ"
     )
+    assert normalize("1e3%") == "এক গুণ দশের তিন ঘাত শতাংশ"
+    assert normalize("১e৩%") == "এক গুণ দশের তিন ঘাত শতাংশ"
+    assert normalize("1.20e-3%") == (
+        "এক দশমিক দুই শূন্য গুণ দশের ঋণাত্মক তিন ঘাত শতাংশ"
+    )
+    assert normalize("+2×10^+4%") == ("ধনাত্মক দুই গুণ দশের ধনাত্মক চার ঘাত শতাংশ")
+    for unsupported in (
+        "1e3%%",
+        "01e3%",
+        "INR 1e3%",
+        "1e3% INR",
+        "1e1000000000000%",
+    ):
+        assert normalize(unsupported) == unsupported
     assert normalize("+INR 1.05; BDT +0.50") == (
         "ধনাত্মক এক ভারতীয় রুপি পাঁচ পয়সা; ধনাত্মক শূন্য বাংলাদেশী টাকা "
         "পঞ্চাশ পয়সা"
@@ -7697,6 +8166,40 @@ def test_tamil_scientific_notation_preserves_signed_exponents():
     )
 
 
+def test_tamil_currency_forms_cover_supported_local_and_regional_units():
+    """Check Tamil currency names and minor units against locale/legal sources.
+
+    CLDR 49's Tamil currency data supplies the localized major-unit names.
+    The language-support entry links the central-bank or statutory sources for
+    each minor-unit subdivision. These examples verify the renderer's
+    deterministic standalone money-reading convention.
+    """
+    from hyperion.text_norm.tamil_number_normalizer import (
+        TamilDigitsToWordsNumberNormalizer,
+    )
+
+    normalize = TamilDigitsToWordsNumberNormalizer()
+    examples = {
+        "INR ௧.௦௫": "ஒன்று ரூபாய் மற்றும் ஐந்து பைசா",
+        "MUR 1.50": "ஒன்று மொரீஷியன் ருபீ மற்றும் ஐம்பது சென்ட்",
+        "ZAR 2.05": "இரண்டு தென் ஆப்ரிக்க ராண்ட் மற்றும் ஐந்து சென்ட்",
+        "CAD 3.10": "மூன்று கனடியன் டாலர்கள் மற்றும் பத்து சென்ட்",
+        "AED 1.01": "ஒன்று ஐக்கிய அரபு எமிரேட்ஸ் திர்ஹாம் மற்றும் ஒன்று ஃபில்ஸ்",
+        "SAR 2.01": "இரண்டு சவுதி ரியால்கள் மற்றும் ஒன்று ஹலாலா",
+        "QAR 1.01": "ஒன்று கத்தாரி ரியால் மற்றும் ஒன்று திர்ஹம்",
+        "OMR 1.001": "ஒன்று ஓமானி ரியால் மற்றும் ஒன்று பைசா",
+        "KWD 2.001": "இரண்டு குவைத்தி தினார்கள் மற்றும் ஒன்று ஃபில்ஸ்",
+        "BHD 2.001": "இரண்டு பஹ்ரைனி தினார்கள் மற்றும் ஒன்று ஃபில்ஸ்",
+    }
+    for source, expected in examples.items():
+        assert normalize(source) == expected, source
+
+    # Preserve the supported currency code and the full precision when a
+    # currency's minor-unit precision is exceeded.
+    for unsupported in ("INR 1.005", "AED 1.001", "OMR 1.0001"):
+        assert normalize(unsupported) == unsupported, unsupported
+
+
 def test_tamil_text_normalizer_expands_cardinals_and_preserves_other_forms():
     normalize = TamilTextNormalizer()
 
@@ -7822,11 +8325,19 @@ def test_assamese_cardinals_use_irregular_forms_and_indian_scales():
     assert normalize("−1.2 x 10**+2") == (
         "ঋণাত্মক এক দশমিক দুই পূৰণ দহৰ ঘাতাংক ধনাত্মক দুই"
     )
+    assert normalize("1e3%") == "এক পূৰণ দহৰ ঘাতাংক তিনি শতাংশ"
+    assert normalize("6.02×10^−4%") == (
+        "ছয় দশমিক শূন্য দুই পূৰণ দহৰ ঘাতাংক ঋণাত্মক চাৰি শতাংশ"
+    )
+    assert normalize("−1.2 x 10**+2%") == (
+        "ঋণাত্মক এক দশমিক দুই পূৰণ দহৰ ঘাতাংক ধনাত্মক দুই শতাংশ"
+    )
+    for unsupported in ("1e3%%", "INR 1e3%", "1e3% INR", "1e1000000000000%"):
+        assert normalize(unsupported) == unsupported
     assert normalize("1e1000000000") == ("এক পূৰণ দহৰ ঘাতাংক এশ কোটি")
     assert normalize("1e1000000000000") == "1e1000000000000"
     assert normalize("1e+") == "1e+"
     assert normalize("INR 1e3") == "INR 1e3"
-    assert normalize("1e3%") == "1e3%"
     # Unicode letters and digits attached to a token are not standalone
     # cardinal numbers, while known Assamese classifiers remain attached.
     assert normalize("ঘৰ12") == "ঘৰ12"
@@ -7841,6 +8352,9 @@ def test_assamese_cardinals_use_irregular_forms_and_indian_scales():
     assert AssameseTextNormalizer()("মুঠ BDT 100") == "মুঠ এশ বাংলাদেশী টকা"
     assert AssameseTextNormalizer()("+5") == "ধনাত্মক পাঁচ"
     assert AssameseTextNormalizer()("2.5e3") == ("দুই দশমিক পাঁচ পূৰণ দহৰ ঘাতাংক তিনি")
+    assert AssameseTextNormalizer()("মাপ 1e3%।") == (
+        "মাপ এক পূৰণ দহৰ ঘাতাংক তিনি শতাংশ"
+    )
     assert AssameseTextNormalizer()("মোৰ ২১খন কিতাপ আছে।") == AssameseTextNormalizer()(
         "মোৰ একৈছখন কিতাপ আছে।"
     )
@@ -8053,6 +8567,15 @@ def test_croatian_digit_to_words_decimals_signs_percent_and_euro():
         "1,00×10**0": (
             "jedno cijelo nula nula puta deset na potenciju s eksponentom nula"
         ),
+        "1e3%": "jedan puta deset na potenciju s eksponentom tri posto",
+        "1,5e-3%": (
+            "jedno cijelo pet puta deset na potenciju s eksponentom minus tri posto"
+        ),
+        "+2e4%": "plus dva puta deset na potenciju s eksponentom četiri posto",
+        "01e3%": "01e3%",
+        "1e3%%": "1e3%%",
+        "€1e3%": "€1e3%",
+        "1e3% EUR": "1e3% EUR",
         "€1e3": "€1e3",
         "1e3 EUR": "1e3 EUR",
         "01e3": "01e3",
@@ -8068,6 +8591,9 @@ def test_croatian_digit_to_words_decimals_signs_percent_and_euro():
     assert CroatianTextNormalizer()("−2,5 i 5%") == "minus dva cijela pet i pet posto"
     assert CroatianTextNormalizer()("Rezultat: 1,5e-3.") == (
         "rezultat jedno cijelo pet puta deset na potenciju s eksponentom minus tri"
+    )
+    assert CroatianTextNormalizer()("Rast je 1e3%.") == (
+        "rast je jedan puta deset na potenciju s eksponentom tri posto"
     )
 
 
@@ -9325,6 +9851,15 @@ def test_spanish_normalizer_normalizes_supported_and_preserves_unsupported_numbe
         "menos doce uno coma dos cinco 2024-01-02 12:30 $50 and mil "
         "doscientos treinta y cuatro"
     )
+    from hyperion.text_norm.spanish_number_normalizer import (
+        SpanishDigitsToWordsNumberNormalizer,
+    )
+
+    digits_to_words = SpanishDigitsToWordsNumberNormalizer()
+    assert digits_to_words("1.234.56") == "1.234.56"
+    assert digits_to_words("1.234,56") == (
+        "mil doscientos treinta y cuatro coma cinco seis"
+    )
 
 
 def test_spanish_cardinals_match_upstream_number_word_examples():
@@ -9844,7 +10379,13 @@ def test_european_number_normalizers_read_scientific_notation():
             tuple(text_normalizers[language](token) for token in inputs)
             == expected[language]
         )
-        for unsupported in ("5e", "5e4,2", "3e1000000000000", "$5e2"):
+        if language == "nl":
+            # Dutch ``5e`` is an attested ordinal abbreviation (``vijfde``),
+            # so it is not an unambiguously malformed scientific literal.
+            assert normalizer("5e") == "vijfde"
+        else:
+            assert normalizer("5e") == "5e"
+        for unsupported in ("5e4,2", "3e1000000000000", "$5e2"):
             assert normalizer(unsupported) == unsupported
             assert text_normalizers[language](unsupported) == unsupported
         if language == "de":
@@ -9906,8 +10447,10 @@ def test_spanish_scientific_percentages_preserve_unsupported_currency_forms():
 def test_german_normalizer_verbalizes_numbers_and_preserves_umlauts():
     normalize = GermanTextNormalizer()
 
+    # Source text is lowercased before number conversion; German capitalization
+    # generated by the number renderer is preserved afterward.
     assert normalize("Ich habe 21, 100, 1000 und 1000000 Äpfel.") == (
-        "ich habe einundzwanzig einhundert eintausend und eine million äpfel"
+        "ich habe einundzwanzig einhundert eintausend und eine Million äpfel"
     )
     assert normalize("hundert") == "einhundert"
 
@@ -9916,7 +10459,7 @@ def test_german_normalizer_normalizes_supported_and_preserves_unsupported_number
     normalize = GermanTextNormalizer()
 
     assert normalize("-12, 1.25, 2024-01-02, 12:30, €50 und 1 234") == (
-        "minus zwölf 1.25 2024-01-02 12:30 fünfzig euro und "
+        "minus zwölf 1.25 2024-01-02 12:30 fünfzig Euro und "
         "eintausendzweihundertvierunddreißig"
     )
     assert normalize("+5 und +2,5%") == "plus fünf und plus zwei komma fünf prozent"
@@ -10723,10 +11266,17 @@ def test_vietnamese_digits_to_words_supports_locale_decimals_signs_and_percent()
         "1,6e-19": "một phẩy sáu nhân mười mũ âm mười chín",
         "6,02×10^23": "sáu phẩy không hai nhân mười mũ hai mươi ba",
         "−2,5 x 10**+2": "âm hai phẩy năm nhân mười mũ dương hai",
+        "1e3%": "một nhân mười mũ ba phần trăm",
+        "1,5e-3%": "một phẩy năm nhân mười mũ âm ba phần trăm",
+        "+2×10^4%": "dương hai nhân mười mũ bốn phần trăm",
         "1e1000000000000": "1e1000000000000",
         "1,2e+": "1,2e+",
         "VND1,2e3": "VND1,2e3",
-        "1,2e3%": "1,2e3%",
+        "VND1,2e3%": "VND1,2e3%",
+        "1,2e3% VND": "1,2e3% VND",
+        "1,2e+%": "1,2e+%",
+        "1e3%%": "1e3%%",
+        "01e3%": "01e3%",
     }
     for source, expected in examples.items():
         assert northern(source) == expected, source
@@ -10740,6 +11290,9 @@ def test_vietnamese_digits_to_words_supports_locale_decimals_signs_and_percent()
     )
     assert text_normalize("Giá trị là +5 và tỷ lệ là +5%.") == (
         "giá trị là dương năm và tỷ lệ là dương năm phần trăm"
+    )
+    assert text_normalize("Tỷ lệ là 1e3%.") == (
+        "tỷ lệ là một nhân mười mũ ba phần trăm"
     )
     assert northern("+5 + 2") == "+5 + 2"
     assert northern("+VND5 + 2") == "+VND5 + 2"
@@ -10985,6 +11538,32 @@ def test_danish_digits_to_words_supports_decimals_signs_percent_and_dkk():
     assert DanishTextNormalizer()("Resultatet var 1,5e-3.") == (
         "resultatet var et komma fem gange ti opløftet til eksponenten minus tre"
     )
+
+
+def test_danish_contextual_ordinals_and_date_preservation():
+    from hyperion.text_norm.danish_number_normalizer import (
+        DanishDigitsToWordsNumberNormalizer,
+    )
+
+    normalize = DanishDigitsToWordsNumberNormalizer()
+    examples = {
+        "den 1. plads": "den første plads",
+        "den 2. plads": "den anden plads",
+        "det 2. kapitel": "det andet kapitel",
+        "den 3. plads": "den tredje plads",
+        "den 21. plads": "den enogtyvende plads",
+        "den 27. plads": "den syvogtyvende plads",
+        "den 40. plads": "den fyrretyvende plads",
+        "den 99. plads": "den nioghalvfemsindstyvende plads",
+        "den 100. gang": "den hundrede gang",
+        "den 101. gang": "den 101. gang",
+        "den 2. januar": "den 2. januar",
+        "den 7.7.1912": "den 7.7.1912",
+        "2. plads": "2. plads",
+        "2024-02-03": "2024-02-03",
+    }
+    for source, expected in examples.items():
+        assert normalize(source) == expected, source
 
 
 def test_danish_faroese_locale_resolves_kr_to_dkk():
@@ -11299,7 +11878,14 @@ def test_finnish_signed_decimals_percent_and_currency():
         "2 × 10^5": "kaksi kertaa kymmenen potenssiin viisi",
         "1.2e3": "1.2e3",
         "01,2e3": "01,2e3",
-        "1e3%": "1e3%",
+        "1e3%": "yksi kertaa kymmenen potenssiin kolme prosenttia",
+        "1,5e-3%": (
+            "yksi pilkku viisi kertaa kymmenen potenssiin miinus kolme prosenttia"
+        ),
+        "+2×10^4%": ("plus kaksi kertaa kymmenen potenssiin neljä prosenttia"),
+        "01e3%": "01e3%",
+        "1e9999999999999%": "1e9999999999999%",
+        "1e3%%": "1e3%%",
         "EUR 1e3": "EUR 1e3",
         "1e9999999999999": "1e9999999999999",
         "2 + 3": "2 + 3",
@@ -11314,6 +11900,9 @@ def test_finnish_signed_decimals_percent_and_currency():
     )
     assert FinnishTextNormalizer()("Tulos oli +2,5 %.") == (
         "tulos oli plus kaksi pilkku viisi prosenttia"
+    )
+    assert FinnishTextNormalizer()("Tulos oli 1e3 %.") == (
+        "tulos oli yksi kertaa kymmenen potenssiin kolme prosenttia"
     )
     assert FinnishTextNormalizer()("Maksu oli 42 SEK.") == (
         "maksu oli neljäkymmentäkaksi Ruotsin kruunua"
@@ -11537,7 +12126,7 @@ def test_norwegian_signed_decimals_percent_and_nok_currency():
         "+2 million NOK": "pluss to millioner kroner",
         "NOK 01 million": "NOK 01 million",
         "NOK 1000 milliard": "NOK 1000 milliard",
-        "NOK 2,5 million": "NOK 2,5 million",
+        "NOK 2,5 million": "to millioner fem hundre tusen kroner",
         "NOK 2 billion": "NOK 2 billion",
         "2 million kr": "2 million kr",
         "1,234": "1,234",
@@ -11548,7 +12137,11 @@ def test_norwegian_signed_decimals_percent_and_nok_currency():
         "2 x 10^+5": "to ganger ti opphøyd i pluss fem",
         "1.2e3": "1.2e3",
         "01,2e3": "01,2e3",
-        "1e6%": "1e6%",
+        "1e6%": "én ganger ti opphøyd i seks prosent",
+        "1,5e-3%": "én komma fem ganger ti opphøyd i minus tre prosent",
+        "+2x10^5%": "pluss to ganger ti opphøyd i fem prosent",
+        "01e3%": "01e3%",
+        "1e3%%": "1e3%%",
         "1e999999999999999": "1e999999999999999",
         "2 + 3": "2 + 3",
         "2 +3": "2 +3",
@@ -11571,6 +12164,8 @@ def test_norwegian_signed_decimals_percent_and_nok_currency():
     assert nynorsk("−6,7 × 10^-11") == (
         "minus seks komma sju gonger ti opphøgd i minus elleve"
     )
+    assert nynorsk("1e6%") == "éin gonger ti opphøgd i seks prosent"
+    assert nynorsk("1,5e-3%") == ("éin komma fem gonger ti opphøgd i minus tre prosent")
     assert NobTextNormalizer()("Pris: NOK 1,50.") == ("pris en krone og femti øre")
     assert NnoTextNormalizer()("Pris: NOK 1,50.") == ("pris ei krone og femti øre")
     assert NobTextNormalizer()("Budsjett: NOK 2 million.") == (
@@ -11584,6 +12179,12 @@ def test_norwegian_signed_decimals_percent_and_nok_currency():
     )
     assert NnoTextNormalizer()("Massen er 9e9.") == (
         "massen er ni gonger ti opphøgd i ni"
+    )
+    assert NobTextNormalizer()("Veksten var 1e6 %.") == (
+        "veksten var én ganger ti opphøyd i seks prosent"
+    )
+    assert NnoTextNormalizer()("Veksten var 1e6 %.") == (
+        "veksten var éin gonger ti opphøgd i seks prosent"
     )
 
     bokmal_norway = NorwegianDigitsToWordsNumberNormalizer(currency_locale="nob-nor")
@@ -11602,6 +12203,49 @@ def test_norwegian_signed_decimals_percent_and_nok_currency():
     localized_bokmal = TextNormalizerFactory.create("nob", dialect="nob-nor")
     assert localized_bokmal("Pris: kr 20") == "pris tjue kroner"
     assert TextNormalizerFactory.create("nob")("Pris: kr 20") == "pris kr 20"
+
+
+def test_norwegian_contextual_ordinals_follow_selected_written_standard():
+    from hyperion.text_norm.norwegian_number_normalizer import (
+        NorwegianDigitsToWordsNumberNormalizer,
+    )
+
+    bokmal = NorwegianDigitsToWordsNumberNormalizer()
+    bokmal_examples = {
+        "den 1. plassen": "den første plassen",
+        "den 2. plassen": "den andre plassen",
+        "det 2. bindet": "det andre bindet",
+        "den 3. plassen": "den tredje plassen",
+        "den 21. plassen": "den tjueførste plassen",
+        "den 22. plassen": "den tjueandre plassen",
+        "den 27. plassen": "den tjuesjuende plassen",
+        "den 31. plassen": "den trettiførste plassen",
+        "den 90. plassen": "den nittiende plassen",
+        "den 99. plassen": "den nittiniende plassen",
+        "den 100. plassen": "den hundrede plassen",
+        "den 1000. plassen": "den tusende plassen",
+        "den 1000000. plassen": "den millionte plassen",
+        "den 1000000000. plassen": "den milliardte plassen",
+        "den 2. mai": "den 2. mai",
+        "den 2. mai 2024": "den 2. mai 2024",
+        "1. januar": "1. januar",
+        "2. mai 2024": "2. mai 2024",
+        "2. plassen": "2. plassen",
+        "den 01. plassen": "den 01. plassen",
+        "den 101. plassen": "den 101. plassen",
+    }
+    for source, expected in bokmal_examples.items():
+        assert bokmal(source) == expected, source
+
+    nynorsk = NorwegianDigitsToWordsNumberNormalizer("nno")
+    assert nynorsk("den 7. plassen") == "den sjuande plassen"
+    assert nynorsk("den 13. plassen") == "den trettande plassen"
+    assert nynorsk("den 27. plassen") == "den tjuesjuande plassen"
+    assert nynorsk("den 80. plassen") == "den åttiande plassen"
+    assert nynorsk("den 100. plassen") == "den hundrade plassen"
+    assert nynorsk("den 1000. plassen") == "den tusende plassen"
+    assert nynorsk("den 1000000. plassen") == "den millionte plassen"
+    assert nynorsk("den 1000000000. plassen") == "den milliardte plassen"
 
 
 def test_swedish_krone_symbol_requires_swedish_locale():
@@ -12735,6 +13379,15 @@ def test_galician_cardinals_use_masculine_canonical_forms():
     }
     _assert_sourced_number_examples(normalize, examples)
 
+    assert normalize("1.234.56") == "1.234.56"
+    assert normalize("1.234,56") == ("mil douscentos trinta e catro coma cinco seis")
+    assert normalize("1e3%") == ("un multiplicado por dez elevado a tres por cento")
+    assert normalize("1,5e-3%") == (
+        "un coma cinco multiplicado por dez elevado a menos tres por cento"
+    )
+    for unsupported in ("+1e3%", "01e3%", "1e3%%", "EUR 1e3%", "1e3% EUR"):
+        assert normalize(unsupported) == unsupported, unsupported
+
     normalize_text = GalicianTextNormalizer()
     assert normalize_text("vinte e unha persoas") == "vinte e un persoas"
     assert normalize_text("vinte e dúas persoas") == "vinte e dous persoas"
@@ -12754,6 +13407,9 @@ def test_galician_cardinals_use_masculine_canonical_forms():
     assert normalize_text("unha millón") == "unha millón"
     assert normalize_text("dúas millóns") == "dúas millóns"
     assert normalize_text("unha casa e dúas mesas") == "unha casa e dúas mesas"
+    assert normalize_text("A taxa é 1e3%.") == (
+        "a taxa é un multiplicado por dez elevado a tres por cento"
+    )
     assert normalize("1.5 -2 2024-01-02") == ("un coma cinco menos dous 2024-01-02")
 
 
@@ -13387,6 +14043,13 @@ def test_romanian_digits_to_words_supports_decimals_percentages_and_ron_mdl():
         "−4,7 × 10^-3": "minus patru virgulă șapte înmulțit cu zece la puterea minus trei",
         "+1,05E+2": "plus unu virgulă zero cinci înmulțit cu zece la puterea plus doi",
         "1e1000000000000": "1e1000000000000",
+        "1e3%": "unu înmulțit cu zece la puterea trei la sută",
+        "1,5e-3%": ("unu virgulă cinci înmulțit cu zece la puterea minus trei la sută"),
+        "+1e2%": "plus unu înmulțit cu zece la puterea doi la sută",
+        "01e3%": "01e3%",
+        "1e3%%": "1e3%%",
+        "RON 1e3%": "RON 1e3%",
+        "1e3% RON": "1e3% RON",
         "RON 1e3": "RON 1e3",
         "1e3 lei": "1e3 lei",
         "01,2e3": "01,2e3",
@@ -13403,6 +14066,9 @@ def test_romanian_digits_to_words_supports_decimals_percentages_and_ron_mdl():
     )
     assert RomanianTextNormalizer()("Masa este 6,25×10^-3 kg.") == (
         "masa este șase virgulă douăzeci și cinci înmulțit cu zece la puterea minus trei kg"
+    )
+    assert RomanianTextNormalizer()("Valoarea este 1e3%.") == (
+        "valoarea este unu înmulțit cu zece la puterea trei la sută"
     )
 
 
@@ -13515,8 +14181,9 @@ def test_ukrainian_cardinals_use_nominative_forms():
     assert UkrainianTextNormalizer()("У мене 21 книжка") == (
         "у мене двадцять один книжка"
     )
-    for apostrophe in ("'", "’", "ʼ"):
+    for apostrophe in ("'", "’"):
         assert UkrainianTextNormalizer()(f"П{apostrophe}ять книжок") == ("пять книжок")
+    assert UkrainianTextNormalizer()("Пʼять книжок") == "пʼять книжок"
     assert normalize("1.5 -2 2024-01-02") == "1.5 мінус два 2024-01-02"
     assert normalize("1000000000000") == "1000000000000"
 
@@ -14177,6 +14844,33 @@ def test_swedish_cardinals_use_ett_and_preserve_ambiguous_articles():
         "26587000000": "tjugosex miljarder femhundraåttiosju miljoner",
     }
     _assert_sourced_number_examples(normalize, examples)
+
+
+def test_swedish_numeric_ordinals_compose_through_nine_hundred_ninety_nine():
+    """Use the Swedish last-element ordinal rule and colon abbreviations."""
+    from hyperion.text_norm.swedish_number_normalizer import (
+        SwedishDigitsToWordsNumberNormalizer,
+    )
+
+    normalize = SwedishDigitsToWordsNumberNormalizer()
+    examples = {
+        "32:a": "trettioandra",
+        "42:a": "fyrtioandra",
+        "44:e": "fyrtiofjärde",
+        "57:e": "femtiosjunde",
+        "99:e": "nittionionde",
+        "100:e": "hundrade",
+        "101:a": "hundraförsta",
+        "225:e": "tvåhundratjugofemte",
+        "999:e": "niohundranittionionde",
+    }
+    for source, expected in examples.items():
+        assert normalize(source) == expected, source
+
+    # ISOF's suffix rule is lexical: a mismatched suffix is not a cardinal,
+    # and values outside the validated ordinal renderer stay untouched.
+    for unsupported in ("44:a", "099:e", "1000:e", "1000000000000:e"):
+        assert normalize(unsupported) == unsupported, unsupported
 
 
 def test_swedish_signed_decimals_percent_and_currency():
@@ -15405,6 +16099,9 @@ def test_khmer_cardinals_follow_modern_decimal_number_words():
         "1e3": "មួយ គុណ ដប់ ស្វ័យគុណ បី",
         "1.2e-3": "មួយ ចុច ពីរ គុណ ដប់ ស្វ័យគុណ ដក បី",
         "−2×10^4": "ដក ពីរ គុណ ដប់ ស្វ័យគុណ បួន",
+        "1e3%": "មួយ គុណ ដប់ ស្វ័យគុណ បី ភាគរយ",
+        "1.2e-3%": "មួយ ចុច ពីរ គុណ ដប់ ស្វ័យគុណ ដក បី ភាគរយ",
+        "−2×10^4%": "ដក ពីរ គុណ ដប់ ស្វ័យគុណ បួន ភាគរយ",
     }
     for numeral, words in scientific_examples.items():
         assert normalize(numeral) == words
@@ -15415,12 +16112,18 @@ def test_khmer_cardinals_follow_modern_decimal_number_words():
         "1e",
         "1e3.4",
         "1e1000000000000000000000000000000000",
-        "1e3%",
+        "01e3%",
+        "1e3%%",
+        "USD 1e3%",
+        "1e3% USD",
         "USD 1e3",
         "KHR 1.25",
         "1.25 KHR",
     ):
         assert normalize(unsupported) == unsupported
+    assert KhmerTextNormalizer()("អត្រា 1e3%។") == (
+        "អត្រា មួយ គុណ ដប់ ស្វ័យគុណ បី ភាគរយ"
+    )
 
 
 def test_gujarati_cardinals_use_attested_irregular_forms_and_scales():

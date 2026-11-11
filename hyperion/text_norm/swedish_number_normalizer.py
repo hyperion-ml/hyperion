@@ -25,9 +25,33 @@ precision.
 Independent grammar examples validate cardinal forms through 26,587,000,000.
 Scientific percentages append ``procent`` to the existing deterministic
 scientific-notation reading without evaluating the exponent.
+Numeric ordinals use Swedish colon suffixes and are converted through 999;
+larger ordinal candidates are preserved.
+
+Numeric ranges use ``från ... till ...``. The Swedish Agency for Language and
+Folklore's government writing rules document ``från och med``/``till och med``
+for numeric intervals, and Swedish grammar examples attest ``från ... till``:
+https://www.isof.se/download/18.17dda5f1791cdbd2873a99/1620030264840/Mynd-skrivreg2014-1.pdf
+https://fsi-languages.yojik.eu/languages/FSI/Swedish/Basic/FSI%20-%20Swedish%20Basic%20Course%20-%20Student%20Text.pdf
+
+Simple fractions use a cardinal numerator and the denominator's ordinal stem
+plus ``-del`` (plural ``-delar``). ``en halv`` is the conventional half form;
+the Swedish Academy Grammar gives ``en hel``, ``två hela``, ``en halv``, and
+``två halva`` for denominators one and two:
+https://soedi.se/filer/pdf/Swedish__A_Comprehensive_Grammar.pdf
+https://svenska.se/SAG.pdf
+
+Clock readings support Swedish colloquial 12-hour forms and international
+24-hour forms described in *Swedish: A Comprehensive Grammar*, 4.6.1.1.
+Seconds, time zones, malformed suffixes, and times embedded in date-time
+expressions are preserved:
+https://soedi.se/filer/pdf/Swedish__A_Comprehensive_Grammar.pdf
+https://frageladan.isof.se/faqs/22011
 """
 
 import re
+import unicodedata
+from datetime import date
 
 import regex
 
@@ -37,6 +61,7 @@ from .base_number_normalizer import (
     WordToDigitsNumberNormalizer,
     WordTokenToDigitsNumberNormalizer,
 )
+from .normalization_diagnostics import record_event
 
 
 class SwedishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
@@ -44,9 +69,19 @@ class SwedishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
 
     Attributes:
         max_value: Largest supported cardinal integer.
+
+    ``date_order`` enables Gregorian dates with ``den``, the sourced Swedish
+    ordinal day form, month, and the existing cardinal-year renderer. The
+    Swedish Institute for Language and Folklore attests ``den 29 februari``;
+    Swedish grammar sources state that dates use an ordinal reading:
+    https://www.isof.se/utforska/kunskapsbanker/lar-dig-mer-om-arets-namn-och-handelser/handelser/skottar-och-skottdag
+    https://fsi-languages.yojik.eu/languages/FSI/Swedish/Basic/FSI%20-%20Swedish%20Basic%20Course%20-%20Student%20Text.pdf.
     """
 
     max_value = 999_999_999_999
+    _implemented_structured_modes = frozenset(
+        {"date", "range_mode", "fraction_mode", "time_mode"}
+    )
     _units = ("noll", "ett", "två", "tre", "fyra", "fem", "sex", "sju", "åtta", "nio")
     _teens = (
         "tio",
@@ -71,16 +106,77 @@ class SwedishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         9: "nittio",
     }
     _NUMERIC_ORDINAL_PATTERN = regex.compile(
-        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])(?P<value>\p{Nd}{1,2}):"
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])(?P<value>\p{Nd}{1,3}):"
         r"(?P<suffix>[ae])(?![\p{L}\p{M}\p{N}\p{Pc}])"
     )
     _NUMERIC_ORDINAL_CANDIDATE_PATTERN = regex.compile(
         r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
         r"(?:(?:SEK|EUR|€|kr\.?|krona|kronor)\s+)?"
-        r"\p{Nd}{1,3}:[\p{L}]"
+        r"\p{Nd}{1,12}:[\p{L}]"
         r"(?:\s*(?:SEK|EUR|€|kr\.?|krona|kronor))?"
         r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
         flags=regex.IGNORECASE,
+    )
+    _NUMERIC_DATE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])(?:"
+        r"\p{Nd}{1,2}[./-]\p{Nd}{1,2}[./-]\p{Nd}{4}|"
+        r"\p{Nd}{4}-\p{Nd}{2}-\p{Nd}{2})"
+        r"(?:[-/][\p{L}\p{M}\p{N}_-]+|T\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?(?:Z|[+\-]\p{Nd}{2}:?\p{Nd}{2})?|"
+        r"[ \t]+\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?(?:[ \t]*(?:Z|UTC|GMT|[+\-]\p{Nd}{2}:?\p{Nd}{2}))?)?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
+        flags=regex.IGNORECASE,
+    )
+    _RANGE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/])"
+        r"(?P<left>[+\-−]?(?:\p{Nd}{1,3}(?:[ \u00a0\u202f]\p{Nd}{3})+|\p{Nd}+)"
+        r"(?:,\p{Nd}+)?)"
+        r"[ \t]*(?P<separator>[-‐‑‒–—―])[ \t]*"
+        r"(?P<right>[+\-−]?(?:\p{Nd}{1,3}(?:[ \u00a0\u202f]\p{Nd}{3})+|\p{Nd}+)"
+        r"(?:,\p{Nd}+)?)"
+        r"(?P<unit>[ \t]*(?:%|‰|°[cCfF]|mg|kg|km|m))?"
+        r"(?P<suffix>(?:[\p{L}\p{M}\p{N}_-]+|[.,:/+\-−]\p{Nd}[\p{Nd}.,:/+\-−]*))?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,:/+\-−]\p{Nd}|[ \u00a0\u202f]\p{Nd}{3})",
+        flags=regex.IGNORECASE,
+    )
+    _TIME_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"(?P<hour>\p{Nd}+)(?P<separator>[:.])(?P<minute>\p{Nd}+)"
+        r"(?P<seconds>:\p{Nd}+(?::\p{Nd}+)*)?"
+        r"(?P<period>[ \t]*(?:fm|em|a\.?m\.?|p\.?m\.?))?"
+        r"(?P<zone>[ \t]*(?:Z|UTC|GMT|PST|PDT|EST|EDT|CST|CDT|MST|MDT|"
+        r"CET|CEST|EET|EEST|BST|IST|JST|AEST|AEDT|[A-Za-z]{2,5}|"
+        r"[A-Za-z_]+/[A-Za-z_]+|[+\-]\p{Nd}{2}:?\p{Nd}{2}))?"
+        r"(?P<suffix>(?:[-/]?[\p{L}\p{M}\p{N}_]+))?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
+        flags=regex.IGNORECASE,
+    )
+    _TIME_RANGE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"\p{Nd}+[:.]\p{Nd}+[ \t]*[-‐‑‒–—―][ \t]*\p{Nd}+[:.]\p{Nd}+"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+    )
+    _FRACTION_RANGE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"[+\-−]?\p{Nd}+(?:[/⁄][+\-−]?\p{Nd}+)+"
+        r"[-‐‑‒–—―][+\-−]?\p{Nd}+(?:[/⁄][+\-−]?\p{Nd}+)+"
+        r"(?:[ \t]*(?:°[cCfF]|mg|kg|km|m))?"
+        r"[\p{L}\p{M}\p{N}_/-]*"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+    )
+    _MIXED_FRACTION_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"[+\-−]?\p{Nd}+[ \u00a0\u202f]+[+\-−]?\p{Nd}+[/⁄][+\-−]?\p{Nd}+"
+        r"(?:[/⁄][+\-−]?\p{Nd}+)*(?:[ \t]*\p{Sc}|[ \t]+[\p{L}\p{M}_-]+|"
+        r"[\p{L}\p{M}_-]+)?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+    )
+    _FRACTION_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-−])"
+        r"(?P<sign>[+\-−]?)(?P<numerator>\p{Nd}+)(?P<separator>[/⁄])"
+        r"(?P<denominator>\p{Nd}+)"
+        r"(?P<suffix>(?:[/⁄]\p{Nd}+|[ \t]+(?:mg|kg|km|m)\b|"
+        r"[ \t]*\p{Sc}|[\p{L}\p{M}_-]+)?)"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,:/⁄]\p{Nd})"
     )
     _ORDINAL_WORDS = {
         1: "första",
@@ -114,6 +210,27 @@ class SwedishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         29: "tjugonionde",
         30: "trettionde",
         31: "trettioförsta",
+    }
+    _ORDINAL_UNIT_WORDS = {
+        1: "första",
+        2: "andra",
+        3: "tredje",
+        4: "fjärde",
+        5: "femte",
+        6: "sjätte",
+        7: "sjunde",
+        8: "åttonde",
+        9: "nionde",
+    }
+    _ORDINAL_TENS_WORDS = {
+        2: "tjugonde",
+        3: "trettionde",
+        4: "fyrtionde",
+        5: "femtionde",
+        6: "sextionde",
+        7: "sjuttionde",
+        8: "åttionde",
+        9: "nittionde",
     }
 
     _SEK_AMOUNT_PATTERN = re.compile(
@@ -169,6 +286,10 @@ class SwedishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         Returns:
             Text with supported numeric expressions spelled in Swedish.
         """
+        text = self._replace_configured_dates(text)
+        text = self._replace_fractions(text)
+        text = self._replace_times(text)
+        text = self._replace_ranges(text)
         text = self._replace_numeric_ordinals(text)
         currency_identifiers = r"SEK|EUR|€|krona|kronor"
         if self._accept_kr_symbol:
@@ -184,11 +305,25 @@ class SwedishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             additional_pattern=regex.compile(
                 rf"(?:{self._ARITHMETIC_PATTERN.pattern}|"
                 rf"{self._CURRENCY_SCIENTIFIC_PERCENT_CANDIDATE_PATTERN.pattern}|"
-                rf"{self._NUMERIC_ORDINAL_CANDIDATE_PATTERN.pattern})",
+                rf"{self._NUMERIC_ORDINAL_CANDIDATE_PATTERN.pattern}|"
+                rf"{self._NUMERIC_DATE_CANDIDATE_PATTERN.pattern}|"
+                rf"{self._RANGE_CANDIDATE_PATTERN.pattern}|"
+                rf"{self._FRACTION_RANGE_CANDIDATE_PATTERN.pattern}|"
+                rf"{self._MIXED_FRACTION_CANDIDATE_PATTERN.pattern}|"
+                rf"{self._TIME_CANDIDATE_PATTERN.pattern}|"
+                rf"{self._TIME_RANGE_CANDIDATE_PATTERN.pattern}|"
+                rf"{self._FRACTION_CANDIDATE_PATTERN.pattern})",
                 flags=(
                     self._ARITHMETIC_PATTERN.flags
                     | self._CURRENCY_SCIENTIFIC_PERCENT_CANDIDATE_PATTERN.flags
                     | self._NUMERIC_ORDINAL_CANDIDATE_PATTERN.flags
+                    | self._NUMERIC_DATE_CANDIDATE_PATTERN.flags
+                    | self._RANGE_CANDIDATE_PATTERN.flags
+                    | self._FRACTION_RANGE_CANDIDATE_PATTERN.flags
+                    | self._MIXED_FRACTION_CANDIDATE_PATTERN.flags
+                    | self._TIME_CANDIDATE_PATTERN.flags
+                    | self._TIME_RANGE_CANDIDATE_PATTERN.flags
+                    | self._FRACTION_CANDIDATE_PATTERN.flags
                 ),
             ),
         )
@@ -226,6 +361,456 @@ class SwedishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         )
         return self.restore_protected_numbers(text, protected)
 
+    def _replace_configured_dates(self, text: str) -> str:
+        """Render numeric Gregorian dates with Swedish ordinal day readings."""
+        if self.date_order is None:
+            return text
+        suffix = (
+            r"(?P<suffix>(?:[-/][\p{L}\p{M}\p{N}_-]+|"
+            r"T\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?(?:Z|[+\-]\p{Nd}{2}:?\p{Nd}{2})?|"
+            r"[ \t]+\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?(?:[ \t]*(?:Z|UTC|GMT|[+\-]\p{Nd}{2}:?\p{Nd}{2}))?))?"
+        )
+        if self.date_order == "DMY":
+            pattern = regex.compile(
+                r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+                r"(?P<day>\p{Nd}{1,2})(?P<sep>[./])"
+                r"(?P<month>\p{Nd}{1,2})(?P=sep)(?P<year>\p{Nd}{4})"
+                + suffix
+                + r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+            )
+        elif self.date_order == "MDY":
+            pattern = regex.compile(
+                r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+                r"(?P<month>\p{Nd}{1,2})/(?P<day>\p{Nd}{1,2})/"
+                r"(?P<year>\p{Nd}{4})" + suffix + r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+            )
+        else:
+            pattern = regex.compile(
+                r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+                r"(?P<year>\p{Nd}{4})-(?P<month>\p{Nd}{2})-"
+                r"(?P<day>\p{Nd}{2})" + suffix + r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+            )
+        months = (
+            "januari",
+            "februari",
+            "mars",
+            "april",
+            "maj",
+            "juni",
+            "juli",
+            "augusti",
+            "september",
+            "oktober",
+            "november",
+            "december",
+        )
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if match.group("suffix"):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "swedish_digits_to_words",
+                    "date_suffix_preserved",
+                    token,
+                    reason="Dates with times, timezones, or malformed suffixes are unsupported.",
+                )
+                return token
+            day = int("".join(str(unicodedata.decimal(char)) for char in match["day"]))
+            month = int(
+                "".join(str(unicodedata.decimal(char)) for char in match["month"])
+            )
+            year = int(
+                "".join(str(unicodedata.decimal(char)) for char in match["year"])
+            )
+            if not 1000 <= year <= 2099:
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "swedish_digits_to_words",
+                    "unsupported_date_year",
+                    token,
+                    reason="Swedish date conversion supports years 1000–2099.",
+                )
+                return token
+            try:
+                date(year, month, day)
+            except ValueError:
+                record_event(
+                    "invalid_numeric_expression_preserved",
+                    "swedish_digits_to_words",
+                    "invalid_gregorian_date",
+                    token,
+                    reason="The date is not valid in the Gregorian calendar.",
+                )
+                return token
+            ordinal = self._ORDINAL_WORDS[day]
+            rendered = f"den {ordinal} {months[month - 1]} {self._spell(year)}"
+            record_event(
+                "numeric_expression_normalized",
+                "swedish_digits_to_words",
+                "gregorian_date",
+                token,
+                rendered,
+                reason=f"Parsed a valid Gregorian date using configured {self.date_order} order.",
+            )
+            return rendered
+
+        return pattern.sub(replace, text)
+
+    def _replace_fractions(self, text: str) -> str:
+        """Read the sourced Swedish simple-fraction subset."""
+        date_spans = [
+            match.span()
+            for match in self._NUMERIC_DATE_CANDIDATE_PATTERN.finditer(text)
+        ]
+        fraction_ranges = list(self._FRACTION_RANGE_CANDIDATE_PATTERN.finditer(text))
+        mixed_fractions = list(self._MIXED_FRACTION_CANDIDATE_PATTERN.finditer(text))
+
+        def is_in_spans(match: regex.Match[str], spans) -> bool:
+            return any(
+                start <= match.start() and match.end() <= end for start, end in spans
+            )
+
+        for match in fraction_ranges:
+            if not is_in_spans(match, date_spans):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "swedish_digits_to_words",
+                    "fraction_range_unsupported",
+                    match.group(),
+                    reason="Fraction ranges are outside the supported reading subset.",
+                )
+        for match in mixed_fractions:
+            if is_in_spans(match, date_spans) or is_in_spans(
+                match, [span for item in fraction_ranges for span in [item.span()]]
+            ):
+                continue
+            record_event(
+                "unsupported_numeric_expression_preserved",
+                "swedish_digits_to_words",
+                "mixed_fraction_unsupported",
+                match.group(),
+                reason="Mixed fractions are outside the supported reading subset.",
+            )
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if (
+                is_in_spans(match, date_spans)
+                or is_in_spans(match, [item.span() for item in fraction_ranges])
+                or is_in_spans(match, [item.span() for item in mixed_fractions])
+            ):
+                return token
+            if self.fraction_mode != "common":
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "swedish_digits_to_words",
+                    "fraction_mode_required",
+                    token,
+                    reason="Preserved the fraction because fraction reading is disabled.",
+                )
+                return token
+
+            numerator_text = "".join(
+                str(unicodedata.decimal(char)) for char in match.group("numerator")
+            )
+            denominator_text = "".join(
+                str(unicodedata.decimal(char)) for char in match.group("denominator")
+            )
+            numerator, denominator = int(numerator_text), int(denominator_text)
+            if denominator == 0:
+                record_event(
+                    "invalid_numeric_expression_preserved",
+                    "swedish_digits_to_words",
+                    "zero_fraction_denominator",
+                    token,
+                    reason="A fraction denominator cannot be zero.",
+                )
+                return token
+            if (
+                match.group("suffix")
+                or numerator > self.max_value
+                or numerator_text.startswith("0")
+                and len(numerator_text) > 1
+                or denominator_text.startswith("0")
+                and len(denominator_text) > 1
+                or denominator not in {1, 2, 3, 4, 5, 8, 10, 16}
+            ):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "swedish_digits_to_words",
+                    "unsupported_fraction",
+                    token,
+                    reason="The fraction is malformed or outside the validated subset.",
+                )
+                return token
+            numerator_words = "en" if numerator == 1 else self._spell(numerator)
+            if denominator == 1:
+                denominator_words = "hel" if numerator == 1 else "hela"
+            elif denominator == 2:
+                denominator_words = (
+                    "halv"
+                    if numerator == 1
+                    else ("halva" if numerator == 2 else "halvor")
+                )
+            else:
+                stem = {
+                    3: "tredjedel",
+                    4: "fjärdedel",
+                    5: "femtedel",
+                    8: "åttondel",
+                    10: "tiondel",
+                    16: "sextondel",
+                }[denominator]
+                denominator_words = stem if numerator == 1 else f"{stem}ar"
+            replacement = f"{numerator_words} {denominator_words}"
+            sign = match.group("sign")
+            if sign in {"-", "−"}:
+                replacement = f"minus {replacement}"
+            elif sign == "+":
+                replacement = f"plus {replacement}"
+            record_event(
+                "numeric_expression_normalized",
+                "swedish_digits_to_words",
+                "simple_fraction",
+                token,
+                replacement,
+                reason="Read a sourced Swedish simple fraction without simplifying it.",
+            )
+            return replacement
+
+        return self._FRACTION_CANDIDATE_PATTERN.sub(replace, text)
+
+    def _replace_times(self, text: str) -> str:
+        """Read supported Swedish clock times without splitting structures."""
+        date_spans = [
+            match.span()
+            for match in self._NUMERIC_DATE_CANDIDATE_PATTERN.finditer(text)
+        ]
+        time_ranges = list(self._TIME_RANGE_CANDIDATE_PATTERN.finditer(text))
+
+        def contained(match: regex.Match[str], spans) -> bool:
+            return any(
+                start <= match.start() and match.end() <= end for start, end in spans
+            )
+
+        for match in time_ranges:
+            if not contained(match, date_spans):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "swedish_digits_to_words",
+                    "time_range_unsupported",
+                    match.group(),
+                    reason="Clock-time ranges are not in the supported time-reading subset.",
+                )
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if contained(match, date_spans) or contained(
+                match, [item.span() for item in time_ranges]
+            ):
+                return token
+            if self.time_mode == "preserve":
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "swedish_digits_to_words",
+                    "time_mode_required",
+                    token,
+                    reason="Preserved the clock time because time reading is disabled.",
+                )
+                return token
+            if match.group("seconds") or match.group("zone") or match.group("suffix"):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "swedish_digits_to_words",
+                    "time_seconds_or_zone_unsupported",
+                    token,
+                    reason="Seconds, time zones, and malformed time suffixes are unsupported.",
+                )
+                return token
+
+            def as_int(value: str) -> int:
+                return int("".join(str(unicodedata.decimal(char)) for char in value))
+
+            hour_text = match.group("hour")
+            minute_text = match.group("minute")
+            if len(hour_text) > 2 or len(minute_text) != 2:
+                record_event(
+                    "invalid_numeric_expression_preserved",
+                    "swedish_digits_to_words",
+                    "invalid_clock_time_width",
+                    token,
+                    reason="Clock times require a one- or two-digit hour and two-digit minute.",
+                )
+                return token
+            hour, minute = as_int(hour_text), as_int(minute_text)
+            period = (match.group("period") or "").strip().lower().replace(".", "")
+            if hour > 24 or minute > 59 or (hour == 24 and minute != 0):
+                record_event(
+                    "invalid_numeric_expression_preserved",
+                    "swedish_digits_to_words",
+                    "invalid_clock_time",
+                    token,
+                    reason="Clock times require minutes 00–59 and valid 24-hour bounds.",
+                )
+                return token
+            if period in {"fm", "am"}:
+                if not 1 <= hour <= 12:
+                    record_event(
+                        "invalid_numeric_expression_preserved",
+                        "swedish_digits_to_words",
+                        "invalid_clock_time_period",
+                        token,
+                        reason="AM/fm notation requires an hour from 1 through 12.",
+                    )
+                    return token
+                hour %= 12
+            elif period in {"em", "pm"}:
+                if not 1 <= hour <= 12:
+                    record_event(
+                        "invalid_numeric_expression_preserved",
+                        "swedish_digits_to_words",
+                        "invalid_clock_time_period",
+                        token,
+                        reason="PM/em notation requires an hour from 1 through 12.",
+                    )
+                    return token
+                hour = hour % 12 + 12
+
+            if self.time_mode == "24_hour":
+                if minute == 0:
+                    if period and hour == 0:
+                        hour_words = "noll noll"
+                    elif period:
+                        hour_words = self._spell(hour)
+                    elif len(hour_text) == 2 and hour_text.startswith("0"):
+                        hour_words = " ".join(
+                            self._units[as_int(char)] for char in hour_text
+                        )
+                    else:
+                        hour_words = self._spell(hour)
+                    replacement = f"{hour_words} noll noll"
+                else:
+                    replacement = f"{self._spell(hour)} och {self._spell(minute)}"
+            else:
+                if hour == 24:
+                    record_event(
+                        "ambiguous_expression_preserved",
+                        "swedish_digits_to_words",
+                        "24_hour_endpoint_in_12_hour_mode",
+                        token,
+                        reason="24:00 is an interval endpoint, not an unambiguous 12-hour clock time.",
+                    )
+                    return token
+                spoken_hour = hour % 12 or 12
+                next_hour = spoken_hour % 12 + 1
+                current, following = self._spell(spoken_hour), self._spell(next_hour)
+                if minute == 0:
+                    replacement = current
+                elif minute == 1:
+                    replacement = f"en minut över {current}"
+                elif minute < 15:
+                    replacement = f"{self._spell(minute)} över {current}"
+                elif minute == 15:
+                    replacement = f"kvart över {current}"
+                elif minute < 21:
+                    replacement = f"{self._spell(minute)} över {current}"
+                elif minute < 30:
+                    replacement = f"{self._spell(30 - minute)} i halv {following}"
+                elif minute == 30:
+                    replacement = f"halv {following}"
+                elif minute <= 39:
+                    replacement = f"{self._spell(minute - 30)} över halv {following}"
+                elif minute == 45:
+                    replacement = f"kvart i {following}"
+                else:
+                    minutes_to = 60 - minute
+                    unit = "en minut" if minutes_to == 1 else self._spell(minutes_to)
+                    replacement = f"{unit} i {following}"
+            if period:
+                part = "förmiddagen" if period in {"fm", "am"} else "eftermiddagen"
+                replacement = f"{replacement} på {part}"
+            record_event(
+                "numeric_expression_normalized",
+                "swedish_digits_to_words",
+                "clock_time",
+                token,
+                replacement,
+                reason=f"Read a supported Swedish clock time using {self.time_mode} mode.",
+            )
+            return replacement
+
+        return self._TIME_CANDIDATE_PATTERN.sub(replace, text)
+
+    @classmethod
+    def _is_supported_range(cls, token: str) -> bool:
+        """Validate complete Swedish range endpoints and grouping syntax."""
+        match = cls._RANGE_CANDIDATE_PATTERN.fullmatch(token)
+        if match is None or match.group("unit") or match.group("suffix"):
+            return False
+        return all(
+            BaseNumberNormalizer._is_supported_decimal_percent_expression(
+                endpoint,
+                max_value=cls.max_value,
+                decimal_separators=(",",),
+                grouping_separators=(" ", "\u00a0", "\u202f"),
+                ambiguous_three_digit_fraction=False,
+                allow_positive_sign=True,
+            )
+            for endpoint in (match.group("left"), match.group("right"))
+        )
+
+    def _replace_ranges(self, text: str) -> str:
+        """Render supported ranges using Swedish ``från ... till ...``."""
+        date_spans = [
+            match.span()
+            for match in self._NUMERIC_DATE_CANDIDATE_PATTERN.finditer(text)
+        ]
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if any(
+                start <= match.start() and match.end() <= end
+                for start, end in date_spans
+            ):
+                return token
+            if self.range_mode != "to" or not self._is_supported_range(token):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "swedish_digits_to_words",
+                    "range_preserved",
+                    token,
+                    reason=(
+                        "The range is disabled, malformed, out of range, or has "
+                        "an unsupported unit."
+                    ),
+                )
+                return token
+
+            left = self(match.group("left"))
+            right = self(match.group("right"))
+            if regex.search(r"\p{Nd}", left) or regex.search(r"\p{Nd}", right):
+                record_event(
+                    "ambiguous_expression_preserved",
+                    "swedish_digits_to_words",
+                    "ambiguous_range_endpoint",
+                    token,
+                    reason="At least one endpoint could not be verbalized completely.",
+                )
+                return token
+            replacement = f"från {left} till {right}"
+            record_event(
+                "numeric_expression_normalized",
+                "swedish_digits_to_words",
+                "numeric_range",
+                token,
+                replacement,
+                reason="Read a supported Swedish numeric range.",
+            )
+            return replacement
+
+        return self._RANGE_CANDIDATE_PATTERN.sub(replace, text)
+
     def _replace_numeric_ordinals(self, text: str) -> str:
         """Expand Swedish numeric ordinals explicitly marked with ``:a``/``:e``."""
 
@@ -234,7 +819,7 @@ class SwedishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             value = int(raw_value)
             if value == 0 or (len(raw_value) > 1 and raw_value.startswith("0")):
                 return match.group()
-            ordinal = self._ORDINAL_WORDS.get(value)
+            ordinal = self._ordinal_word(value)
             if ordinal is None or ordinal[-1] != match.group("suffix"):
                 return match.group()
             prefix = text[: match.start()]
@@ -250,6 +835,25 @@ class SwedishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             return ordinal
 
         return self._NUMERIC_ORDINAL_PATTERN.sub(replace, text)
+
+    @classmethod
+    def _ordinal_word(cls, value: int) -> str | None:
+        """Return a Swedish ordinal word for a supported value from 1 to 999."""
+        ordinal = cls._ORDINAL_WORDS.get(value)
+        if ordinal is not None:
+            return ordinal
+        if 32 <= value <= 99:
+            tens, units = divmod(value, 10)
+            if units == 0:
+                return cls._ORDINAL_TENS_WORDS[tens]
+            return cls._tens[tens] + cls._ORDINAL_UNIT_WORDS[units]
+        if not 100 <= value <= 999:
+            return None
+        hundreds, remainder = divmod(value, 100)
+        prefix = "hundra" if hundreds == 1 else cls._units[hundreds] + "hundra"
+        if not remainder:
+            return prefix + "de"
+        return prefix + cls._ordinal_word(remainder)
 
     def _is_supported_numeric_expression(self, token: str) -> bool:
         """Check explicit currency or well-formed Swedish numeric syntax."""

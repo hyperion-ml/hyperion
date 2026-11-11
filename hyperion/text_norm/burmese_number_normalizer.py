@@ -1,4 +1,13 @@
-"""Burmese cardinal number normalization."""
+"""Burmese cardinal and numeric-expression normalization.
+
+Digit-to-words supports cardinals through 999,999,999,999, signed values,
+digitwise decimals and percentages, scientific notation, and explicitly
+identified MMK/``ကျပ်`` amounts. MMK amounts support up to two fractional
+digits and exact scaled kyat/pya expressions; scientific expressions preserve
+the exponent rather than evaluating it. Sources and the limits of independent
+validation are documented in ``docs/text_norm_language_support.rst`` under
+Burmese.
+"""
 
 import re
 import unicodedata
@@ -10,6 +19,7 @@ from .base_number_normalizer import (
     DigitsToWordsNumberNormalizer,
     WordToDigitsNumberNormalizer,
 )
+from .normalization_diagnostics import record_event
 
 _BURMESE_UNITS = {
     "တစ်": 1,
@@ -112,7 +122,7 @@ def _has_burmese_date_time_context(text: str, start: int, end: int) -> bool:
 
 
 class BurmeseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
-    """Spell Burmese cardinals and selected numeric expressions.
+    """Spell Burmese cardinals and supported numeric expressions.
 
     Attributes:
         max_value: Largest supported cardinal value.
@@ -165,13 +175,13 @@ class BurmeseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     )
 
     def __call__(self, text: str) -> str:
-        """Expand supported integers, preserving other numeric formats.
+        """Expand supported numbers and MMK amounts, preserving unsupported forms.
 
         Args:
             text: Burmese text containing numeric tokens.
 
         Returns:
-            Text with supported cardinal integers spelled out.
+            Text with supported Burmese numeric expressions spelled out.
         """
         text, protected = self.protect_unsupported_numbers(text)
         text = BaseNumberNormalizer._replace_scientific_expressions(
@@ -887,4 +897,87 @@ class BurmeseWordToDigitsNumberNormalizer(WordToDigitsNumberNormalizer):
 
         for start, end, value in reversed(replacements):
             text = text[:start] + value + text[end:]
+        return text
+
+    def canonicalize_number_words(self, text: str) -> str:
+        """Canonicalize Burmese number words using the existing safe scanner.
+
+        Args:
+            text: Burmese text containing number words.
+
+        Returns:
+            Text with supported Burmese cardinal spans rendered canonically.
+        """
+        renderer = self.digits_to_words_normalizer_class()
+        replacements = []
+        position = 0
+        while position < len(text):
+            if not self._has_numeric_start(text, position):
+                position += 1
+                continue
+            start = position
+            if start and unicodedata.category(text[start - 1])[0] in {"L", "M", "N"}:
+                position += 1
+                continue
+            parsed = self._read_number(text, start)
+            if parsed is None:
+                position = self._skip_malformed_numeric_run(text, start)
+                continue
+            value, end = parsed
+            if end <= start:
+                raise ValueError("Burmese number parser returned an invalid span")
+            if BaseNumberNormalizer._has_adjacent_numeric_character(text, start, end):
+                position = end
+                continue
+            next_start = self._skip_spaces(text, end)
+            gap_to_next = text[end:next_start]
+            if (
+                end < len(text)
+                and not BaseNumberNormalizer._contains_sentence_boundary(gap_to_next)
+                and self._has_numeric_start(text, next_start)
+            ):
+                position = self._skip_numeric_run(text, next_start)
+                continue
+            unsupported, skip_end = self._unsupported_context(text, start, end)
+            if unsupported:
+                record_event(
+                    "ambiguous_expression_preserved",
+                    "burmese_word_canonicalization",
+                    "unsupported_number_context",
+                    text[start : max(end, skip_end)],
+                    reason="Preserved Burmese number words in an unsupported context.",
+                )
+                position = max(end, skip_end)
+                continue
+            if not self._safe_right_boundary(text, end):
+                position = end
+                continue
+            raw = text[start:end]
+            if raw in {"တစ်", "နှစ်", "သုံး", "ခုနစ်", "ခုနှစ်"}:
+                after = self._skip_spaces(text, end)
+                if not any(
+                    text.startswith(counter, after) for counter in _BURMESE_CLASSIFIERS
+                ):
+                    position = end
+                    continue
+            if value > self.max_value:
+                position = end
+                continue
+            canonical = renderer(str(value))
+            if regex.search(r"\p{Nd}", canonical):
+                position = end
+                continue
+            replacements.append((start, end, canonical))
+            record_event(
+                "numeric_expression_normalized",
+                "burmese_word_canonicalization",
+                "number_word_canonicalization",
+                raw,
+                canonical,
+                reason="Canonicalized a parsed Burmese cardinal with its paired renderer.",
+            )
+            position = end
+
+        for start, end, canonical in reversed(replacements):
+            text = text[:start] + canonical + text[end:]
         return text

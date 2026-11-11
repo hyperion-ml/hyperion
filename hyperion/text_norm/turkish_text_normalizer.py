@@ -53,7 +53,8 @@ class TurkishTextNormalizer(BasicTextNormalizer):
         )
         protected = self._remove_bracketed_text(protected)
         protected = self._remove_parenthesized_text(protected)
-        protected = self.number_normalizer.convert_scaled_try_amounts(protected)
+        if self.standardize_numbers_digits_to_words:
+            protected = self.number_normalizer.convert_scaled_try_amounts(protected)
         protected = self.forward_number_normalizer(protected)
         protected = self.number_normalizer(protected)
         text = self._normalize_unicode_text(protected)

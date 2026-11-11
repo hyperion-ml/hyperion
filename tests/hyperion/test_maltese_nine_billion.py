@@ -47,6 +47,7 @@ def test_maltese_expands_only_sourced_scaled_euro_amounts():
     normalize = MalteseDigitsToWordsNumberNormalizer()
     examples = {
         "EUR 1,000,000": "miljun ewro",
+        "EUR 1,500,000": "miljun u nofs ewro",
         "€2 000 000": "żewġ miljun ewro",
         "€5,000,000": "ħames miljun ewro",
         "EUR 7,000,000": "seba’ miljun ewro",

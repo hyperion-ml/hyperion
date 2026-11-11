@@ -8,6 +8,9 @@ from hyperion.text_norm.norwegian_number_normalizer import (
 def test_scaled_decimal_nok_amounts_render_exact_whole_kroner() -> None:
     normalize = NorwegianDigitsToWordsNumberNormalizer("nob")
 
+    # Statistics Norway attests ``1,5 millioner kroner``; E24 attests
+    # ``1,234 milliarder kroner``. The renderer expands each exact value to
+    # cardinals and preserves the explicit currency identity.
     assert normalize("NOK 1,5 millioner") == ("en million fem hundre tusen kroner")
     assert normalize("1,5 millioner NOK") == "en million fem hundre tusen kroner"
     assert normalize("NOK 1,234 milliarder") == (

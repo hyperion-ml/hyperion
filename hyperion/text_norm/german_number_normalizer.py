@@ -50,6 +50,7 @@ minor units or evaluate the amount.
 
 import re
 import unicodedata
+from datetime import date
 
 import regex
 
@@ -131,12 +132,83 @@ from .base_number_normalizer import (
     WordToDigitsNumberNormalizer,
     WordTokenToDigitsNumberNormalizer,
 )
+from .normalization_diagnostics import record_event
 
 
 class GermanDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
-    """Convert supported numerals and explicit currency scientific forms to German."""
+    """Convert supported numerals, currencies, and configured dates to German.
+
+    Numeric Gregorian dates can be verbalized when ``date_order`` is explicitly
+    set to ``DMY``, ``MDY``, or ``YMD``. The canonical reading is a date label
+    (``der dritte Mai zweitausendvierundzwanzig``); German uses ordinal day
+    forms with month names in dates. ``range_mode="to"`` reads numeric ranges
+    with the German ``von ... bis ...`` construction. See
+    https://deutschegrammatik20.de/der-einfache-satz/datum/ and
+    https://www.duden.de/sprachwissen/sprachratgeber/Schreibung-von-Zahlen and
+    https://deutsch.info/grammar/numerals.
+
+    ``time_mode="24_hour"`` reads exact clock notation with ``Uhr``; the
+    colloquial 12-hour mode uses the broadly understood ``nach``, ``vor``,
+    ``halb``, and ``Viertel`` forms. Regional ``Viertel drei``/``dreiviertel``
+    constructions are not inferred or emitted. Grammar examples:
+    https://www.goethe.de/resources/files/pdf134/kk-vol-2-lesson-plans-final-01.09.2017.pdf
+    https://www.fsi-language-courses.org/languages/German/Basic/Volume%201/Fsi-GermanBasicCourse-Volume1-StudentText.pdf
+
+    ``fraction_mode="common"`` reads isolated slash fractions with
+    denominators 1, 2, 3, 4, 5, 8, 10, and 16. Mixed fractions remain intact.
+    German forms follow Duden's distinction between substantivized fractions
+    (capitalized) and attributive uses (lowercase); these isolated numeric
+    tokens use the substantivized convention. See
+    https://www.duden.de/sprachwissen/sprachratgeber/Grundzahlen-und-Bruchzahlen
+    and the Duden DaF grammar table at
+    https://cdn.duden.de/public_files/2019-08/Duden-DaF-Lerngrammatik.pdf.
+
+    ``year_mode="contextual"`` applies German year readings only after an
+    explicit ``Jahr``/``Jahre`` context: 1100–1999 use hundred groupings and
+    2000–2099 use cardinal forms. Years 1000–1099 also use cardinal forms;
+    contextual years outside 1000–2099 remain unchanged. The Society for
+    German Language summarizes the Duden convention at
+    https://gfds.de/die-aussprache-von-jahreszahlen/.
+
+    ``measurement_mode="verbalize"`` reads mg, kg, m, km, °C, and °F with
+    German unit names. Grouping uses German thousands separators and the
+    decimal comma. Unit forms use the documented singular/invariant spellings
+    (``ein Meter``, ``zwei Meter``, ``zwei Kilogramm``, ``zwei Grad Celsius``).
+    SI symbols follow https://www.bipm.org/en/measurement-units; German names
+    and forms follow Duden's entries for
+    https://www.duden.de/rechtschreibung/Milligramm,
+    https://www.duden.de/rechtschreibung/Kilogramm,
+    https://www.duden.de/rechtschreibung/Meter,
+    https://www.duden.de/deklination/substantive/Kilometer, and
+    https://www.duden.de/rechtschreibung/Grad.
+    """
 
     max_value = 999_999_999_999
+    _implemented_structured_modes = frozenset(
+        {
+            "date",
+            "range_mode",
+            "time_mode",
+            "fraction_mode",
+            "year_mode",
+            "measurement_mode",
+            "lowercase_generated_units",
+        }
+    )
+    _MONTHS = (
+        "Januar",
+        "Februar",
+        "März",
+        "April",
+        "Mai",
+        "Juni",
+        "Juli",
+        "August",
+        "September",
+        "Oktober",
+        "November",
+        "Dezember",
+    )
     _ARITHMETIC_PATTERN = regex.compile(
         r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
         r"(?:\p{Nd}{1,3}(?:[. \u00a0\u202f]\p{Nd}{3})+|\p{Nd}+)"
@@ -144,10 +216,85 @@ class GermanDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         r"(?:\p{Nd}{1,3}(?:[. \u00a0\u202f]\p{Nd}{3})+|\p{Nd}+)"
         r"(?:,\p{Nd}+)?)+(?![\p{L}\p{M}\p{N}\p{Pc}])"
     )
+    _RANGE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/])"
+        r"(?P<left>[+\-−]?\p{Nd}+(?:[. \u00a0\u202f]\p{Nd}{3})*(?:,\p{Nd}+)?)"
+        r"[ \t]*(?P<separator>[-‐‑‒–—―])[ \t]*"
+        r"(?P<right>[+\-−]?\p{Nd}+(?:[. \u00a0\u202f]\p{Nd}{3})*(?:,\p{Nd}+)?)"
+        r"(?P<unit>[ \t]*(?:°[cCfF]|mg|kg|km|m))?"
+        r"(?P<suffix>[\p{L}\p{M}\p{N}_-]+)?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,:/+\-−]\p{Nd}|[ \u00a0\u202f]\p{Nd}{3})",
+        flags=regex.IGNORECASE,
+    )
+    _TIME_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"(?P<hour>\p{Nd}+)(?P<separator>[:.])(?P<minute>\p{Nd}+)"
+        r"(?P<seconds>:\p{Nd}+(?::\p{Nd}+)*)?"
+        r"(?P<uhr>[ \t]+Uhr)?"
+        r"(?P<suffix>(?:[ \t]+(?:Z|UTC|GMT|[+\-]\p{Nd}{2}:?\p{Nd}{2}|"
+        r"[A-Za-z]{2,5}|[A-Za-z_]+/[A-Za-z_]+|a\.?m\.?|p\.?m\.?|"
+        r"morgens|vormittags|nachmittags|abends|nachts)|"
+        r"Z|UTC|GMT|[+\-]\p{Nd}{2}:?\p{Nd}{2}|[-/]?[\p{L}\p{M}\p{N}_]+))?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
+        flags=regex.IGNORECASE,
+    )
+    _TIME_RANGE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"\p{Nd}+[:.]\p{Nd}+[ \t]*[-‐‑‒–—―][ \t]*\p{Nd}+[:.]\p{Nd}+"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+    )
+    _DATE_TIME_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"(?:\p{Nd}{4}-\p{Nd}{1,2}-\p{Nd}{1,2}|"
+        r"\p{Nd}{1,2}[./]\p{Nd}{1,2}[./]\p{Nd}{4})"
+        r"[ T]+\p{Nd}{1,2}[:.]\p{Nd}{2}(?::\p{Nd}{2})?"
+        r"(?:[ \t]*(?:Uhr|Z|UTC|GMT|[+\-]\p{Nd}{2}:?\p{Nd}{2}))?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
+        flags=regex.IGNORECASE,
+    )
+    _FRACTION_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"(?P<fraction>[+\-−]?\p{Nd}+(?:[ \u00a0\u202f]+\p{Nd}+)?"
+        r"(?:[/⁄]\p{Nd}+)+)"
+        r"(?:[ \t]*[-‐‑‒–—―][ \t]*[+\-−]?\p{Nd}+(?:[/⁄]\p{Nd}+)*)?"
+        r"[\p{L}\p{M}\p{N}_-]*"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}/⁄])"
+    )
+    _YEAR_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"(?P<context>(?:im[ \t]+Jahr(?:e)?|Jahr(?:e)?)[ \t]+)"
+        r"(?P<year>\p{Nd}{4})(?P<suffix>[\p{L}\p{M}\p{N}_-]+)?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
+        flags=regex.IGNORECASE,
+    )
+    _MEASUREMENT_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}\p{Sc}.,:/])"
+        r"(?P<amount>[+\-−]?\p{Nd}+(?:[., \u00a0\u202f]\p{Nd}+)*)"
+        r"[ \t]*(?P<unit>°[cCfF]|mg|kg|km|m)"
+        r"(?P<suffix>[\p{L}\p{M}\p{N}_-]*)"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,]\p{Nd})",
+        flags=regex.IGNORECASE,
+    )
+    _MEASUREMENT_UNITS = {
+        "mg": "Milligramm",
+        "kg": "Kilogramm",
+        "m": "Meter",
+        "km": "Kilometer",
+        "°C": "Grad Celsius",
+        "°F": "Grad Fahrenheit",
+    }
     _SCIENTIFIC_NUMBER = (
         r"\p{Nd}+(?:,\p{Nd}+)?"
         r"(?:[eE][+\-−]?\p{Nd}+|\s*[xX×*·⋅]\s*10"
         r"(?:\^\s*[+\-−]?\p{Nd}+|\*\*\s*[+\-−]?\p{Nd}+))"
+    )
+    _SCIENTIFIC_MEASUREMENT_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}\p{Sc}.,:/])"
+        rf"(?P<amount>[+\-−]?{_SCIENTIFIC_NUMBER})"
+        r"[ \t]*(?P<unit>°[cCfF]|mg|kg|km|m)"
+        r"(?P<suffix>[\p{L}\p{M}\p{N}_-]*)"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,]\p{Nd})",
+        flags=regex.IGNORECASE,
     )
     _SCIENTIFIC_CURRENCY_PATTERN = regex.compile(
         r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-])"
@@ -217,7 +364,36 @@ class GermanDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             r"EUR|€|CHF|NAD|N\$|ZAR",
             scale_pattern=r"Million(?:en)?|Milliarde(?:n)?|Billion(?:en)?",
         )
-        text, protected = self.protect_unsupported_numbers(text)
+        text = self._replace_configured_dates(text)
+        if self.year_mode == "contextual":
+            text = self._replace_contextual_years(text)
+        text = self._replace_times(text)
+        text = self._replace_fractions(text)
+        text = self._replace_ranges(text)
+        text = self._replace_measurements(text)
+        candidate_patterns = [
+            self._RANGE_CANDIDATE_PATTERN,
+            self._TIME_CANDIDATE_PATTERN,
+            self._TIME_RANGE_CANDIDATE_PATTERN,
+            self._DATE_TIME_CANDIDATE_PATTERN,
+            self._FRACTION_CANDIDATE_PATTERN,
+            self._MEASUREMENT_CANDIDATE_PATTERN,
+            self._SCIENTIFIC_MEASUREMENT_CANDIDATE_PATTERN,
+        ]
+        if self.year_mode == "contextual":
+            candidate_patterns.append(self._YEAR_CANDIDATE_PATTERN)
+        text, protected = self.protect_unsupported_numbers(
+            text,
+            time_mode=self.time_mode,
+            fraction_mode=self.fraction_mode,
+            measurement_mode=self.measurement_mode,
+            additional_pattern=regex.compile(
+                "(?:"
+                + "|".join(pattern.pattern for pattern in candidate_patterns)
+                + ")",
+                flags=regex.IGNORECASE,
+            ),
+        )
         protected = BaseNumberNormalizer.merge_protected_numbers(
             arithmetic_protected, protected
         )
@@ -252,6 +428,581 @@ class GermanDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             ambiguous_three_digit_fraction=False,
         )
         return self.restore_protected_numbers(text, protected)
+
+    @classmethod
+    def _is_supported_range(cls, token: str) -> bool:
+        """Validate German range endpoints and reject attached units/suffixes."""
+        match = cls._RANGE_CANDIDATE_PATTERN.fullmatch(token)
+        if match is None or match.group("unit") or match.group("suffix"):
+            return False
+        for endpoint in (match.group("left"), match.group("right")):
+            normalized = "".join(
+                (
+                    str(unicodedata.decimal(char))
+                    if unicodedata.category(char) == "Nd"
+                    else char
+                )
+                for char in endpoint
+            )
+            unsigned = normalized.lstrip("+−-")
+            integer, _, fraction = unsigned.partition(",")
+            integer = integer.replace("\u00a0", " ").replace("\u202f", " ")
+            groups = re.split(r"[ .]", integer)
+            if len(groups) > 1:
+                if any(not group.isdigit() for group in groups):
+                    return False
+                if not 1 <= len(groups[0]) <= 3 or any(
+                    len(group) != 3 for group in groups[1:]
+                ):
+                    return False
+                integer = "".join(groups)
+            if not integer.isdigit() or (fraction and not fraction.isdigit()):
+                return False
+            if len(fraction) > 18 or int(integer) > cls.max_value:
+                return False
+        return True
+
+    def _replace_ranges(self, text: str) -> str:
+        """Read supported ranges with German ``von ... bis ...`` wording."""
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if self.range_mode != "to" or not self._is_supported_range(token):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "german_digits_to_words",
+                    "range_preserved",
+                    token,
+                    reason=(
+                        "The range is disabled, malformed, out of range, or "
+                        "contains an unsupported unit."
+                    ),
+                )
+                return token
+            left = self(match.group("left"))
+            right = self(match.group("right"))
+            if regex.search(r"\p{Nd}", left) or regex.search(r"\p{Nd}", right):
+                record_event(
+                    "ambiguous_expression_preserved",
+                    "german_digits_to_words",
+                    "ambiguous_range_endpoint",
+                    token,
+                    reason="At least one endpoint could not be verbalized completely.",
+                )
+                return token
+            replacement = f"von {left} bis {right}"
+            record_event(
+                "numeric_expression_normalized",
+                "german_digits_to_words",
+                "numeric_range",
+                token,
+                replacement,
+                reason="Read a supported German numeric range.",
+            )
+            return replacement
+
+        return self._RANGE_CANDIDATE_PATTERN.sub(replace, text)
+
+    @staticmethod
+    def _ordinal_day(value: int) -> str:
+        """Render a German date ordinal in the nominative date-label form."""
+        irregular = {1: "erste", 3: "dritte", 7: "siebte", 8: "achte"}
+        if value in irregular:
+            return irregular[value]
+        cardinal = _cardinal(value)
+        return cardinal + ("te" if value < 20 else "ste")
+
+    def _replace_configured_dates(self, text: str) -> str:
+        """Render validated Gregorian dates using the configured input order."""
+        order = self.date_order
+        if order is None:
+            return text
+        date_time_spans = [
+            match.span() for match in self._DATE_TIME_CANDIDATE_PATTERN.finditer(text)
+        ]
+        if order == "DMY":
+            pattern = regex.compile(
+                r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+                r"(?P<day>\p{Nd}{1,2})(?P<sep>[./])"
+                r"(?P<month>\p{Nd}{1,2})(?P=sep)(?P<year>\p{Nd}{4})"
+                r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[./-][\p{L}\p{M}\p{N}])"
+            )
+        elif order == "MDY":
+            pattern = regex.compile(
+                r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+                r"(?P<month>\p{Nd}{1,2})/(?P<day>\p{Nd}{1,2})/"
+                r"(?P<year>\p{Nd}{4})"
+                r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[./-][\p{L}\p{M}\p{N}])"
+            )
+        else:
+            pattern = regex.compile(
+                r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+                r"(?P<year>\p{Nd}{4})-(?P<month>\p{Nd}{1,2})-"
+                r"(?P<day>\p{Nd}{1,2})"
+                r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[./-][\p{L}\p{M}\p{N}])"
+            )
+
+        def replace(match: regex.Match[str]) -> str:
+            if any(
+                start <= match.start() and match.end() <= end
+                for start, end in date_time_spans
+            ):
+                return match.group()
+            day = int("".join(str(unicodedata.decimal(c)) for c in match["day"]))
+            month = int("".join(str(unicodedata.decimal(c)) for c in match["month"]))
+            year = int("".join(str(unicodedata.decimal(c)) for c in match["year"]))
+            if not 1000 <= year <= 2099:
+                return match.group()
+            try:
+                date(year, month, day)
+            except ValueError:
+                return match.group()
+            return f"der {self._ordinal_day(day)} {self._MONTHS[month - 1]} {_cardinal(year)}"
+
+        return pattern.sub(replace, text)
+
+    @staticmethod
+    def _is_supported_time(token: str, time_mode: str) -> bool:
+        match = GermanDigitsToWordsNumberNormalizer._TIME_CANDIDATE_PATTERN.fullmatch(
+            token
+        )
+        if match is None or match.group("seconds") or match.group("suffix"):
+            return False
+        hour_text, minute_text = match.group("hour"), match.group("minute")
+        if len(hour_text) > 2 or len(minute_text) != 2:
+            return False
+        hour = int("".join(str(unicodedata.decimal(char)) for char in hour_text))
+        minute = int("".join(str(unicodedata.decimal(char)) for char in minute_text))
+        return time_mode in {"12_hour", "24_hour"} and hour <= 23 and minute <= 59
+
+    def _replace_times(self, text: str) -> str:
+        """Read German clock times using formal or colloquial conventions."""
+        date_time_spans = [
+            match.span() for match in self._DATE_TIME_CANDIDATE_PATTERN.finditer(text)
+        ]
+        time_ranges = list(self._TIME_RANGE_CANDIDATE_PATTERN.finditer(text))
+
+        def contained(match: regex.Match[str], spans) -> bool:
+            return any(
+                start <= match.start() and match.end() <= end for start, end in spans
+            )
+
+        for match in time_ranges:
+            if not contained(match, date_time_spans):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "german_digits_to_words",
+                    "time_range_unsupported",
+                    match.group(),
+                    reason="Clock-time ranges are not in the supported time-reading subset.",
+                )
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if contained(match, date_time_spans) or contained(
+                match, [item.span() for item in time_ranges]
+            ):
+                return token
+            if self.time_mode == "preserve":
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "german_digits_to_words",
+                    "time_mode_required",
+                    token,
+                    reason="Preserved the clock time because time reading is disabled.",
+                )
+                return token
+            if match.group("seconds") or match.group("suffix"):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "german_digits_to_words",
+                    "time_seconds_zone_or_period_unsupported",
+                    token,
+                    reason=(
+                        "Seconds, time zones, AM/PM, and day-part suffixes are "
+                        "outside the supported German time subset."
+                    ),
+                )
+                return token
+
+            def as_int(value: str) -> int:
+                return int("".join(str(unicodedata.decimal(char)) for char in value))
+
+            hour_text, minute_text = match.group("hour"), match.group("minute")
+            if len(hour_text) > 2 or len(minute_text) != 2:
+                record_event(
+                    "invalid_numeric_expression_preserved",
+                    "german_digits_to_words",
+                    "invalid_clock_time_width",
+                    token,
+                    reason="Clock times require a one- or two-digit hour and two-digit minute.",
+                )
+                return token
+            hour, minute = as_int(hour_text), as_int(minute_text)
+            if hour > 23 or minute > 59:
+                record_event(
+                    "invalid_numeric_expression_preserved",
+                    "german_digits_to_words",
+                    "invalid_clock_time",
+                    token,
+                    reason="German clock times require hours 00–23 and minutes 00–59.",
+                )
+                return token
+
+            if self.time_mode == "24_hour":
+                hour_word = "ein" if hour == 1 else _cardinal(hour)
+                replacement = f"{hour_word} Uhr"
+                if minute:
+                    replacement += f" {_cardinal(minute)}"
+            else:
+                spoken_hour = hour % 12 or 12
+                current = _cardinal(spoken_hour)
+                following_hour = spoken_hour % 12 + 1
+                following = _cardinal(following_hour)
+                if minute == 0:
+                    replacement = f"{current} Uhr"
+                elif minute == 1:
+                    replacement = f"eine Minute nach {current}"
+                elif minute < 15:
+                    replacement = f"{_cardinal(minute)} nach {current}"
+                elif minute == 15:
+                    replacement = f"Viertel nach {current}"
+                elif minute < 30:
+                    replacement = f"{_cardinal(30 - minute)} vor halb {following}"
+                elif minute == 30:
+                    replacement = f"halb {following}"
+                elif minute < 45:
+                    replacement = f"{_cardinal(minute - 30)} nach halb {following}"
+                elif minute == 45:
+                    replacement = f"Viertel vor {following}"
+                else:
+                    minutes_to = 60 - minute
+                    if minutes_to == 1:
+                        replacement = f"eine Minute vor {following}"
+                    else:
+                        replacement = f"{_cardinal(minutes_to)} vor {following}"
+            record_event(
+                "numeric_expression_normalized",
+                "german_digits_to_words",
+                "clock_time",
+                token,
+                replacement,
+                reason=f"Read a supported German clock time using {self.time_mode} mode.",
+            )
+            return replacement
+
+        return self._TIME_CANDIDATE_PATTERN.sub(replace, text)
+
+    @staticmethod
+    def _is_supported_fraction(token: str, fraction_mode: str) -> bool:
+        """Return whether a German slash fraction belongs to the common subset."""
+        if fraction_mode != "common":
+            return False
+        match = regex.fullmatch(
+            r"(?P<sign>[+\-−]?)(?P<numerator>\p{Nd}+)[/⁄](?P<denominator>\p{Nd}+)",
+            token,
+        )
+        if match is None:
+            return False
+        numerator = int(
+            "".join(str(unicodedata.decimal(char)) for char in match["numerator"])
+        )
+        denominator = int(
+            "".join(str(unicodedata.decimal(char)) for char in match["denominator"])
+        )
+        return (
+            0 <= numerator <= GermanDigitsToWordsNumberNormalizer.max_value
+            and denominator in {1, 2, 3, 4, 5, 8, 10, 16}
+        )
+
+    def _replace_fractions(self, text: str) -> str:
+        """Read a sourced subset of isolated German slash fractions."""
+        fraction_pattern = regex.compile(
+            r"(?P<sign>[+\-−]?)(?P<numerator>\p{Nd}+)[/⁄](?P<denominator>\p{Nd}+)"
+        )
+
+        def as_int(value: str) -> int:
+            return int("".join(str(unicodedata.decimal(char)) for char in value))
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            fraction = match["fraction"]
+            if regex.search(r"(?<=\d)[-‐‑‒–—―](?=[+\-−]?\d)", token):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "german_digits_to_words",
+                    "fraction_composition_unsupported",
+                    token,
+                    reason="Mixed fractions and fraction ranges are not supported.",
+                )
+                return token
+            if token != fraction:
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "german_digits_to_words",
+                    "fraction_suffix_unsupported",
+                    token,
+                    reason="Attached identifiers or units are not part of fraction reading.",
+                )
+                return token
+            parsed = fraction_pattern.fullmatch(fraction)
+            if parsed is None:
+                reason = (
+                    "Mixed fractions are not supported."
+                    if regex.search(r"\s", fraction)
+                    else "Only one numerator/denominator pair without suffixes is supported."
+                )
+                rule = (
+                    "mixed_fraction_unsupported"
+                    if regex.search(r"\s", fraction)
+                    else "malformed_fraction"
+                )
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "german_digits_to_words",
+                    rule,
+                    token,
+                    reason=reason,
+                )
+                return token
+            numerator = as_int(parsed["numerator"])
+            denominator = as_int(parsed["denominator"])
+            if denominator == 0:
+                record_event(
+                    "invalid_numeric_expression_preserved",
+                    "german_digits_to_words",
+                    "zero_fraction_denominator",
+                    token,
+                    reason="A fraction denominator cannot be zero.",
+                )
+                return token
+            if self.fraction_mode != "common":
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "german_digits_to_words",
+                    "fraction_mode_required",
+                    token,
+                    reason="Fraction reading is disabled by configuration.",
+                )
+                return token
+            if not self._is_supported_fraction(fraction, self.fraction_mode):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "german_digits_to_words",
+                    "fraction_denominator_unsupported",
+                    token,
+                    reason="The denominator is outside the documented German fraction subset.",
+                )
+                return token
+
+            denominator_forms = {
+                1: ("Ganzes", "Ganze"),
+                2: ("Halb", "Halbe"),
+                3: ("Drittel", "Drittel"),
+                4: ("Viertel", "Viertel"),
+                5: ("Fünftel", "Fünftel"),
+                8: ("Achtel", "Achtel"),
+                10: ("Zehntel", "Zehntel"),
+                16: ("Sechzehntel", "Sechzehntel"),
+            }
+            singular, plural = denominator_forms[denominator]
+            numerator_word = "ein" if numerator == 1 else _cardinal(numerator)
+            replacement = f"{numerator_word} {singular if numerator == 1 else plural}"
+            if parsed["sign"] in {"-", "−"}:
+                replacement = f"minus {replacement}"
+            elif parsed["sign"] == "+":
+                replacement = f"plus {replacement}"
+            record_event(
+                "numeric_expression_normalized",
+                "german_digits_to_words",
+                "common_fraction",
+                token,
+                replacement,
+                reason="Read an isolated German fraction with a supported denominator.",
+            )
+            return replacement
+
+        return self._FRACTION_CANDIDATE_PATTERN.sub(replace, text)
+
+    def _replace_contextual_years(self, text: str) -> str:
+        """Use German year readings only in an explicit Jahr context."""
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            year_text = match["year"]
+            year = int("".join(str(unicodedata.decimal(char)) for char in year_text))
+            if match["suffix"]:
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "german_digits_to_words",
+                    "malformed_contextual_year",
+                    token,
+                    reason="The year is followed by an identifier-like suffix.",
+                )
+                return token
+            if not 1000 <= year <= 2099:
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "german_digits_to_words",
+                    "contextual_year_out_of_range",
+                    token,
+                    reason="Contextual German year readings are limited to 1000–2099.",
+                )
+                return token
+            if 1100 <= year <= 1999:
+                century, remainder = divmod(year, 100)
+                reading = _cardinal(century) + "hundert"
+                if remainder:
+                    reading += _cardinal(remainder)
+            else:
+                reading = _cardinal(year)
+            replacement = match["context"] + reading
+            record_event(
+                "numeric_expression_normalized",
+                "german_digits_to_words",
+                "contextual_year",
+                token,
+                replacement,
+                reason="Read a year in the explicit German Jahr context.",
+            )
+            return replacement
+
+        return self._YEAR_CANDIDATE_PATTERN.sub(replace, text)
+
+    @classmethod
+    def _measurement_components(
+        cls, token: str, measurement_mode: str
+    ) -> tuple[str, str, bool] | None:
+        """Validate one German quantity and report whether its value is one."""
+        match = cls._MEASUREMENT_CANDIDATE_PATTERN.fullmatch(token)
+        if (
+            match is None
+            or measurement_mode != "verbalize"
+            or match["suffix"]
+            or match["unit"] not in cls._MEASUREMENT_UNITS
+        ):
+            return None
+        amount = match["amount"]
+        normalized = "".join(
+            (
+                str(unicodedata.decimal(char))
+                if unicodedata.category(char) == "Nd"
+                else char
+            )
+            for char in amount
+        )
+        unsigned = normalized.lstrip("+-−")
+        integer, separator, fraction = unsigned.partition(",")
+        if separator and "," in fraction:
+            return None
+        separators = [char for char in integer if char in ". \u00a0\u202f"]
+        if separators:
+            if len(set(separators)) != 1:
+                return None
+            groups = integer.split(separators[0])
+            if not 1 <= len(groups[0]) <= 3 or any(
+                len(group) != 3 or not group.isdigit() for group in groups[1:]
+            ):
+                return None
+            integer = "".join(groups)
+        elif not integer.isdigit():
+            return None
+        if (
+            not integer.isdigit()
+            or (len(integer) > 1 and integer.startswith("0"))
+            or (fraction and not fraction.isdigit())
+            or len(fraction) > 18
+            or int(integer) > cls.max_value
+        ):
+            return None
+        is_one = int(integer) == 1 and (not fraction or set(fraction) <= {"0"})
+        return amount, match["unit"], is_one
+
+    def _replace_measurements(self, text: str) -> str:
+        """Verbalize configured German measurements or preserve them atomically."""
+        range_spans = [
+            match.span() for match in self._RANGE_CANDIDATE_PATTERN.finditer(text)
+        ]
+        scientific_spans = [
+            match.span()
+            for match in self._SCIENTIFIC_MEASUREMENT_CANDIDATE_PATTERN.finditer(text)
+        ]
+        for match in self._SCIENTIFIC_MEASUREMENT_CANDIDATE_PATTERN.finditer(text):
+            if any(
+                start <= match.start() and match.end() <= end
+                for start, end in range_spans
+            ):
+                continue
+            record_event(
+                "unsupported_numeric_expression_preserved",
+                "german_digits_to_words",
+                "scientific_measurement_unsupported",
+                match.group(),
+                reason="Scientific notation combined with a unit is not supported.",
+            )
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if any(
+                start <= match.start() and match.end() <= end
+                for start, end in range_spans
+            ):
+                return token
+            if any(
+                start <= match.start() and match.end() <= end
+                for start, end in scientific_spans
+            ):
+                return token
+            components = self._measurement_components(token, self.measurement_mode)
+            if components is None:
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "german_digits_to_words",
+                    (
+                        "measurement_mode_required"
+                        if self.measurement_mode == "preserve"
+                        else "unsupported_measurement"
+                    ),
+                    token,
+                    reason=(
+                        "Preserved a disabled, malformed, or unsupported German measurement."
+                    ),
+                )
+                return token
+            amount, unit, is_one = components
+            number_words = self._replace_decimal_percent_expressions(
+                amount,
+                _cardinal,
+                max_value=self.max_value,
+                decimal_separator=",",
+                decimal_word="komma",
+                negative_word="minus",
+                positive_word="plus",
+                percent_words="",
+                fractional_reading="cardinal",
+                grouping_separators=(".", " ", "\u00a0", "\u202f"),
+                ambiguous_three_digit_fraction=False,
+            )
+            if is_one and "," not in amount:
+                sign = amount[0] if amount[:1] in {"+", "-", "−"} else ""
+                number_words = {"-": "minus ", "−": "minus ", "+": "plus "}.get(
+                    sign, ""
+                ) + "ein"
+            unit_words = self._MEASUREMENT_UNITS[unit]
+            if self.lowercase_generated_units:
+                unit_words = unit_words.lower()
+            replacement = f"{number_words} {unit_words}"
+            record_event(
+                "numeric_expression_normalized",
+                "german_digits_to_words",
+                "measurement_quantity",
+                token,
+                replacement,
+                reason="Converted a supported German measurement and its unit.",
+            )
+            return replacement
+
+        return self._MEASUREMENT_CANDIDATE_PATTERN.sub(replace, text)
 
     @classmethod
     def _scientific_components(cls, token: str):
@@ -537,12 +1288,44 @@ class GermanDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         return self._CHF_AMOUNT_PATTERN.sub(replace, text)
 
     @staticmethod
-    def protect_unsupported_numbers(text: str) -> tuple[str, list[str]]:
+    def protect_unsupported_numbers(
+        text: str,
+        additional_pattern: regex.Pattern[str] | None = None,
+        *,
+        time_mode: str = "preserve",
+        fraction_mode: str = "preserve",
+        measurement_mode: str = "preserve",
+    ) -> tuple[str, list[str]]:
         """Protect unsupported forms while allowing supported German literals."""
+        protected_patterns = [
+            GermanDigitsToWordsNumberNormalizer._ARITHMETIC_PATTERN,
+            GermanDigitsToWordsNumberNormalizer._SCIENTIFIC_CURRENCY_PATTERN,
+            GermanDigitsToWordsNumberNormalizer._SCIENTIFIC_PERCENT_PATTERN,
+            GermanDigitsToWordsNumberNormalizer._SCIENTIFIC_CURRENCY_PERCENT_CANDIDATE,
+            GermanDigitsToWordsNumberNormalizer._REGIONAL_CURRENCY_CANDIDATE_PATTERN,
+            GermanDigitsToWordsNumberNormalizer._SCALED_EURO_PATTERN,
+        ]
+        if additional_pattern is not None:
+            protected_patterns.append(additional_pattern)
+        combined_flags = 0
+        for pattern in protected_patterns:
+            combined_flags |= pattern.flags
+        combined_pattern = regex.compile(
+            "(?:" + "|".join(pattern.pattern for pattern in protected_patterns) + ")",
+            flags=combined_flags,
+        )
         return BaseNumberNormalizer.protect_unsupported_numbers(
             text,
             supported_pattern=lambda token: (
-                GermanDigitsToWordsNumberNormalizer._is_supported_scientific_percentage(
+                GermanDigitsToWordsNumberNormalizer._is_supported_time(token, time_mode)
+                or GermanDigitsToWordsNumberNormalizer._is_supported_fraction(
+                    token, fraction_mode
+                )
+                or GermanDigitsToWordsNumberNormalizer._measurement_components(
+                    token, measurement_mode
+                )
+                is not None
+                or GermanDigitsToWordsNumberNormalizer._is_supported_scientific_percentage(
                     token
                 )
                 or (
@@ -585,22 +1368,7 @@ class GermanDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
                     )
                 )
             ),
-            additional_pattern=regex.compile(
-                rf"(?:{GermanDigitsToWordsNumberNormalizer._ARITHMETIC_PATTERN.pattern}|"
-                rf"{GermanDigitsToWordsNumberNormalizer._SCIENTIFIC_CURRENCY_PATTERN.pattern}|"
-                rf"{GermanDigitsToWordsNumberNormalizer._SCIENTIFIC_PERCENT_PATTERN.pattern}|"
-                rf"{GermanDigitsToWordsNumberNormalizer._SCIENTIFIC_CURRENCY_PERCENT_CANDIDATE.pattern}|"
-                rf"{GermanDigitsToWordsNumberNormalizer._REGIONAL_CURRENCY_CANDIDATE_PATTERN.pattern}|"
-                rf"{GermanDigitsToWordsNumberNormalizer._SCALED_EURO_PATTERN.pattern})",
-                flags=(
-                    GermanDigitsToWordsNumberNormalizer._ARITHMETIC_PATTERN.flags
-                    | GermanDigitsToWordsNumberNormalizer._SCIENTIFIC_CURRENCY_PATTERN.flags
-                    | GermanDigitsToWordsNumberNormalizer._SCIENTIFIC_PERCENT_PATTERN.flags
-                    | GermanDigitsToWordsNumberNormalizer._SCIENTIFIC_CURRENCY_PERCENT_CANDIDATE.flags
-                    | GermanDigitsToWordsNumberNormalizer._REGIONAL_CURRENCY_CANDIDATE_PATTERN.flags
-                    | GermanDigitsToWordsNumberNormalizer._SCALED_EURO_PATTERN.flags
-                ),
-            ),
+            additional_pattern=combined_pattern,
         )
 
 

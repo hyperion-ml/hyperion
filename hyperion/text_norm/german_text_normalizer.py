@@ -1,10 +1,11 @@
 """German text normalization rules for ASR comparison."""
 
 import re
+from collections.abc import Mapping
 
 from .german_number_normalizer import (
-    GermanWordToDigitsNumberNormalizer,
     GermanDigitsToWordsNumberNormalizer,
+    GermanWordToDigitsNumberNormalizer,
 )
 from .text_normalizer import BasicTextNormalizer
 
@@ -42,6 +43,10 @@ class GermanTextNormalizer(BasicTextNormalizer):
         remove_parenthesized_content: bool = True,
         unicode_normalization: str = "NFKC",
         remove_fillers: bool = False,
+        preserve_punctuation: str = "",
+        preserve_symbols: str = "",
+        annotation_replacements: Mapping[str, str] | None = None,
+        **normalizer_options,
     ) -> None:
         """Initialize the German normalizer.
 
@@ -57,6 +62,12 @@ class GermanTextNormalizer(BasicTextNormalizer):
             unicode_normalization: Unicode form: ``none``, ``NFC``, ``NFKD``, or
                 ``NFKC``; overridden by ``remove_diacritics``.
             remove_fillers: Remove the configured filler tokens when enabled.
+            preserve_punctuation: Literal Unicode punctuation to retain during
+                cleanup when punctuation removal is enabled.
+            preserve_symbols: Literal Unicode symbols to retain during cleanup
+                when symbol removal is enabled.
+            annotation_replacements: Mapping from literal annotations to
+                canonical output; empty values remove matched annotations.
         """
         super().__init__(
             remove_punctuation,
@@ -69,9 +80,13 @@ class GermanTextNormalizer(BasicTextNormalizer):
             remove_parenthesized_content,
             unicode_normalization,
             remove_fillers=remove_fillers,
+            preserve_punctuation=preserve_punctuation,
+            preserve_symbols=preserve_symbols,
+            annotation_replacements=annotation_replacements,
+            **normalizer_options,
         )
         self.forward_number_normalizer = GermanWordToDigitsNumberNormalizer()
-        self.standardize_numbers = GermanDigitsToWordsNumberNormalizer()
+        self.number_normalizer = GermanDigitsToWordsNumberNormalizer()
 
     def __call__(self, text: str) -> str:
         """Normalize one German transcript.
@@ -86,15 +101,13 @@ class GermanTextNormalizer(BasicTextNormalizer):
             text = self._normalize_apostrophes(text)
         text = self._normalize_case(text)
         text = self.forward_number_normalizer(text)
-        text, protected_numbers = self.standardize_numbers.protect_unsupported_numbers(
+        text, protected_numbers = self.number_normalizer.protect_unsupported_numbers(
             text
         )
-        text = self.standardize_numbers(text)
+        text = self.number_normalizer(text)
         text = self._remove_bracketed_text(text)
         text = self._remove_parenthesized_text(text)
-        text = self._normalize_case(self._normalize_unicode_text(text))
+        text = self._normalize_unicode_text(text)
         text = self._normalize_whitespace(text)
-        text = self.standardize_numbers.restore_protected_numbers(
-            text, protected_numbers
-        )
+        text = self.number_normalizer.restore_protected_numbers(text, protected_numbers)
         return self._split_text_chars(text)

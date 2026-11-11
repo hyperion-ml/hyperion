@@ -10,6 +10,7 @@ from .base_number_normalizer import (
     DigitsToWordsNumberNormalizer,
     WordToDigitsNumberNormalizer,
 )
+from .normalization_diagnostics import record_event
 
 _TIBETAN_FORMS = {
     0: "ཀླད་ཀོར",
@@ -455,5 +456,48 @@ class TibetanWordToDigitsNumberNormalizer(WordToDigitsNumberNormalizer):
             ):
                 return match.group()
             return str(_TIBETAN_FORM_VALUES[match.group("form")])
+
+        return _TIBETAN_FORM_PATTERN.sub(replace, text)
+
+    def canonicalize_number_words(self, text: str) -> str:
+        """Canonicalize listed Tibetan cardinal variants by value.
+
+        Args:
+            text: Tibetan text containing explicitly listed cardinal forms.
+
+        Returns:
+            Text with supported values rendered by the paired Tibetan table.
+        """
+        renderer = self.digits_to_words_normalizer_class()
+
+        def replace(match: regex.Match[str]) -> str:
+            start, end = match.span()
+            source = match.group("form")
+            if self._is_unsupported_context(text, start, end):
+                return source
+            if BaseNumberNormalizer._has_adjacent_unsupported_number_symbol_at_offsets(
+                text, start, end
+            ):
+                return source
+            value = _TIBETAN_FORM_VALUES[source]
+            canonical = renderer(str(value))
+            if regex.search(r"\p{Nd}", canonical):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "tibetan_word_canonicalization",
+                    "canonical_renderer_unsupported_value",
+                    source,
+                    reason="The paired Tibetan table has no canonical form for this value.",
+                )
+                return source
+            record_event(
+                "numeric_expression_normalized",
+                "tibetan_word_canonicalization",
+                "number_word_canonicalization",
+                source,
+                canonical,
+                reason="Canonicalized a listed Tibetan cardinal with its paired renderer.",
+            )
+            return canonical
 
         return _TIBETAN_FORM_PATTERN.sub(replace, text)

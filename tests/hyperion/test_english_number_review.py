@@ -87,7 +87,7 @@ def test_reverse_review_fixes(text, expected):
 def test_forward_review_fixes(text, expected):
     assert EnglishWordToDigitsNumberNormalizer()(text) == expected
     forward = EnglishTextNormalizer(
-        standardize_numbers=True, standardize_numbers_rev=False
+        standardize_numbers_words_to_digits=True, standardize_numbers_digits_to_words=False
     )
     assert forward(text) == expected
 

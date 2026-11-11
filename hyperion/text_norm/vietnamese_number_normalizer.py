@@ -193,6 +193,7 @@ class VietnameseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         flags=regex.IGNORECASE,
     )
     _VND_INTEGER_TEXT = r"(?:\p{Nd}{1,3}(?:\.\p{Nd}{3})+|\p{Nd}+)"
+    _SCIENTIFIC_PERCENT_PATTERN = BaseNumberNormalizer._SCIENTIFIC_PERCENT_PATTERN
     _VND_AMOUNT_PATTERN = regex.compile(
         rf"(?<![\p{{L}}\p{{M}}\p{{N}}\p{{Pc}}.,:/+\-])"
         rf"(?P<sign>[+\-−]?)(?:"
@@ -245,6 +246,7 @@ class VietnameseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         """
         text, protected = self.protect_unsupported_numbers(text)
         text, protected_ordinals = self._replace_ordinals(text)
+        text = self._replace_scientific_percentages(text)
         text = BaseNumberNormalizer._replace_scientific_expressions(
             text, self._replace_scientific
         )
@@ -562,6 +564,8 @@ class VietnameseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             return True
         if cls._is_supported_cad_amount(token):
             return True
+        if cls._is_supported_scientific_percentage(token):
+            return True
         if cls._scientific_components(token) is not None:
             return True
         return BaseNumberNormalizer._is_supported_decimal_percent_expression(
@@ -582,9 +586,13 @@ class VietnameseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
 
     def _replace_scientific(self, match: regex.Match[str]) -> str:
         """Render scientific notation using Vietnamese ``nhân mười mũ``."""
-        parts = self._scientific_components(match.group())
+        return self._render_scientific_token(match.group())
+
+    def _render_scientific_token(self, token: str) -> str:
+        """Render scientific notation without an attached percent marker."""
+        parts = self._scientific_components(token)
         if parts is None:
-            return match.group()
+            return token
         sign, integer, fraction, exponent_sign, exponent = parts
         mantissa = integer + ("," + fraction if fraction else "")
         mantissa_words = BaseNumberNormalizer._replace_decimal_percent_expressions(
@@ -609,6 +617,24 @@ class VietnameseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         elif exponent_sign == "+":
             exponent_words = "dương " + exponent_words
         return f"{mantissa_words} nhân mười mũ {exponent_words}"
+
+    @classmethod
+    def _is_supported_scientific_percentage(cls, token: str) -> bool:
+        """Validate a scientific percentage using Vietnamese numeric syntax."""
+        match = cls._SCIENTIFIC_PERCENT_PATTERN.fullmatch(token)
+        return (
+            match is not None
+            and cls._scientific_components(match.group("number")) is not None
+        )
+
+    def _replace_scientific_percentages(self, text: str) -> str:
+        """Append the standard Vietnamese ``phần trăm`` phrase."""
+        return BaseNumberNormalizer._replace_scientific_percent_expressions(
+            text,
+            self._is_supported_scientific_percentage,
+            self._render_scientific_token,
+            " phần trăm",
+        )
 
     def _replace(self, match: re.Match[str]) -> str:
         value = int(match.group())

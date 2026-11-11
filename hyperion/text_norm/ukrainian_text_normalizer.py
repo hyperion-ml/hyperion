@@ -4,8 +4,8 @@ import re
 
 from .text_normalizer import BasicTextNormalizer
 from .ukrainian_number_normalizer import (
-    UkrainianWordToDigitsNumberNormalizer,
     UkrainianDigitsToWordsNumberNormalizer,
+    UkrainianWordToDigitsNumberNormalizer,
 )
 
 
@@ -50,7 +50,10 @@ class UkrainianTextNormalizer(BasicTextNormalizer):
         protected = self._remove_parenthesized_text(protected)
         protected = self.forward_number_normalizer(protected)
         protected = self.number_normalizer(protected)
-        protected = protected.replace("'", "").replace("ʼ", "")
+        # ASCII apostrophes are punctuation in the legacy WER form and are
+        # omitted without separating the letters. U+02BC is a modifier letter
+        # used as the Ukrainian orthographic apostrophe, so preserve it.
+        protected = protected.replace("'", "")
         text = self._normalize_unicode_text(protected)
         text = self._normalize_whitespace(text)
         return self._split_text_chars(

@@ -118,7 +118,7 @@ class DutchDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     _tens = _DUTCH_TENS
     _NUMERIC_ORDINAL_PATTERN = regex.compile(
         r"(?<![\p{L}\p{M}\p{N}\p{Pc}])(?P<value>\p{Nd}{1,2})"
-        r"(?P<suffix>e|de|ste)(?![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"(?P<suffix>e|de|ste)(?![\p{L}\p{M}\p{N}\p{Pc}]|[+\-−]\p{Nd})"
     )
     _SCALED_EURO_NUMBER = (
         r"(?:\p{Nd}{1,3}(?:[. \u00a0\u202f]\p{Nd}{3})+|\p{Nd}+)" r"(?:,\p{Nd}+)?"

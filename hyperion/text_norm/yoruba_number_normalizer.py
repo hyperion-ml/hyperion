@@ -421,9 +421,11 @@ _YORUBA_PERCENT_FORMS = {
     2: "ìdá méjì nínú ọgọ́rùn-ún",
     27: "ìdá ọgbọ̀n-ódín mẹ́ta",
     29: "ìdá mọ́kàndínlọ́gbọ̀n nínú ọgọ́rùn-ún",
+    30: "ìdá ọgbọ̀n nínú ọgọ́rùn-ún",
     33: "ìdá ọgbọ̀n-ólémẹ́ta",
     40: "ogójì nínú ọgọ́rùn-ún",
     60: "ìdá ọgọ́ta",
+    70: "ìdá àádọ́rin nínú ọgọ́rùn-ún",
     98: "ìdá ọgọ́rùn-ún ó dín méjì",
 }
 
@@ -516,7 +518,7 @@ class YorubaDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     _DECIMAL_PATTERN = regex.compile(
         r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-−])"
         r"(?P<integer>\p{Nd}+)[.](?P<fraction>\p{Nd}+)"
-        r"(?![\p{L}\p{M}\p{N}\p{Pc}:/+\-−%％])"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}:/+\-−%％]|[.,]\p{Nd})"
     )
     _NEGATIVE_PATTERN = regex.compile(
         r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-−])"

@@ -116,3 +116,4 @@ from .yoruba_text_normalizer import YorubaTextNormalizer
 
 from .text_normalizer_factory import TextNormalizerFactory  # isort: skip
 from .multilingual_text_normalizer import MultilingualTextNormalizer  # isort: skip
+from .normalization_diagnostics import NormalizationEvent, NormalizationResult

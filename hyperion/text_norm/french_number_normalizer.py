@@ -31,6 +31,8 @@ prosody.
 
 import re
 import unicodedata
+from datetime import date
+from decimal import Decimal, InvalidOperation
 
 import regex
 
@@ -265,12 +267,126 @@ from .base_number_normalizer import (
     WordToDigitsNumberNormalizer,
     WordTokenToDigitsNumberNormalizer,
 )
+from .normalization_diagnostics import record_event
 
 
 class FrenchDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
-    """Convert supported Arabic numerals to French cardinal words."""
+    """Convert supported numerals to French words.
+
+        ``digit_sequence_mode="digits"`` reads isolated digit runs one digit at a
+        time using this normalizer's existing zero-through-nine vocabulary.
+        ``range_mode="to"`` uses the sourced French ``de ... à ...`` construction
+        for supported signed and decimal ranges without units. Grouped integer
+        endpoints accept French narrow or ordinary no-break spacing.
+
+        Range construction reference:
+        https://vitrinelinguistique.oqlf.gouv.qc.ca/22305/la-syntaxe/les-prepositions/preposition-devant-un-nom/expression-dapproximations-ou-de-limites
+
+        Explicit ``date_order`` values parse numeric Gregorian dates, with French
+        day-month-year output and ``premier`` for the first day of a month.
+        Date convention references:
+        https://vitrinelinguistique.oqlf.gouv.qc.ca/21640/la-typographie/nombres/ecriture-des-dates
+        https://www.clo-ocol.gc.ca/sites/default/files/active-offer-tool.pdf
+
+        ``fraction_mode="common"`` reads a bounded set of simple fractions with
+        French denominator nouns and agreement. Mixed fractions remain preserved.
+        Fraction terminology and agreement follow:
+        https://vitrinelinguistique.oqlf.gouv.qc.ca/25138/la-typographie/nombres/ecriture-des-fractions
+
+    Clock times support traditional French 12-hour readings and the 24-hour
+    numeric-hour readings. Numeric AM/PM markers, seconds, time zones, and
+    day-part-qualified forms are preserved rather than translated mechanically.
+    The Office québécois de la langue française recommends 24-hour time in general
+    writing and gives the 24-hour span as 0–23; the Government of Canada's
+    Language Portal advises against ``a.m.``/``p.m.`` in French:
+    https://vitrinelinguistique.oqlf.gouv.qc.ca/21516/la-typographie/nombres/ecriture-des-heures
+    https://nos-langues.canada.ca/fr/cles-de-la-redaction/heure-ecriture-de-lheure
+    """
 
     max_value = _MAX_CARDINAL_VALUE
+    _implemented_structured_modes = frozenset(
+        {
+            "range_mode",
+            "date",
+            "fraction_mode",
+            "measurement_mode",
+            "time_mode",
+            "lowercase_generated_units",
+        }
+    )
+    _MONTH_NAMES = (
+        "janvier",
+        "février",
+        "mars",
+        "avril",
+        "mai",
+        "juin",
+        "juillet",
+        "août",
+        "septembre",
+        "octobre",
+        "novembre",
+        "décembre",
+    )
+    _DATE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"(?P<first>\p{Nd}{1,4})(?P<separator>[-/])"
+        r"(?P<second>\p{Nd}{1,2})(?P=separator)(?P<third>\p{Nd}{1,4})"
+        r"(?P<suffix>(?:[-/][\p{L}\p{M}\p{N}_-]+|T\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?(?:Z|[+\-]\p{Nd}{2}:?\p{Nd}{2})?|[ \t]+\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?(?:[ \t]*(?:Z|UTC|GMT|[+\-]\p{Nd}{2}:?\p{Nd}{2}))?))?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+    )
+    _TIME_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"(?P<hour>\p{Nd}+)(?P<separator>[:.])(?P<minute>\p{Nd}+)"
+        r"(?P<seconds>:\p{Nd}+(?::\p{Nd}+)*)?"
+        r"(?P<suffix>(?:[ \t]+(?:Z|UTC|GMT|[+\-]\p{Nd}{2}:?\p{Nd}{2}|"
+        r"[A-Za-z]{2,5}|[A-Za-z_]+/[A-Za-z_]+|"
+        r"a\.?m\.?|p\.?m\.?|du matin|du soir|de l['’]après-midi)|"
+        r"Z|UTC|GMT|[+\-]\p{Nd}{2}:?\p{Nd}{2}|[-/]?[\p{L}\p{M}\p{N}_]+))?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
+        flags=regex.IGNORECASE,
+    )
+    _TIME_RANGE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"\p{Nd}+[:.]\p{Nd}+[ \t]*[-‐‑‒–—―][ \t]*\p{Nd}+[:.]\p{Nd}+"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+    )
+    _RANGE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-−])"
+        r"(?P<left>[+\-−]?\p{Nd}+(?:[ \u00a0\u202f]\p{Nd}{3})*(?:,\p{Nd}+)?)"
+        r"[ \t]*"
+        r"(?P<separator>[-‐‑‒–—―])[ \t]*"
+        r"(?P<right>[+\-−]?\p{Nd}+(?:[ \u00a0\u202f]\p{Nd}{3})*(?:,\p{Nd}+)?)"
+        r"(?P<unit>[ \t]*(?:°[cCfF]|mg|kg|km|m))?"
+        r"(?P<suffix>[\p{L}\p{M}\p{N}_-]+)?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,:/+\-−]\p{Nd}|[ \u00a0\u202f]\p{Nd}{3})"
+    )
+    _MIXED_FRACTION_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"[+\-−]?\p{Nd}+[ \u00a0\u202f]+\p{Nd}+/\p{Nd}+"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+    )
+    _FRACTION_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/+\-−])"
+        r"(?P<sign>[+\-−]?)(?P<numerator>\p{Nd}+)/(?P<denominator>\p{Nd}+)"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[/,:.]\p{Nd})"
+    )
+    _MEASUREMENT_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}\p{Sc}])"
+        r"(?P<amount>[+\-−]?(?:\p{Nd}{1,3}(?:[ \u00a0\u202f]\p{Nd}{3})+|\p{Nd}+)"
+        r"(?:[.,]\p{Nd}+)?)\s*"
+        r"(?P<unit>°[cCfF]|mg|kg|km|m)"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,]\p{Nd})",
+        flags=regex.IGNORECASE,
+    )
+    _MEASUREMENT_UNITS = {
+        "mg": ("milligramme", "milligrammes"),
+        "kg": ("kilogramme", "kilogrammes"),
+        "m": ("mètre", "mètres"),
+        "km": ("kilomètre", "kilomètres"),
+        "°C": ("degré Celsius", "degrés Celsius"),
+        "°F": ("degré Fahrenheit", "degrés Fahrenheit"),
+    }
 
     _CAD_AMOUNT_PATTERN = regex.compile(
         r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,])(?P<sign_before>[+\-−]?)(?:"
@@ -360,7 +476,19 @@ class FrenchDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         """
 
         text = self._replace_ordinal_expressions(text)
-        text, protected = self.protect_unsupported_numbers(text)
+        text = self._replace_dates(text)
+        text = self._replace_times(text)
+        text = self._replace_ranges(text)
+        text = self._replace_measurements(text)
+        text = self._replace_fractions(text)
+        text, protected = self.protect_unsupported_numbers(
+            text,
+            range_mode=self.range_mode,
+            date_order=self.date_order,
+            fraction_mode=self.fraction_mode,
+            measurement_mode=self.measurement_mode,
+            time_mode=self.time_mode,
+        )
         text = self._replace_scaled_euro_amounts(text)
         text = self._replace_scientific_percentages(text)
         text = _FRENCH_SCIENTIFIC_PATTERN.sub(self._replace_scientific, text)
@@ -389,6 +517,545 @@ class FrenchDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             ambiguous_three_digit_fraction=False,
         )
         return self.restore_protected_numbers(text, protected)
+
+    @staticmethod
+    def _fraction_values(match: regex.Match[str]) -> tuple[int, int] | None:
+        """Return supported positive numerator and denominator values."""
+        numerator_text = match.group("numerator")
+        denominator_text = match.group("denominator")
+        if any(
+            len(value) > 1 and unicodedata.decimal(value[0]) == 0
+            for value in (numerator_text, denominator_text)
+        ):
+            return None
+        numerator = int(
+            "".join(str(unicodedata.decimal(char)) for char in numerator_text)
+        )
+        denominator = int(
+            "".join(str(unicodedata.decimal(char)) for char in denominator_text)
+        )
+        if (
+            numerator < 1
+            or numerator > _MAX_CARDINAL_VALUE
+            or denominator not in {1, 2, 3, 4, 5, 8, 10, 16}
+        ):
+            return None
+        return numerator, denominator
+
+    @classmethod
+    def _measurement_components(
+        cls, token: str, measurement_mode: str
+    ) -> tuple[str, str] | None:
+        """Validate one French measurement literal under the configured mode."""
+        match = cls._MEASUREMENT_CANDIDATE_PATTERN.fullmatch(token)
+        if match is None or measurement_mode != "verbalize":
+            return None
+        unit = match.group("unit")
+        if unit not in cls._MEASUREMENT_UNITS:
+            return None
+        amount = match.group("amount")
+        if "." in amount:
+            return None
+        normalized = "".join(
+            (
+                str(unicodedata.decimal(char))
+                if unicodedata.category(char) == "Nd"
+                else char
+            )
+            for char in amount
+        )
+        normalized = re.sub(r"[ \u00a0\u202f]", "", normalized)
+        integer = normalized.lstrip("+−-").partition(",")[0]
+        if len(integer) > 1 and integer.startswith("0"):
+            return None
+        if int(integer) > _MAX_CARDINAL_VALUE:
+            return None
+        return amount, unit
+
+    def _replace_measurements(self, text: str) -> str:
+        """Read supported SI/temperature quantities or preserve them atomically."""
+        range_spans = [
+            match.span() for match in self._RANGE_CANDIDATE_PATTERN.finditer(text)
+        ]
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if any(
+                start <= match.start() and match.end() <= end
+                for start, end in range_spans
+            ):
+                return token
+            components = self._measurement_components(token, self.measurement_mode)
+            if components is None:
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "french_digits_to_words",
+                    (
+                        "measurement_mode_required"
+                        if self.measurement_mode == "preserve"
+                        else "unsupported_measurement"
+                    ),
+                    token,
+                    None,
+                    None,
+                    "Preserved a disabled, malformed, or unsupported French measurement.",
+                )
+                return token
+            amount, unit = components
+            number_words = self._render_range_endpoint(amount)
+            try:
+                numeric_value = Decimal(
+                    re.sub(r"[ \u00a0\u202f]", "", amount)
+                    .replace("−", "-")
+                    .replace(",", ".")
+                )
+            except InvalidOperation:
+                return token
+            singular, plural = self._MEASUREMENT_UNITS[unit]
+            unit_words = singular if abs(numeric_value) == 1 else plural
+            if self.lowercase_generated_units:
+                unit_words = unit_words.lower()
+            replacement = f"{number_words} {unit_words}"
+            record_event(
+                "numeric_expression_normalized",
+                "french_digits_to_words",
+                "measurement_quantity",
+                token,
+                replacement,
+                None,
+                "Converted a supported French measurement and its unit.",
+            )
+            return replacement
+
+        return self._MEASUREMENT_CANDIDATE_PATTERN.sub(replace, text)
+
+    def _replace_fractions(self, text: str) -> str:
+        """Read validated simple fractions without evaluating or simplifying."""
+        mixed_spans = [
+            match.span()
+            for match in self._MIXED_FRACTION_CANDIDATE_PATTERN.finditer(text)
+        ]
+        for start, end in mixed_spans:
+            token = text[start:end]
+            record_event(
+                "unsupported_numeric_expression_preserved",
+                "french_digits_to_words",
+                "mixed_fraction_unsupported",
+                token,
+                None,
+                None,
+                "Preserved the complete mixed fraction; only simple fractions are supported.",
+            )
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if any(
+                start <= match.start() and match.end() <= end
+                for start, end in mixed_spans
+            ):
+                return token
+            if self.fraction_mode != "common":
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "french_digits_to_words",
+                    "fraction_mode_required",
+                    token,
+                    None,
+                    None,
+                    "Preserved the fraction because fraction reading is disabled.",
+                )
+                return token
+            values = self._fraction_values(match)
+            if values is None:
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "french_digits_to_words",
+                    "unsupported_fraction",
+                    token,
+                    None,
+                    None,
+                    "Preserved a fraction with a zero denominator or unsupported values.",
+                )
+                return token
+            numerator, denominator = values
+            if denominator == 1:
+                denominator_word = "unité" if numerator == 1 else "unités"
+                numerator_words = "une" if numerator == 1 else _cardinal(numerator)
+            else:
+                denominator_word = {
+                    2: "demi",
+                    3: "tiers",
+                    4: "quart",
+                    5: "cinquième",
+                    8: "huitième",
+                    10: "dixième",
+                    16: "seizième",
+                }[denominator]
+                if numerator != 1 and denominator != 3:
+                    denominator_word += "s"
+                numerator_words = "un" if numerator == 1 else _cardinal(numerator)
+            sign = match.group("sign")
+            if sign in {"-", "−"}:
+                numerator_words = f"moins {numerator_words}"
+            elif sign == "+":
+                numerator_words = f"plus {numerator_words}"
+            replacement = f"{numerator_words} {denominator_word}"
+            record_event(
+                "numeric_expression_normalized",
+                "french_digits_to_words",
+                "simple_fraction",
+                token,
+                replacement,
+                None,
+                "Read a sourced French simple fraction without simplifying it.",
+            )
+            return replacement
+
+        return self._FRACTION_CANDIDATE_PATTERN.sub(replace, text)
+
+    @classmethod
+    def _date_components(
+        cls, token: str, date_order: str | None
+    ) -> tuple[int, int, int] | None:
+        """Parse a valid supported Gregorian date under explicit input order."""
+        match = cls._DATE_CANDIDATE_PATTERN.fullmatch(token)
+        if match is None or match.group("suffix") or date_order is None:
+            return None
+        fields = [
+            "".join(str(unicodedata.decimal(char)) for char in match.group(name))
+            for name in ("first", "second", "third")
+        ]
+        first, second, third = fields
+        if date_order == "YMD":
+            if len(first) != 4:
+                return None
+            year, month, day = int(first), int(second), int(third)
+        else:
+            if len(third) != 4 or len(first) > 2 or len(second) > 2:
+                return None
+            year = int(third)
+            month, day = (
+                (int(first), int(second))
+                if date_order == "MDY"
+                else (int(second), int(first))
+            )
+        if not 1000 <= year <= 2099:
+            return None
+        try:
+            date(year, month, day)
+        except ValueError:
+            return None
+        return year, month, day
+
+    def _replace_dates(self, text: str) -> str:
+        """Read valid dates using configured input order and French grammar."""
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            components = self._date_components(token, self.date_order)
+            if components is None:
+                rule = (
+                    "date_order_required"
+                    if self.date_order is None
+                    else "invalid_gregorian_date"
+                )
+                reason = (
+                    "Preserved the date because input order is unspecified."
+                    if self.date_order is None
+                    else "Preserved an invalid, unsupported, or suffixed date."
+                )
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "french_digits_to_words",
+                    rule,
+                    token,
+                    None,
+                    None,
+                    reason,
+                )
+                return token
+            year, month, day = components
+            day_words = "premier" if day == 1 else _cardinal(day)
+            replacement = (
+                f"le {day_words} {self._MONTH_NAMES[month - 1]} {_cardinal(year)}"
+            )
+            record_event(
+                "numeric_expression_normalized",
+                "french_digits_to_words",
+                "gregorian_date",
+                token,
+                replacement,
+                None,
+                f"Parsed a valid Gregorian date using configured {self.date_order} order.",
+            )
+            return replacement
+
+        return self._DATE_CANDIDATE_PATTERN.sub(replace, text)
+
+    @staticmethod
+    def _is_supported_time(token: str, time_mode: str) -> bool:
+        match = FrenchDigitsToWordsNumberNormalizer._TIME_CANDIDATE_PATTERN.fullmatch(
+            token
+        )
+        if match is None or match.group("seconds") or match.group("suffix"):
+            return False
+        hour_text, minute_text = match.group("hour"), match.group("minute")
+        if len(hour_text) > 2 or len(minute_text) != 2:
+            return False
+        hour = int("".join(str(unicodedata.decimal(char)) for char in hour_text))
+        minute = int("".join(str(unicodedata.decimal(char)) for char in minute_text))
+        return time_mode in {"12_hour", "24_hour"} and hour <= 23 and minute <= 59
+
+    def _replace_times(self, text: str) -> str:
+        """Read supported French 12-hour and 24-hour clock times."""
+        date_spans = [
+            match.span() for match in self._DATE_CANDIDATE_PATTERN.finditer(text)
+        ]
+        time_ranges = list(self._TIME_RANGE_CANDIDATE_PATTERN.finditer(text))
+
+        def contained(match: regex.Match[str], spans) -> bool:
+            return any(
+                start <= match.start() and match.end() <= end for start, end in spans
+            )
+
+        for match in time_ranges:
+            if not contained(match, date_spans):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "french_digits_to_words",
+                    "time_range_unsupported",
+                    match.group(),
+                    None,
+                    None,
+                    "Clock-time ranges are not in the supported time-reading subset.",
+                )
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if contained(match, date_spans) or contained(
+                match, [item.span() for item in time_ranges]
+            ):
+                return token
+            if self.time_mode == "preserve":
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "french_digits_to_words",
+                    "time_mode_required",
+                    token,
+                    None,
+                    None,
+                    "Preserved the clock time because time reading is disabled.",
+                )
+                return token
+            if match.group("seconds") or match.group("suffix"):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "french_digits_to_words",
+                    "time_seconds_zone_or_period_unsupported",
+                    token,
+                    None,
+                    None,
+                    "Seconds, time zones, and AM/PM or day-part suffixes are unsupported.",
+                )
+                return token
+            hour_text, minute_text = match.group("hour"), match.group("minute")
+            if len(hour_text) > 2 or len(minute_text) != 2:
+                record_event(
+                    "invalid_numeric_expression_preserved",
+                    "french_digits_to_words",
+                    "invalid_clock_time_width",
+                    token,
+                    None,
+                    None,
+                    "Clock times require a one- or two-digit hour and two-digit minute.",
+                )
+                return token
+            hour = int("".join(str(unicodedata.decimal(char)) for char in hour_text))
+            minute = int(
+                "".join(str(unicodedata.decimal(char)) for char in minute_text)
+            )
+            if hour > 23 or minute > 59:
+                record_event(
+                    "invalid_numeric_expression_preserved",
+                    "french_digits_to_words",
+                    "invalid_clock_time",
+                    token,
+                    None,
+                    None,
+                    "French clock times require hours 00–23 and minutes 00–59.",
+                )
+                return token
+
+            if self.time_mode == "24_hour":
+                if hour == 0:
+                    replacement = (
+                        "minuit" if minute == 0 else f"minuit {_cardinal(minute)}"
+                    )
+                elif hour == 12 and minute == 0:
+                    replacement = "midi"
+                else:
+                    hour_word = _cardinal(hour)
+                    hour_unit = "heure" if hour == 1 else "heures"
+                    replacement = f"{hour_word} {hour_unit}"
+                    if minute:
+                        replacement += f" {_cardinal(minute)}"
+            else:
+                if hour == 0 and minute == 0:
+                    replacement = "minuit"
+                elif hour == 12 and minute == 0:
+                    replacement = "midi"
+                elif hour == 0 and minute in {15, 30, 45}:
+                    replacement = {
+                        15: "minuit et quart",
+                        30: "minuit et demi",
+                        45: "une heure moins le quart",
+                    }[minute]
+                elif hour == 12 and minute in {15, 30, 45}:
+                    replacement = {
+                        15: "midi et quart",
+                        30: "midi et demi",
+                        45: "une heure moins le quart",
+                    }[minute]
+                else:
+                    spoken_hour = hour % 12 or 12
+                    next_hour = spoken_hour % 12 + 1
+                    hour_word = "une" if spoken_hour == 1 else _cardinal(spoken_hour)
+                    current = "midi" if spoken_hour == 12 else f"{hour_word} heure"
+                    if spoken_hour != 12:
+                        current += "s" if spoken_hour != 1 else ""
+                    following = (
+                        "midi"
+                        if next_hour == 12
+                        else (
+                            "une heure"
+                            if next_hour == 1
+                            else f"{_cardinal(next_hour)} heures"
+                        )
+                    )
+                    if hour == 23 and minute > 30:
+                        following = "minuit"
+                    if minute == 0:
+                        replacement = current
+                    elif minute == 15:
+                        replacement = f"{current} et quart"
+                    elif minute == 30:
+                        replacement = (
+                            f"{current} et demie"
+                            if spoken_hour != 12
+                            else "midi et demi"
+                        )
+                    elif minute == 45:
+                        replacement = f"{following} moins le quart"
+                    elif minute < 30:
+                        minute_word = "une minute" if minute == 1 else _cardinal(minute)
+                        replacement = f"{current} {minute_word}"
+                    else:
+                        minutes_to = 60 - minute
+                        minute_word = (
+                            "une minute" if minutes_to == 1 else _cardinal(minutes_to)
+                        )
+                        replacement = f"{following} moins {minute_word}"
+            record_event(
+                "numeric_expression_normalized",
+                "french_digits_to_words",
+                "clock_time",
+                token,
+                replacement,
+                None,
+                f"Read a supported French clock time using {self.time_mode} mode.",
+            )
+            return replacement
+
+        return self._TIME_CANDIDATE_PATTERN.sub(replace, text)
+
+    @staticmethod
+    def _is_supported_range(token: str, range_mode: str) -> bool:
+        """Check complete French range syntax and endpoint limits."""
+        match = FrenchDigitsToWordsNumberNormalizer._RANGE_CANDIDATE_PATTERN.fullmatch(
+            token
+        )
+        if (
+            match is None
+            or match.group("unit")
+            or match.group("suffix")
+            or range_mode != "to"
+        ):
+            return False
+        for endpoint in (match.group("left"), match.group("right")):
+            normalized = "".join(
+                (
+                    str(unicodedata.decimal(char))
+                    if unicodedata.category(char) == "Nd"
+                    else char
+                )
+                for char in endpoint
+            )
+            integer, _, fraction = normalized.lstrip("+−-").partition(",")
+            integer = re.sub(r"[ \u00a0\u202f]", "", integer)
+            if len(fraction) > 18 or int(integer) > _MAX_CARDINAL_VALUE:
+                return False
+        return True
+
+    @staticmethod
+    def _is_supported_fraction(token: str, fraction_mode: str) -> bool:
+        match = (
+            FrenchDigitsToWordsNumberNormalizer._FRACTION_CANDIDATE_PATTERN.fullmatch(
+                token
+            )
+        )
+        return (
+            fraction_mode == "common"
+            and match is not None
+            and FrenchDigitsToWordsNumberNormalizer._fraction_values(match) is not None
+        )
+
+    @staticmethod
+    def _is_supported_measurement(token: str, measurement_mode: str) -> bool:
+        return (
+            FrenchDigitsToWordsNumberNormalizer._measurement_components(
+                token, measurement_mode
+            )
+            is not None
+        )
+
+    def _replace_ranges(self, text: str) -> str:
+        """Read supported ranges with French ``de ... à ...`` composition."""
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if not self._is_supported_range(token, self.range_mode):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "french_digits_to_words",
+                    "range_preserved",
+                    token,
+                    None,
+                    None,
+                    "The range is disabled, out of range, or has an unsupported unit.",
+                )
+                return token
+
+            left = self._render_range_endpoint(match.group("left"))
+            right = self._render_range_endpoint(match.group("right"))
+            replacement = f"de {left} à {right}"
+            record_event(
+                "numeric_expression_normalized",
+                "french_digits_to_words",
+                "numeric_range",
+                token,
+                replacement,
+                None,
+                "Read a supported French numeric range.",
+            )
+            return replacement
+
+        return self._RANGE_CANDIDATE_PATTERN.sub(replace, text)
+
+    @staticmethod
+    def _render_range_endpoint(endpoint: str) -> str:
+        """Use the existing French number pipeline for one validated endpoint."""
+        normalizer = FrenchDigitsToWordsNumberNormalizer(range_mode="preserve")
+        return normalizer(endpoint)
 
     @staticmethod
     def _replace_ordinal_expressions(text: str) -> str:
@@ -982,12 +1649,36 @@ class FrenchDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         return f"moins {words}" if negative else words
 
     @staticmethod
-    def protect_unsupported_numbers(text: str) -> tuple[str, list[str]]:
+    def protect_unsupported_numbers(
+        text: str,
+        *,
+        range_mode: str = "preserve",
+        date_order: str | None = None,
+        fraction_mode: str = "preserve",
+        measurement_mode: str = "preserve",
+        time_mode: str = "preserve",
+    ) -> tuple[str, list[str]]:
         """Protect unsupported forms while allowing supported French literals."""
         return BaseNumberNormalizer.protect_unsupported_numbers(
             text,
             supported_pattern=lambda token: (
-                FrenchDigitsToWordsNumberNormalizer._is_supported_scientific_percentage(
+                FrenchDigitsToWordsNumberNormalizer._is_supported_range(
+                    token, range_mode
+                )
+                or FrenchDigitsToWordsNumberNormalizer._date_components(
+                    token, date_order
+                )
+                is not None
+                or FrenchDigitsToWordsNumberNormalizer._is_supported_fraction(
+                    token, fraction_mode
+                )
+                or FrenchDigitsToWordsNumberNormalizer._is_supported_measurement(
+                    token, measurement_mode
+                )
+                or FrenchDigitsToWordsNumberNormalizer._is_supported_time(
+                    token, time_mode
+                )
+                or FrenchDigitsToWordsNumberNormalizer._is_supported_scientific_percentage(
                     token
                 )
                 or FrenchDigitsToWordsNumberNormalizer._scaled_euro_components(token)
@@ -1020,13 +1711,27 @@ class FrenchDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
                 rf"{FrenchDigitsToWordsNumberNormalizer._FRANC_CANDIDATE_PATTERN.pattern}|"
                 rf"{_FRENCH_SCALED_EURO_CANDIDATE_PATTERN.pattern}|"
                 rf"{_FRENCH_CURRENCY_ARITHMETIC_PATTERN.pattern}|"
-                rf"{_FRENCH_CURRENCY_SCIENTIFIC_PERCENT_CANDIDATE_PATTERN.pattern})",
+                rf"{_FRENCH_CURRENCY_SCIENTIFIC_PERCENT_CANDIDATE_PATTERN.pattern}|"
+                rf"{FrenchDigitsToWordsNumberNormalizer._RANGE_CANDIDATE_PATTERN.pattern}|"
+                rf"{FrenchDigitsToWordsNumberNormalizer._DATE_CANDIDATE_PATTERN.pattern}|"
+                rf"{FrenchDigitsToWordsNumberNormalizer._TIME_CANDIDATE_PATTERN.pattern}|"
+                rf"{FrenchDigitsToWordsNumberNormalizer._TIME_RANGE_CANDIDATE_PATTERN.pattern}|"
+                rf"{FrenchDigitsToWordsNumberNormalizer._FRACTION_CANDIDATE_PATTERN.pattern}|"
+                rf"{FrenchDigitsToWordsNumberNormalizer._MEASUREMENT_CANDIDATE_PATTERN.pattern}|"
+                rf"{FrenchDigitsToWordsNumberNormalizer._MIXED_FRACTION_CANDIDATE_PATTERN.pattern})",
                 flags=FrenchDigitsToWordsNumberNormalizer._CAD_CANDIDATE_PATTERN.flags
                 | FrenchDigitsToWordsNumberNormalizer._CHF_CANDIDATE_PATTERN.flags
                 | FrenchDigitsToWordsNumberNormalizer._FRANC_CANDIDATE_PATTERN.flags
                 | _FRENCH_SCALED_EURO_CANDIDATE_PATTERN.flags
                 | _FRENCH_CURRENCY_ARITHMETIC_PATTERN.flags
-                | _FRENCH_CURRENCY_SCIENTIFIC_PERCENT_CANDIDATE_PATTERN.flags,
+                | _FRENCH_CURRENCY_SCIENTIFIC_PERCENT_CANDIDATE_PATTERN.flags
+                | FrenchDigitsToWordsNumberNormalizer._RANGE_CANDIDATE_PATTERN.flags
+                | FrenchDigitsToWordsNumberNormalizer._DATE_CANDIDATE_PATTERN.flags
+                | FrenchDigitsToWordsNumberNormalizer._TIME_CANDIDATE_PATTERN.flags
+                | FrenchDigitsToWordsNumberNormalizer._TIME_RANGE_CANDIDATE_PATTERN.flags
+                | FrenchDigitsToWordsNumberNormalizer._FRACTION_CANDIDATE_PATTERN.flags
+                | FrenchDigitsToWordsNumberNormalizer._MEASUREMENT_CANDIDATE_PATTERN.flags
+                | FrenchDigitsToWordsNumberNormalizer._MIXED_FRACTION_CANDIDATE_PATTERN.flags,
             ),
         )
 

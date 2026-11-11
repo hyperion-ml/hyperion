@@ -14,6 +14,7 @@ from .base_number_normalizer import (
     DigitsToWordsNumberNormalizer,
     WordToDigitsNumberNormalizer,
 )
+from .normalization_diagnostics import record_event
 
 _LAO_UNITS = {
     0: "ສູນ",
@@ -82,6 +83,14 @@ class LaoDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         rf"(?P<suffix_amount>{_GROUPED_INTEGER})\s*(?:ກີບ|(?i:LAK)))"
         r"(?![\p{L}\p{M}\p{N}%％]|[.,]\p{Nd})"
     )
+    _LAK_DECIMAL_AMOUNT = regex.compile(
+        rf"(?<![\p{{L}}\p{{M}}\p{{N}}.,:/+\-−])"
+        rf"(?P<sign>[+\-−]?)\s*(?:(?P<prefix_currency>(?i:LAK)|₭)\s*"
+        rf"(?P<prefix_integer>{_GROUPED_INTEGER}),(?P<prefix_fraction>\p{{Nd}}+)|"
+        rf"(?P<suffix_integer>{_GROUPED_INTEGER}),(?P<suffix_fraction>\p{{Nd}}+)\s*"
+        rf"(?P<suffix_currency>ກີບ|(?i:LAK)))"
+        r"(?![\p{L}\p{M}\p{N}%％]|[.,]\p{Nd})"
+    )
     _UNSUPPORTED_LAK_DECIMAL = regex.compile(
         rf"(?<![\p{{L}}\p{{M}}\p{{N}}.,:/+\-−])"
         rf"(?:LAK\s*[+\-−]?\s*{_GROUPED_INTEGER},\p{{Nd}}+|"
@@ -109,6 +118,7 @@ class LaoDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         text = BaseNumberNormalizer._replace_scientific_expressions(
             text, self._replace_scientific
         )
+        text = self._LAK_DECIMAL_AMOUNT.sub(self._replace_lak_decimal_amount, text)
         text = self._LAK_AMOUNT.sub(self._replace_lak_amount, text)
         text = self._PERCENT.sub(self._replace_percent, text)
         text = self._DECIMAL.sub(self._replace_decimal, text)
@@ -166,6 +176,20 @@ class LaoDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         if scientific is not None:
             _, integer_digits, _, _, _ = scientific
             return not (len(integer_digits) > 1 and integer_digits.startswith("0"))
+        lak_decimal_match = self._LAK_DECIMAL_AMOUNT.fullmatch(token)
+        if lak_decimal_match is not None:
+            integer_raw = lak_decimal_match.group(
+                "prefix_integer"
+            ) or lak_decimal_match.group("suffix_integer")
+            fraction_raw = lak_decimal_match.group(
+                "prefix_fraction"
+            ) or lak_decimal_match.group("suffix_fraction")
+            value = self._parse_integer(integer_raw)
+            return (
+                value is not None
+                and value <= self.max_value
+                and len(self._digits_to_ascii(fraction_raw)) <= 18
+            )
         lak_match = self._LAK_AMOUNT.fullmatch(token)
         if lak_match is not None:
             value = self._parse_integer(
@@ -266,6 +290,24 @@ class LaoDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         if value is None or value > self.max_value:
             return match.group()
         words = f"{self._spell(value)}ກີບ"
+        sign = match.group("sign")
+        if sign in {"-", "−"}:
+            return f"ລົບ{words}"
+        return f"ບວກ{words}" if sign == "+" else words
+
+    def _replace_lak_decimal_amount(self, match: regex.Match[str]) -> str:
+        """Render a kip decimal using Lao decimal wording, not obsolete att."""
+        integer_raw = match.group("prefix_integer") or match.group("suffix_integer")
+        fraction_raw = match.group("prefix_fraction") or match.group("suffix_fraction")
+        integer = self._parse_integer(integer_raw)
+        fraction = self._digits_to_ascii(fraction_raw)
+        if integer is None or integer > self.max_value or len(fraction) > 18:
+            return match.group()
+        words = f"{self._spell(integer)}ກີບຈຸດ"
+        if "0" in fraction:
+            words += "".join(self._units[int(digit)] for digit in fraction)
+        else:
+            words += self._spell(int(fraction))
         sign = match.group("sign")
         if sign in {"-", "−"}:
             return f"ລົບ{words}"
@@ -832,4 +874,92 @@ class LaoWordToDigitsNumberNormalizer(WordToDigitsNumberNormalizer):
 
         for start, end, value in reversed(replacements):
             text = text[:start] + value + text[end:]
+        return text
+
+    def canonicalize_number_words(self, text: str) -> str:
+        """Canonicalize parsed Lao number spans with the paired renderer.
+
+        Args:
+            text: Lao text containing number words.
+
+        Returns:
+            Text with supported Lao cardinal expressions rendered canonically.
+        """
+        renderer = self.digits_to_words_normalizer_class()
+        replacements = []
+        position = 0
+        while position < len(text):
+            if position:
+                previous_category = unicodedata.category(text[position - 1])
+                if previous_category[0] in {"L", "M", "N"} and not self._is_lao_letter(
+                    text[position - 1]
+                ):
+                    parsed = self._read_number(text, position)
+                    if parsed is not None:
+                        position = parsed[1]
+                    elif self._match(text, position, self._numeric_tokens) is not None:
+                        position = self._skip_number_run(text, position)
+                    else:
+                        position += 1
+                    continue
+            parsed = self._read_number(text, position)
+            if parsed is None:
+                token = self._match(text, position, self._numeric_tokens)
+                if token is not None:
+                    position = self._skip_number_run(text, position)
+                else:
+                    position += 1
+                continue
+            value, end = parsed
+            if end <= position:
+                raise ValueError("Lao number parser returned an invalid span")
+            if self._has_adjacent_number_before(text, position):
+                position = end
+                continue
+            if self._has_unsupported_context(text, position, end):
+                unsupported_end = self._unsupported_pair_end(text, end)
+                unsupported_end = max(
+                    unsupported_end,
+                    self._unsupported_suffix_expression_end(text, end),
+                )
+                record_event(
+                    "ambiguous_expression_preserved",
+                    "lao_word_canonicalization",
+                    "unsupported_number_context",
+                    (
+                        text[position:unsupported_end]
+                        if unsupported_end > end
+                        else text[position:end]
+                    ),
+                    reason="Preserved Lao number words in an unsupported numeric context.",
+                )
+                position = unsupported_end if unsupported_end > end else end
+                continue
+            if not self._safe_right_boundary(text, end):
+                if self._match(text, end, self._numeric_tokens) is not None:
+                    position = self._skip_number_run(text, end)
+                else:
+                    position += 1
+                continue
+            if value < 0 or value > self.max_value:
+                position = end
+                continue
+            canonical = renderer(str(value))
+            if regex.search(r"\p{Nd}", canonical):
+                position = end
+                continue
+            source = text[position:end]
+            replacements.append((position, end, canonical))
+            record_event(
+                "numeric_expression_normalized",
+                "lao_word_canonicalization",
+                "number_word_canonicalization",
+                source,
+                canonical,
+                reason="Canonicalized a parsed Lao cardinal with its paired renderer.",
+            )
+            position = end
+
+        for start, end, canonical in reversed(replacements):
+            text = text[:start] + canonical + text[end:]
         return text

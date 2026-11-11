@@ -269,6 +269,7 @@ class BengaliDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     """
 
     max_value = 999_999_999_999
+    _SCIENTIFIC_PERCENT_PATTERN = BaseNumberNormalizer._SCIENTIFIC_PERCENT_PATTERN
     _small = _BENGALI_SMALL
     _scales = ((10_000_000, "কোটি"), (100_000, "লাখ"), (1_000, "হাজার"))
     _digits = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
@@ -358,6 +359,7 @@ class BengaliDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
                 | self._ARITHMETIC_CANDIDATE_PATTERN.flags,
             ),
         )
+        text = self._replace_scientific_percentages(text)
         text = BaseNumberNormalizer._replace_scientific_expressions(
             text, self._replace_scientific
         )
@@ -379,10 +381,24 @@ class BengaliDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
 
     def _is_supported_numeric_expression(self, token: str) -> bool:
         """Check the complete supported decimal, percent, or currency token."""
+        scientific_percent = self._SCIENTIFIC_PERCENT_PATTERN.fullmatch(token)
+        if scientific_percent is not None:
+            return self._is_supported_numeric_expression(
+                scientific_percent.group("number")
+            )
         return (
             self._scientific_components(token) is not None
             or self._is_supported_decimal_percent(token)
             or self._is_supported_currency_amount(token)
+        )
+
+    def _replace_scientific_percentages(self, text: str) -> str:
+        """Append Bengali ``শতাংশ`` to supported scientific readings."""
+        return BaseNumberNormalizer._replace_scientific_percent_expressions(
+            text,
+            self._is_supported_numeric_expression,
+            self._render_scientific_token,
+            " শতাংশ",
         )
 
     @classmethod
@@ -395,9 +411,14 @@ class BengaliDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     @classmethod
     def _replace_scientific(cls, match: regex.Match[str]) -> str:
         """Render a Bengali scientific-notation expression."""
-        parts = cls._scientific_components(match.group())
+        return cls._render_scientific_token(match.group())
+
+    @classmethod
+    def _render_scientific_token(cls, token: str) -> str:
+        """Render a Bengali scientific literal without evaluating its power."""
+        parts = cls._scientific_components(token)
         if parts is None:
-            return match.group()
+            return token
         sign, integer, fraction, exponent_sign, exponent = parts
         mantissa = integer + ("." + fraction if fraction else "")
         words = BaseNumberNormalizer._replace_decimal_percent_expressions(

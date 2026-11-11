@@ -1,4 +1,14 @@
-"""Gujarati cardinal integer normalization."""
+"""Gujarati cardinal and numeric-expression normalization.
+
+The digits-to-words renderer supports cardinals through 999,999,999,999,
+period decimals, signed values, percentages, scientific notation, and
+explicitly identified INR, PKR, and USD amounts. INR, PKR, and USD accept up
+to two fractional digits and use their respective paise or cent terms; currency
+is never inferred from Gujarati. The configured cardinal limit is broader
+than the independently sourced examples and is not validated at every
+composition boundary. Sources and precise limitations are documented in
+``docs/text_norm_language_support.rst`` under Gujarati.
+"""
 
 import re
 

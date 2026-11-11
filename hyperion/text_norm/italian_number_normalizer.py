@@ -22,9 +22,22 @@ https://docs.italia.it/italia/designers-italia/writing-toolkit/it/bozza/suggerim
 https://www.cambridge.org/core/books/abs/using-italian/numerals-and-telephone-conventions/95198162C99D16353A769E90758A5202
 https://www.bk.admin.ch/dam/bk/it/dokumente/sprachdienste/Sprachdienst_it/sprachdienst_it/istruzioni_dellacancelleriafederaleperlaredazionedeitestiufficia.pdf.download.pdf/Istruzioni%20CaF%20per%20la%20redazione%20di%20testi%20ufficiali.pdf
 https://www.borsaitaliana.it/notizie/sotto-la-lente/francosvizzero.htm
+The range mode uses the documented Italian ``da ... a ...`` construction;
+https://cweb.middlebury.edu/italian%20resources/progetto/grammar/topics/numeri_cardinali.htm
+uses examples such as ``da 1 a 30``.
+
+Clock readings support the common 12-hour forms and 24-hour schedule forms,
+including ``tre e un quarto``, ``quattro meno un quarto``, and ``quattordici
+e trenta``. Only the time phrase is emitted so surrounding sentence grammar
+can remain intact. The Open University documents ``e mezzo/mezza`` and ``un quarto``;
+Treccani notes that everyday Italian counts hours from 1 to 24, with a
+separate 1-to-12 pattern also common:
+https://www.open.edu/openlearn/mod/oucontent/view.php?id=112505&section=_unit2.6
+https://www.treccani.it/vocabolario/ora/
 """
 
 import re
+import unicodedata
 
 import regex
 
@@ -34,6 +47,7 @@ from .base_number_normalizer import (
     WordToDigitsNumberNormalizer,
     WordTokenToDigitsNumberNormalizer,
 )
+from .normalization_diagnostics import record_event
 
 _ITALIAN_UNITS = (
     "zero",
@@ -70,15 +84,55 @@ _ITALIAN_TENS = {
 
 
 class ItalianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
-    """Spell Italian cardinals and supported number and currency expressions.
+    """Spell Italian cardinals, ranges, and supported numeric expressions.
 
     Attributes:
         max_value: Largest supported cardinal integer.
+
+    ``range_mode="to"`` uses the sourced ``da ... a ...`` construction,
+    attested in examples such as ``da 1 a 30``:
+    https://cweb.middlebury.edu/italian%20resources/progetto/grammar/topics/numeri_cardinali.htm.
     """
 
     max_value = 999_999_999_999
+    _implemented_structured_modes = frozenset({"range_mode", "time_mode"})
     _units = _ITALIAN_UNITS
     _tens = _ITALIAN_TENS
+    _RANGE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/])"
+        r"(?P<left>[+\-−]?\p{Nd}+(?:[. \u00a0\u202f]\p{Nd}{3})*(?:,\p{Nd}+)?)"
+        r"[ \t]*(?P<separator>[-‐‑‒–—―])[ \t]*"
+        r"(?P<right>[+\-−]?\p{Nd}+(?:[. \u00a0\u202f]\p{Nd}{3})*(?:,\p{Nd}+)?)"
+        r"(?P<unit>[ \t]*(?:%|‰|°[cCfF]|mg|kg|km|m))?"
+        r"(?P<suffix>[\p{L}\p{M}\p{N}_-]+)?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,:/+\-−]\p{Nd}|[ \u00a0\u202f]\p{Nd}{3})",
+        flags=regex.IGNORECASE,
+    )
+    _TIME_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"(?P<hour>\p{Nd}+)(?P<separator>[:.])(?P<minute>\p{Nd}+)"
+        r"(?P<seconds>:\p{Nd}+(?::\p{Nd}+)*)?"
+        r"(?P<suffix>(?:[ \t]+(?:Z|UTC|GMT|[+\-]\p{Nd}{2}:?\p{Nd}{2}|"
+        r"[A-Za-z]{2,5}|[A-Za-z_]+/[A-Za-z_]+|a\.?m\.?|p\.?m\.?|"
+        r"di mattina|del mattino|del pomeriggio|di sera|di notte)|"
+        r"Z|UTC|GMT|[+\-]\p{Nd}{2}:?\p{Nd}{2}|[-/]?[\p{L}\p{M}\p{N}_]+))?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
+        flags=regex.IGNORECASE,
+    )
+    _TIME_RANGE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"\p{Nd}+[:.]\p{Nd}+[ \t]*[-‐‑‒–—―][ \t]*\p{Nd}+[:.]\p{Nd}+"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+    )
+    _DATE_TIME_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"(?:\p{Nd}{4}-\p{Nd}{1,2}-\p{Nd}{1,2}|"
+        r"\p{Nd}{1,2}[./-]\p{Nd}{1,2}[./-]\p{Nd}{4})"
+        r"(?:[ T]+\p{Nd}{1,2}[:.]\p{Nd}{2}(?::\p{Nd}{2})?"
+        r"(?:[ \t]*(?:Z|UTC|GMT|[+\-]\p{Nd}{2}:?\p{Nd}{2}))?)?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
+        flags=regex.IGNORECASE,
+    )
     _SCIENTIFIC_NUMBER = (
         r"(?:\p{Nd}+(?:,\p{Nd}+)?|,\p{Nd}+)"
         r"(?:[eE][+\-−]?\p{Nd}+|\s*[xX×*·⋅]\s*10"
@@ -147,7 +201,24 @@ class ItalianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             text, r"EUR|€|CHF", scale_pattern=r"milione|milioni|miliardo|miliardi"
         )
         text = self._replace_scaled_currency_amounts(text)
-        text, protected = self.protect_unsupported_numbers(text)
+        text = self._replace_times(text)
+        text = self._replace_ranges(text)
+        text, protected = self.protect_unsupported_numbers(
+            text,
+            time_mode=self.time_mode,
+            additional_pattern=regex.compile(
+                rf"(?:{self._RANGE_CANDIDATE_PATTERN.pattern}|"
+                rf"{self._TIME_CANDIDATE_PATTERN.pattern}|"
+                rf"{self._TIME_RANGE_CANDIDATE_PATTERN.pattern}|"
+                rf"{self._DATE_TIME_CANDIDATE_PATTERN.pattern})",
+                flags=(
+                    self._RANGE_CANDIDATE_PATTERN.flags
+                    | self._TIME_CANDIDATE_PATTERN.flags
+                    | self._TIME_RANGE_CANDIDATE_PATTERN.flags
+                    | self._DATE_TIME_CANDIDATE_PATTERN.flags
+                ),
+            ),
+        )
         protected = BaseNumberNormalizer.merge_protected_numbers(
             arithmetic_protected, protected
         )
@@ -180,6 +251,66 @@ class ItalianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             ambiguous_single_grouping_separator=False,
         )
         return self.restore_protected_numbers(text, protected)
+
+    @classmethod
+    def _is_supported_range(cls, token: str) -> bool:
+        """Validate full Italian range endpoints under comma-decimal rules."""
+        match = cls._RANGE_CANDIDATE_PATTERN.fullmatch(token)
+        if match is None or match.group("unit") or match.group("suffix"):
+            return False
+        return all(
+            BaseNumberNormalizer._is_supported_decimal_percent_expression(
+                endpoint,
+                max_value=cls.max_value,
+                decimal_separators=(",",),
+                grouping_separators=(".", " ", "\u00a0", "\u202f"),
+                ambiguous_three_digit_fraction=False,
+                ambiguous_single_grouping_separator=False,
+                allow_positive_sign=True,
+            )
+            for endpoint in (match.group("left"), match.group("right"))
+        )
+
+    def _replace_ranges(self, text: str) -> str:
+        """Read supported ranges with Italian ``da ... a ...`` wording."""
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if self.range_mode != "to" or not self._is_supported_range(token):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "italian_digits_to_words",
+                    "range_preserved",
+                    token,
+                    reason=(
+                        "The range is disabled, malformed, out of range, or "
+                        "contains an unsupported unit."
+                    ),
+                )
+                return token
+            left = self(match.group("left"))
+            right = self(match.group("right"))
+            if regex.search(r"\p{Nd}", left) or regex.search(r"\p{Nd}", right):
+                record_event(
+                    "ambiguous_expression_preserved",
+                    "italian_digits_to_words",
+                    "ambiguous_range_endpoint",
+                    token,
+                    reason="At least one endpoint could not be verbalized completely.",
+                )
+                return token
+            replacement = f"da {left} a {right}"
+            record_event(
+                "numeric_expression_normalized",
+                "italian_digits_to_words",
+                "numeric_range",
+                token,
+                replacement,
+                reason="Read a supported Italian numeric range.",
+            )
+            return replacement
+
+        return self._RANGE_CANDIDATE_PATTERN.sub(replace, text)
 
     @classmethod
     def _scaled_currency_components(
@@ -437,10 +568,199 @@ class ItalianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         return self._spell(value) if value <= self.max_value else match.group()
 
     @staticmethod
-    def protect_unsupported_numbers(text: str) -> tuple[str, list[str]]:
+    def _is_supported_time(token: str, time_mode: str) -> bool:
+        match = ItalianDigitsToWordsNumberNormalizer._TIME_CANDIDATE_PATTERN.fullmatch(
+            token
+        )
+        if match is None or match.group("seconds") or match.group("suffix"):
+            return False
+        hour_text, minute_text = match.group("hour"), match.group("minute")
+        if len(hour_text) > 2 or len(minute_text) != 2:
+            return False
+        hour = int("".join(str(unicodedata.decimal(char)) for char in hour_text))
+        minute = int("".join(str(unicodedata.decimal(char)) for char in minute_text))
+        return time_mode in {"12_hour", "24_hour"} and hour <= 23 and minute <= 59
+
+    def _replace_times(self, text: str) -> str:
+        """Read supported Italian clock times using the selected clock style."""
+        date_time_spans = [
+            match.span() for match in self._DATE_TIME_CANDIDATE_PATTERN.finditer(text)
+        ]
+        time_ranges = list(self._TIME_RANGE_CANDIDATE_PATTERN.finditer(text))
+
+        def contained(match: regex.Match[str], spans) -> bool:
+            return any(
+                start <= match.start() and match.end() <= end for start, end in spans
+            )
+
+        for match in time_ranges:
+            if not contained(match, date_time_spans):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "italian_digits_to_words",
+                    "time_range_unsupported",
+                    match.group(),
+                    reason="Clock-time ranges are not in the supported time-reading subset.",
+                )
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if contained(match, date_time_spans) or contained(
+                match, [item.span() for item in time_ranges]
+            ):
+                return token
+            if self.time_mode == "preserve":
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "italian_digits_to_words",
+                    "time_mode_required",
+                    token,
+                    reason="Preserved the clock time because time reading is disabled.",
+                )
+                return token
+            if match.group("seconds") or match.group("suffix"):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "italian_digits_to_words",
+                    "time_seconds_zone_or_period_unsupported",
+                    token,
+                    reason=(
+                        "Seconds, time zones, AM/PM, and day-part suffixes are "
+                        "outside the supported Italian time subset."
+                    ),
+                )
+                return token
+
+            def as_int(value: str) -> int:
+                return int("".join(str(unicodedata.decimal(char)) for char in value))
+
+            hour_text, minute_text = match.group("hour"), match.group("minute")
+            if len(hour_text) > 2 or len(minute_text) != 2:
+                record_event(
+                    "invalid_numeric_expression_preserved",
+                    "italian_digits_to_words",
+                    "invalid_clock_time_width",
+                    token,
+                    reason="Clock times require a one- or two-digit hour and two-digit minute.",
+                )
+                return token
+            hour, minute = as_int(hour_text), as_int(minute_text)
+            if hour > 23 or minute > 59:
+                record_event(
+                    "invalid_numeric_expression_preserved",
+                    "italian_digits_to_words",
+                    "invalid_clock_time",
+                    token,
+                    reason="Italian clock times require hours 00–23 and minutes 00–59.",
+                )
+                return token
+
+            def hour_phrase(value: int) -> str:
+                if value == 0:
+                    return "mezzanotte"
+                if value == 12:
+                    return "mezzogiorno"
+                return "una" if value == 1 else self._spell(value)
+
+            def announce(phrase: str) -> str:
+                return phrase
+
+            if self.time_mode == "24_hour":
+                current = hour_phrase(hour)
+                if minute == 0:
+                    replacement = announce(current)
+                else:
+                    minute_words = "un minuto" if minute == 1 else self._spell(minute)
+                    replacement = f"{announce(current)} e {minute_words}"
+            else:
+                if hour in {0, 12}:
+                    current = hour_phrase(hour)
+                    if minute == 0:
+                        replacement = announce(current)
+                    elif minute == 15:
+                        replacement = f"{announce(current)} e un quarto"
+                    elif minute == 30:
+                        replacement = f"{announce(current)} e mezza"
+                    elif minute < 30:
+                        minute_words = (
+                            "un minuto" if minute == 1 else self._spell(minute)
+                        )
+                        replacement = f"{announce(current)} e {minute_words}"
+                    else:
+                        following = "l'una"
+                        minutes_to = 60 - minute
+                        minute_words = (
+                            "un minuto" if minutes_to == 1 else self._spell(minutes_to)
+                        )
+                        replacement = f"{announce(following)} meno {minute_words}"
+                else:
+                    spoken_hour = hour % 12 or 12
+                    current = hour_phrase(spoken_hour)
+                    if minute == 0:
+                        replacement = announce(current)
+                    elif minute == 15:
+                        replacement = f"{announce(current)} e un quarto"
+                    elif minute == 30:
+                        replacement = f"{announce(current)} e mezza"
+                    elif minute == 45:
+                        next_hour = spoken_hour % 12 + 1
+                        if next_hour == 12:
+                            following = "mezzanotte" if hour >= 12 else "mezzogiorno"
+                        else:
+                            following = hour_phrase(next_hour)
+                        replacement = f"{announce(following)} meno un quarto"
+                    elif minute < 30:
+                        minute_words = (
+                            "un minuto" if minute == 1 else self._spell(minute)
+                        )
+                        replacement = f"{announce(current)} e {minute_words}"
+                    else:
+                        next_hour = spoken_hour % 12 + 1
+                        if next_hour == 12:
+                            following = "mezzanotte" if hour >= 12 else "mezzogiorno"
+                        else:
+                            following = hour_phrase(next_hour)
+                        minutes_to = 60 - minute
+                        minute_words = (
+                            "un minuto" if minutes_to == 1 else self._spell(minutes_to)
+                        )
+                        replacement = f"{announce(following)} meno {minute_words}"
+            record_event(
+                "numeric_expression_normalized",
+                "italian_digits_to_words",
+                "clock_time",
+                token,
+                replacement,
+                reason=f"Read a supported Italian clock time using {self.time_mode} mode.",
+            )
+            return replacement
+
+        return self._TIME_CANDIDATE_PATTERN.sub(replace, text)
+
+    @staticmethod
+    def protect_unsupported_numbers(
+        text: str,
+        additional_pattern: regex.Pattern[str] | None = None,
+        *,
+        time_mode: str = "preserve",
+    ) -> tuple[str, list[str]]:
         """Allow scaled amounts and shield unsupported expressions atomically."""
         normalizer = ItalianDigitsToWordsNumberNormalizer()
         text = normalizer._replace_scaled_currency_amounts(text)
+        protected_patterns = [
+            ItalianDigitsToWordsNumberNormalizer._SCALED_CURRENCY_CANDIDATE_PATTERN,
+            ItalianDigitsToWordsNumberNormalizer._POSITIVE_CURRENCY_CANDIDATE_PATTERN,
+            ItalianDigitsToWordsNumberNormalizer._CURRENCY_SCIENTIFIC_PERCENT_CANDIDATE_PATTERN,
+        ]
+        if additional_pattern is not None:
+            protected_patterns.append(additional_pattern)
+        combined_flags = 0
+        for pattern in protected_patterns:
+            combined_flags |= pattern.flags
+        combined_pattern = regex.compile(
+            "(?:" + "|".join(pattern.pattern for pattern in protected_patterns) + ")",
+            flags=combined_flags,
+        )
         return BaseNumberNormalizer.protect_unsupported_numbers(
             text,
             supported_pattern=lambda token: (
@@ -448,6 +768,9 @@ class ItalianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
                 is not None
                 or ItalianDigitsToWordsNumberNormalizer._is_supported_scientific_percentage(
                     token
+                )
+                or ItalianDigitsToWordsNumberNormalizer._is_supported_time(
+                    token, time_mode
                 )
                 or ItalianDigitsToWordsNumberNormalizer._is_supported_chf_amount(token)
                 or BaseNumberNormalizer._is_supported_euro_amount(
@@ -466,14 +789,7 @@ class ItalianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
                     allow_positive_sign=True,
                 )
             ),
-            additional_pattern=regex.compile(
-                rf"(?:{ItalianDigitsToWordsNumberNormalizer._SCALED_CURRENCY_CANDIDATE_PATTERN.pattern}|"
-                rf"{ItalianDigitsToWordsNumberNormalizer._POSITIVE_CURRENCY_CANDIDATE_PATTERN.pattern}|"
-                rf"{ItalianDigitsToWordsNumberNormalizer._CURRENCY_SCIENTIFIC_PERCENT_CANDIDATE_PATTERN.pattern})",
-                flags=ItalianDigitsToWordsNumberNormalizer._SCALED_CURRENCY_CANDIDATE_PATTERN.flags
-                | ItalianDigitsToWordsNumberNormalizer._POSITIVE_CURRENCY_CANDIDATE_PATTERN.flags
-                | ItalianDigitsToWordsNumberNormalizer._CURRENCY_SCIENTIFIC_PERCENT_CANDIDATE_PATTERN.flags,
-            ),
+            additional_pattern=combined_pattern,
         )
 
     def _under_hundred(self, value: int) -> str:

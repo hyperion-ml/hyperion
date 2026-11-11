@@ -714,6 +714,7 @@ class InfoTable:
                 "transcript": "string",
                 "transcript_normalized": "string",
                 "whisper_transcript": "string",
+                "protocol_group": "string",
                 "sentence_domain": "string",
                 "iarpa_arts_age": "string",
                 "voxprofile_broad_accent": "string",

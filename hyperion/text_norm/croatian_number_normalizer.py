@@ -47,6 +47,7 @@ class CroatianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     """
 
     max_value = 999_999_999_999
+    _SCIENTIFIC_PERCENT_PATTERN = BaseNumberNormalizer._SCIENTIFIC_PERCENT_PATTERN
     _ones = (
         "nula",
         "jedan",
@@ -143,6 +144,7 @@ class CroatianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         """
         text, protected = self.protect_unsupported_numbers(text)
         text = self._replace_bam_amounts(text)
+        text = self._replace_scientific_percentages(text)
         text = BaseNumberNormalizer._replace_scientific_expressions(
             text, self._replace_scientific
         )
@@ -233,6 +235,8 @@ class CroatianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             if parts is not None:
                 _, integer, _, _, _ = parts
                 return not (len(integer) > 1 and integer.startswith("0"))
+            if cls._is_supported_scientific_percent(token):
+                return True
             return BaseNumberNormalizer._is_supported_decimal_percent_expression(
                 token,
                 max_value=cls.max_value,
@@ -353,12 +357,16 @@ class CroatianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
 
     def _replace_scientific(self, match: regex.Match[str]) -> str:
         """Render scientific notation without evaluating its exponent."""
-        parts = self._scientific_components(match.group())
+        return self._render_scientific_token(match.group())
+
+    def _render_scientific_token(self, token: str) -> str:
+        """Render one Croatian scientific literal without its percent sign."""
+        parts = self._scientific_components(token)
         if parts is None:
-            return match.group()
+            return token
         sign, integer, fraction, exponent_sign, exponent = parts
         if len(integer) > 1 and integer.startswith("0"):
-            return match.group()
+            return token
         value = int(integer)
         mantissa_words = self._render_decimal_value(value, fraction or None, sign)
         exponent_words = self._spell(int(exponent))
@@ -370,6 +378,27 @@ class CroatianDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             f"{mantissa_words} puta deset na potenciju s eksponentom "
             f"{exponent_words}"
         )
+
+    def _replace_scientific_percentages(self, text: str) -> str:
+        """Append Croatian ``posto`` to scientific readings without evaluation."""
+        return BaseNumberNormalizer._replace_scientific_percent_expressions(
+            text,
+            self._is_supported_scientific_percent,
+            self._render_scientific_token,
+            " posto",
+        )
+
+    @classmethod
+    def _is_supported_scientific_percent(cls, token: str) -> bool:
+        """Validate Croatian scientific percentages using comma decimals."""
+        match = cls._SCIENTIFIC_PERCENT_PATTERN.fullmatch(token)
+        if match is None:
+            return False
+        parts = cls._scientific_components(match.group("number"))
+        if parts is None:
+            return False
+        _, integer, _, _, _ = parts
+        return not (len(integer) > 1 and integer.startswith("0"))
 
     def _replace_croatian_decimals(self, text: str) -> str:
         """Render comma decimals with Croatian ``cijeli`` agreement."""

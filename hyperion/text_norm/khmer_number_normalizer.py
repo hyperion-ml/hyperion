@@ -121,6 +121,7 @@ class KhmerDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     _tens = _KHMER_TENS
     _scales = _KHMER_CANONICAL_SCALES
     _digits = str.maketrans("០១២៣៤៥៦៧៨៩", "0123456789")
+    _SCIENTIFIC_PERCENT_PATTERN = BaseNumberNormalizer._SCIENTIFIC_PERCENT_PATTERN
 
     def __call__(self, text: str) -> str:
         """Expand supported Khmer numbers and preserve unsupported formats.
@@ -134,6 +135,7 @@ class KhmerDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         text, protected = self.protect_unsupported_numbers(text)
         text = self._replace_scaled_currency_amounts(text)
         text = self._replace_currency_amounts(text)
+        text = self._replace_scientific_percentages(text)
         text = self._replace_scientific_expressions(text, self._replace_scientific)
         text = BaseNumberNormalizer._replace_decimal_percent_expressions(
             text,
@@ -170,6 +172,8 @@ class KhmerDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             return cls._parse_scaled_currency(scaled_currency) is not None
         if cls._is_supported_currency_amount(token):
             return True
+        if cls._is_supported_scientific_percentage(token):
+            return True
         if _KHMER_SCIENTIFIC_CANDIDATE_PATTERN.fullmatch(token) is not None:
             components = cls._parse_scientific_components(
                 token, decimal_separator=".", max_value=cls.max_value
@@ -192,9 +196,29 @@ class KhmerDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             ambiguous_three_digit_fraction=False,
         )
 
+    @classmethod
+    def _is_supported_scientific_percentage(cls, token: str) -> bool:
+        """Validate a Khmer scientific percentage with the normal mantissa rule."""
+        match = cls._SCIENTIFIC_PERCENT_PATTERN.fullmatch(token)
+        return match is not None and cls._is_supported_numeric_expression(
+            match.group("number")
+        )
+
+    def _replace_scientific_percentages(self, text: str) -> str:
+        """Append Khmer ``ភាគរយ`` to a validated scientific reading."""
+        return BaseNumberNormalizer._replace_scientific_percent_expressions(
+            text,
+            self._is_supported_scientific_percentage,
+            self._render_scientific_token,
+            " ភាគរយ",
+        )
+
     def _replace_scientific(self, match: regex.Match[str]) -> str:
         """Render validated scientific notation using Khmer power wording."""
-        token = match.group()
+        return self._render_scientific_token(match.group())
+
+    def _render_scientific_token(self, token: str) -> str:
+        """Render scientific notation without an attached percent marker."""
         components = self._parse_scientific_components(
             token, decimal_separator=".", max_value=self.max_value
         )

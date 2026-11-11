@@ -34,15 +34,16 @@ class SomaliDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     """
 
     max_value = 999_999_999_999
+    _SCIENTIFIC_PERCENT_PATTERN = BaseNumberNormalizer._SCIENTIFIC_PERCENT_PATTERN
     _EXPRESSION_PATTERN = regex.compile(
         r"(?<![\w\p{M}.,/:+\-$€£¥₹])"
         r"(?P<sign_before>[+\-−]?)"
-        r"(?:(?P<currency>USD|SOS|DJF|ETB|KES|SLSH)\s*"
+        r"(?:(?P<currency>USD|US\$|SOS|DJF|ETB|KES|SLSH)\s*"
         r"(?P<sign_after_currency>[+\-−]?)\s*)?"
         r"(?P<number>(?:\d+(?:\.\d+)?|\.\d+))"
         r"(?P<percent>\s*%)?"
-        r"(?:\s*(?P<currency_suffix>USD|SOS|DJF|ETB|KES|SLSH))?"
-        r"(?![\w\p{M}.,/:+\-])",
+        r"(?:\s*(?P<currency_suffix>USD|US\$|SOS|DJF|ETB|KES|SLSH))?"
+        r"(?![\w\p{M},/:+\-]|\.(?:\p{Nd}|[%％]))",
         regex.IGNORECASE,
     )
     _units = (
@@ -97,8 +98,38 @@ class SomaliDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         text = text.translate(
             str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
         )
+        text = self._replace_scientific_percentages(text)
         text = self._replace_scientific_expressions(text)
         return self._EXPRESSION_PATTERN.sub(self._replace_expression, text)
+
+    def _is_supported_scientific_percentage(self, token: str) -> bool:
+        """Check scientific percentages against Somali renderer limits."""
+        match = self._SCIENTIFIC_PERCENT_PATTERN.fullmatch(token)
+        return match is not None and (
+            self._render_scientific_percentage(match.group("number"))
+            != match.group("number")
+        )
+
+    def _replace_scientific_percentages(self, text: str) -> str:
+        """Render validated scientific percentages with Somali ``boqolkiiba``."""
+        return BaseNumberNormalizer._replace_scientific_percent_expressions(
+            text,
+            self._is_supported_scientific_percentage,
+            self._render_scientific_percentage,
+            "",
+        )
+
+    def _render_scientific_percentage(self, token: str) -> str:
+        """Render a scientific percentage using Somali's prefix construction."""
+        parts = self._scientific_components(token)
+        if parts is None:
+            return token
+        sign = parts[0]
+        unsigned_token = token[1:] if sign else token
+        scientific_words = self._render_scientific_token(unsigned_token)
+        if scientific_words == unsigned_token:
+            return token
+        return f"{self._sign_word(sign)}boqolkiiba {scientific_words}"
 
     def _replace_scientific_expressions(self, text: str) -> str:
         """Expand bare scientific literals, leaving unvalidated attachments intact."""
@@ -125,6 +156,8 @@ class SomaliDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         currency = (
             match.group("currency") or match.group("currency_suffix") or ""
         ).upper()
+        if currency == "US$":
+            currency = "USD"
         if match.group("currency") and match.group("currency_suffix"):
             return token
         sign_before = match.group("sign_before") or ""
@@ -249,6 +282,8 @@ class SomaliDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
 
     def _is_supported_expression(self, token: str) -> bool:
         """Return whether a rich numeric token will actually be converted."""
+        if self._is_supported_scientific_percentage(token):
+            return True
         if self._scientific_components(token) is not None:
             return True
         match = self._EXPRESSION_PATTERN.fullmatch(token)
@@ -268,7 +303,10 @@ class SomaliDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         Somali terms for multiplication and powers; it does not evaluate the
         exponent or claim to be the only natural spoken construction.
         """
-        token = match.group()
+        return self._render_scientific_token(match.group())
+
+    def _render_scientific_token(self, token: str) -> str:
+        """Render a validated scientific literal without evaluating it."""
         parts = self._scientific_components(token)
         if parts is None:
             return token

@@ -1,4 +1,11 @@
-"""Regression tests for explicitly coded Portuguese regional currencies."""
+"""Regression tests for explicitly coded Portuguese regional currencies.
+
+CLDR Portuguese names XAF ``franco CFA de BEAC`` and its plural ``francos
+CFA de BEAC``. The International Civil Aviation Organization lists Portuguese
+as an official language of Equatorial Guinea and XAF as its official currency:
+https://unicode.org/cldr/charts/49/summary/pt.html
+https://www.icao.int/events/ican2026/country-information
+"""
 
 from hyperion.text_norm.portuguese_number_normalizer import (
     PortugueseDigitsToWordsNumberNormalizer,
@@ -30,6 +37,9 @@ def test_portuguese_regional_currencies_use_locale_names_and_agreement():
         "CHF 1": "um franco suíço",
         "2 CHF": "dois francos suíços",
         "XOF 2": "dois francos cfa de bceao",
+        "XAF 1": "um franco cfa de beac",
+        "2 XAF": "dois francos cfa de beac",
+        "−XAF 3": "menos três francos cfa de beac",
         "AOA 1.234": "mil e duzentos e trinta e quatro kwanzas angolanos",
     }
     for source, expected in examples.items():
@@ -37,6 +47,7 @@ def test_portuguese_regional_currencies_use_locale_names_and_agreement():
     assert PortugueseTextNormalizer()("MZN 4,50") == (
         "quatro meticais moçambicanos e cinquenta centavos"
     )
+    assert PortugueseTextNormalizer()("XAF 2") == "dois francos cfa de beac"
     assert PortugueseTextNormalizer()("MOP 2,50") == (
         "duas patacas macaenses e cinquenta avos"
     )
@@ -58,6 +69,7 @@ def test_portuguese_regional_currency_preserves_unsupported_amounts():
         "$12",
         "₹1",  # Require an explicit code; Portuguese is used across regions.
         "CHF 1,234",  # CHF supports two validated cêntimo digits only.
+        "XAF 1,50",  # No Portuguese XAF minor-unit reading is validated.
         "EUR 1+2",
         "1+2 EUR",
         "BRL 1 - 2",

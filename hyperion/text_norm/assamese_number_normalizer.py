@@ -220,6 +220,7 @@ class AssameseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     """
 
     max_value = 999_999_999_999
+    _SCIENTIFIC_PERCENT_PATTERN = BaseNumberNormalizer._SCIENTIFIC_PERCENT_PATTERN
     _small = _ASSAMESE_SMALL
     _hundreds = _ASSAMESE_HUNDREDS
     _scales = _ASSAMESE_SCALES
@@ -267,6 +268,7 @@ class AssameseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             supported_pattern=self._is_supported_numeric_expression,
             additional_pattern=additional_pattern,
         )
+        text = self._replace_scientific_percentages(text)
         text = BaseNumberNormalizer._replace_scientific_expressions(
             text, self._replace_scientific
         )
@@ -287,6 +289,8 @@ class AssameseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
 
     @classmethod
     def _is_supported_numeric_expression(cls, token: str) -> bool:
+        if cls._is_supported_scientific_percentage(token):
+            return True
         if cls._scientific_components(token) is not None:
             return True
         match = cls._currency_pattern.fullmatch(token)
@@ -308,6 +312,24 @@ class AssameseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         )
 
     @classmethod
+    def _is_supported_scientific_percentage(cls, token: str) -> bool:
+        """Check scientific percentages against Assamese notation limits."""
+        match = cls._SCIENTIFIC_PERCENT_PATTERN.fullmatch(token)
+        return (
+            match is not None
+            and cls._scientific_components(match.group("number")) is not None
+        )
+
+    def _replace_scientific_percentages(self, text: str) -> str:
+        """Append Assamese ``শতাংশ`` to validated scientific readings."""
+        return BaseNumberNormalizer._replace_scientific_percent_expressions(
+            text,
+            self._is_supported_scientific_percentage,
+            self._render_scientific_token,
+            " শতাংশ",
+        )
+
+    @classmethod
     def _scientific_components(cls, token: str):
         """Parse Assamese scientific notation without evaluating its power."""
         return BaseNumberNormalizer._parse_scientific_components(
@@ -316,9 +338,13 @@ class AssameseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
 
     def _replace_scientific(self, match: regex.Match[str]) -> str:
         """Render a scientific expression using sourced Assamese math terms."""
-        parts = self._scientific_components(match.group())
+        return self._render_scientific_token(match.group())
+
+    def _render_scientific_token(self, token: str) -> str:
+        """Render an Assamese scientific literal without evaluating it."""
+        parts = self._scientific_components(token)
         if parts is None:
-            return match.group()
+            return token
         sign, integer, fraction, exponent_sign, exponent = parts
         mantissa = integer + ("." + fraction if fraction else "")
         mantissa_words = BaseNumberNormalizer._replace_decimal_percent_expressions(

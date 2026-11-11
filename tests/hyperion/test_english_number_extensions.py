@@ -73,7 +73,7 @@ def test_scientific_notation(numeral, spoken, canonical):
     assert EnglishWordToDigitsNumberNormalizer()(spoken) == canonical
     assert EnglishTextNormalizer()(numeral + ".") == spoken
     forward = EnglishTextNormalizer(
-        standardize_numbers=True, standardize_numbers_rev=False
+        standardize_numbers_words_to_digits=True, standardize_numbers_digits_to_words=False
     )
     assert forward(spoken + ".") == canonical
 

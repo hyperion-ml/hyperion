@@ -1,4 +1,14 @@
-"""Maltese cardinal number normalization."""
+"""Maltese cardinal and numeric-expression normalization.
+
+Digit-to-words supports composition in the independently sourced cardinal
+range through 1,999,999, plus listed billion anchors, decimal values,
+percentages, signs, scientific notation, and explicitly marked EUR amounts.
+Currency conversion supports two minor-unit digits and retains additional
+million-scale amounts only where complete source-attested forms are available.
+The configured cardinal limit does not imply that every value within it has
+been independently validated. Detailed sources, examples, and limitations
+are recorded in ``docs/text_norm_language_support.rst`` under Maltese.
+"""
 
 import re
 import unicodedata
@@ -53,7 +63,7 @@ _MALTESE_ARITHMETIC_PATTERN = regex.compile(
 
 
 class MalteseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
-    """Spell Maltese cardinal integers using standard standalone forms.
+    """Spell Maltese cardinals and supported numeric expressions.
 
     Attributes:
         max_value: Largest compositional range (through 1,999,999). Independently
@@ -63,11 +73,14 @@ class MalteseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
 
     max_value = 1_999_999
     max_currency_value = max_value
+    _SCIENTIFIC_PERCENT_PATTERN = BaseNumberNormalizer._SCIENTIFIC_PERCENT_PATTERN
     # Exact scaled EUR forms independently attested by the Maltese National
     # Council for the Maltese Language and the Government Gazette. These do
     # not establish a productive renderer for every million coefficient.
     _ATTESTED_SCALED_EURO_AMOUNTS = {
         1_000_000: "miljun ewro",
+        # The Malta Government attests ``miljun u nofs ewro`` for 1.5m.
+        1_500_000: "miljun u nofs ewro",
         2_000_000: "żewġ miljun ewro",
         5_000_000: "ħames miljun ewro",
         7_000_000: "seba’ miljun ewro",
@@ -237,6 +250,7 @@ class MalteseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
             allow_positive_sign=True,
             positive_word="plus",
         )
+        text = self._replace_scientific_percentages(text)
         text = BaseNumberNormalizer._replace_decimal_percent_expressions(
             text,
             self._spell,
@@ -325,6 +339,8 @@ class MalteseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         """Return whether a complete Maltese decimal/percent or EUR token parses."""
         if cls._HIGH_CARDINAL_PATTERN.fullmatch(token) is not None:
             return True
+        if cls._is_supported_scientific_percentage(token):
+            return True
         scientific = cls._scientific_components(token)
         if scientific is not None:
             _, integer, _, _, exponent = scientific
@@ -392,6 +408,23 @@ class MalteseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         return cls._spellable(int(digits))
 
     @classmethod
+    def _is_supported_scientific_percentage(cls, token: str) -> bool:
+        """Check scientific percentages against Maltese number limits."""
+        match = cls._SCIENTIFIC_PERCENT_PATTERN.fullmatch(token)
+        return match is not None and cls._is_supported_numeric_expression(
+            match.group("number")
+        )
+
+    def _replace_scientific_percentages(self, text: str) -> str:
+        """Append the attested Maltese ``fil-mija`` percentage phrase."""
+        return BaseNumberNormalizer._replace_scientific_percent_expressions(
+            text,
+            self._is_supported_scientific_percentage,
+            self._render_scientific_token,
+            " fil-mija",
+        )
+
+    @classmethod
     def _scientific_components(cls, token: str):
         """Parse Maltese scientific notation with a period decimal mark."""
         return BaseNumberNormalizer._parse_scientific_components(
@@ -406,12 +439,16 @@ class MalteseDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         normalization convention rather than a claim that this is the only
         natural spoken reading.
         """
-        parts = self._scientific_components(match.group())
+        return self._render_scientific_token(match.group())
+
+    def _render_scientific_token(self, token: str) -> str:
+        """Render a scientific number without an attached percent marker."""
+        parts = self._scientific_components(token)
         if parts is None:
-            return match.group()
+            return token
         sign, integer, fraction, exponent_sign, exponent = parts
         if len(integer) != 1 or integer == "0" or not self._spellable(int(exponent)):
-            return match.group()
+            return token
 
         mantissa = self._spell(int(integer))
         if fraction:

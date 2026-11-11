@@ -12,10 +12,11 @@ https://4ec30337d7.cbaul-cdnwnd.com/e81a9eddd6cd78ceaa8d8d5af4239864/200000018-0
 
 Supports cardinal integers through 10**33 - 1, comma decimals through three
 fractional digits, negative values, percentages, and explicitly marked EUR
-amounts through two fractional digits. Other currencies and scientific
-notation use Slovak comma decimals, signed exponents, and an explicit exponent
-construction; powers are not evaluated. The cardinal renderer uses masculine
-standalone forms; it does not infer agreement with surrounding nouns.
+amounts through two fractional digits. Other currencies remain unchanged.
+Scientific notation uses Slovak comma decimals, signed exponents, and an
+explicit exponent construction; powers are not evaluated. The cardinal renderer
+uses masculine standalone forms; it does not infer agreement with surrounding
+nouns.
 """
 
 import re
@@ -158,13 +159,13 @@ class SlovakDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     )
 
     def __call__(self, text: str) -> str:
-        """Convert supported integer tokens in text.
+        """Convert supported Slovak numbers, percentages, currencies, and exponents.
 
         Args:
-            text: Text containing cardinal integer tokens.
+            text: Text containing numeric expressions supported by this class.
 
         Returns:
-            Text with supported integers spelled in Slovak.
+            Text with supported numeric expressions spelled in Slovak.
         """
         text, protected = self.protect_unsupported_numbers(text)
         text = self._replace_euro_amounts(text)

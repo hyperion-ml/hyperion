@@ -11,6 +11,8 @@ https://www.nationalbanken.dk/da/vores-arbejde/sedler-og-moenter/den-faeroeske-s
 https://www.government.fo/en/foreign-relations/foreign-trade/
 https://www.government.fo/en/foreign-relations/about-the-faroe-islands
 https://ordnet.dk/ddo/ordbog/procent?entry_id=11040937
+https://dsn.dk/wp-content/uploads/2021/01/marts-1985-pdf.pdf
+https://sproget.dk/sprogviden/artikler-fra-blade-og-tidsskrifter/sprogligt-politikens-sprogklumme/den-101-dalmatiner-moeder-den-101-stryger/
 
 Supports cardinal integers through 999,999,999,999, signed values, comma
 decimals, percentages, explicitly identified DKK amounts, and scientific
@@ -19,9 +21,19 @@ notation. Scientific expressions preserve the exponent and use a technical
 accepted as DKK only with an explicit Denmark or Greenland locale. Explicit
 ``DKK`` is available independently of locale. Scientific percentages append
 ``procent`` to the scientific reading as a deterministic construction.
+
+Clock readings support Danish colloquial 12-hour forms and international
+24-hour forms, including ``halv syv`` for 6:30, ``fire minutter i halv syv``
+for 6:26, ``tretten nul nul`` for 13:00, and ``sytten tredive`` for 17:30.
+Seconds, time zones, and AM/PM notation are preserved. Danish has no direct
+AM/PM equivalents; day-part phrases are distinct and remain outside this
+numeric time subset:
+https://dokumen.pub/danish-a-comprehensive-grammar-2ndnbsped-9781136980688-1136980687-9781136980695-1136980695-9781136980718-1136980717-9781136980732-1136980733-9781136980749-1136980741.html
 """
 
 import re
+import unicodedata
+from datetime import date
 
 import regex
 
@@ -31,16 +43,29 @@ from .base_number_normalizer import (
     WordToDigitsNumberNormalizer,
     WordTokenToDigitsNumberNormalizer,
 )
+from .normalization_diagnostics import record_event
 
 
 class DanishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
-    """Spell supported Danish cardinal and numeric expressions.
+    """Spell supported Danish cardinal, range, and numeric expressions.
 
     Attributes:
         max_value: Largest supported cardinal integer.
+
+    With ``range_mode="to"``, signed and decimal ranges use ``fra ... til ...``.
+    The Danish Language Council describes ``fra`` as introducing a starting
+    point and ``til`` as an endpoint:
+    https://sproget.dk/sprogviden/spoergsmaal-og-svar/dansk-sprognaevn/sv00001075/.
+
+    ``date_order`` enables Gregorian dates using a Danish ordinal day and
+    cardinal year. The Danish Language Council documents traditional
+    day-month-year and international year-month-day input, and gives the
+    spoken-style date form ``den 2. oktober 2003``:
+    https://sproget.dk/sprogviden/spoergsmaal-og-svar/dansk-sprognaevn/sv00000046/.
     """
 
     max_value = 999_999_999_999
+    _implemented_structured_modes = frozenset({"range_mode", "date", "time_mode"})
     _NUMERIC_PATTERN = regex.compile(
         r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,])(?P<sign>[+\-−]?)(?P<integer>"
         r"(?:\d{1,3}(?:[. \u00a0\u202f]\d{3})+|\d+))"
@@ -49,12 +74,57 @@ class DanishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
     )
     _CURRENCY_PATTERN = regex.compile(
         r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,])(?P<sign>[+\-−]?)"
-        r"(?:(?P<prefix>DKK|kr\.?)\s*(?P<prefix_amount>"
+        r"(?:(?P<prefix>DKK|EUR|€|kr\.?)\s*(?P<prefix_amount>"
         r"(?:\d{1,3}(?:[. \u00a0\u202f]\d{3})+|\d+)(?:,\d{1,2})?)|"
         r"(?P<suffix_amount>(?:\d{1,3}(?:[. \u00a0\u202f]\d{3})+|\d+)"
-        r"(?:,\d{1,2})?)\s*(?P<suffix>DKK|kr\.?))"
+        r"(?:,\d{1,2})?)\s*(?P<suffix>DKK|EUR|€|kr\.?))"
         r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,]\d)",
         flags=regex.IGNORECASE,
+    )
+    _CONTEXTUAL_ORDINAL_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])(?P<article>den|det)\s+"
+        r"(?P<value>\d{1,3})\.(?!\d)(?=\s+)"
+        r"(?!\s+(?:januar|februar|marts|april|maj|juni|juli|august|"
+        r"september|oktober|november|december)\b)",
+        flags=regex.IGNORECASE,
+    )
+    _NUMERIC_DATE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])(?:"
+        r"\p{Nd}{1,2}[./-]\p{Nd}{1,2}[./-]\p{Nd}{4}|"
+        r"\p{Nd}{4}-\p{Nd}{2}-\p{Nd}{2})"
+        r"(?:[-/][\p{L}\p{M}\p{N}_-]+|T\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?(?:Z|[+\-]\p{Nd}{2}:?\p{Nd}{2})?|"
+        r"[ \t]+\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?(?:[ \t]*(?:Z|UTC|GMT|[+\-]\p{Nd}{2}:?\p{Nd}{2}))?)?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
+        flags=regex.IGNORECASE,
+    )
+    _RANGE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}.,:/])"
+        r"(?P<left>[+\-−]?\p{Nd}+(?:[. \u00a0\u202f]\p{Nd}{3})*(?:,\p{Nd}+)?)"
+        r"[ \t]*(?P<separator>[-‐‑‒–—―])[ \t]*"
+        r"(?P<right>[+\-−]?\p{Nd}+(?:[. \u00a0\u202f]\p{Nd}{3})*(?:,\p{Nd}+)?)"
+        r"(?P<unit>[ \t]*(?:%|‰|°[cCfF]|mg|kg|km|m))?"
+        r"(?P<suffix>[\p{L}\p{M}\p{N}_-]+)?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}]|[.,:/+\-−]\p{Nd}|[ \u00a0\u202f]\p{Nd}{3})",
+        flags=regex.IGNORECASE,
+    )
+    _TIME_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"(?P<hour>\p{Nd}+)(?P<separator>[:.])(?P<minute>\p{Nd}+)"
+        r"(?P<seconds>:\p{Nd}+(?::\p{Nd}+)*)?"
+        r"(?P<suffix>(?:[ \t]+(?:Z|UTC|GMT|PST|PDT|EST|EDT|CST|CDT|MST|MDT|"
+        r"CET|CEST|EET|EEST|BST|IST|JST|AEST|AEDT|[+\-]\p{Nd}{2}:?\p{Nd}{2}|"
+        r"[A-Za-z]{2,5}|[A-Za-z_]+/[A-Za-z_]+|"
+        r"a\.?m\.?|p\.?m\.?|om[ \t]+(?:morgenen|formiddagen|eftermiddagen|"
+        r"aftenen|natten))|[A-Za-z_]+/[A-Za-z_]+|Z|UTC|GMT|PST|PDT|EST|EDT|CST|CDT|MST|MDT|"
+        r"CET|CEST|EET|EEST|BST|IST|JST|AEST|AEDT|[+\-]\p{Nd}{2}:?\p{Nd}{2}|"
+        r"[-/]?[\p{L}\p{M}\p{N}_]+))?"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])",
+        flags=regex.IGNORECASE,
+    )
+    _TIME_RANGE_CANDIDATE_PATTERN = regex.compile(
+        r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+        r"\p{Nd}+[:.]\p{Nd}+[ \t]*[-‐‑‒–—―][ \t]*\p{Nd}+[:.]\p{Nd}+"
+        r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
     )
     _DKK_SCIENTIFIC_PATTERN = regex.compile(
         r"(?<![\p{L}\p{M}\p{N}\p{Pc}])(?:"
@@ -108,6 +178,36 @@ class DanishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         8: "firs",
         9: "halvfems",
     }
+    _ordinal_units = {
+        1: "første",
+        2: "anden",
+        3: "tredje",
+        4: "fjerde",
+        5: "femte",
+        6: "sjette",
+        7: "syvende",
+        8: "ottende",
+        9: "niende",
+        10: "tiende",
+        11: "ellevte",
+        12: "tolvte",
+        13: "trettende",
+        14: "fjortende",
+        15: "femtende",
+        16: "sekstende",
+        17: "syttende",
+        18: "attende",
+        19: "nittende",
+        20: "tyvende",
+        30: "tredivte",
+        40: "fyrretyvende",
+        50: "halvtredsindstyvende",
+        60: "tresindstyvende",
+        70: "halvfjerdsindstyvende",
+        80: "firsindstyvende",
+        90: "halvfemsindstyvende",
+        100: "hundrede",
+    }
 
     def __init__(self, currency_locale: str | None = None) -> None:
         """Initialize the Danish number normalizer.
@@ -134,13 +234,31 @@ class DanishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         Returns:
             Text with supported values spelled in Danish.
         """
+        text = self._replace_contextual_ordinals(text)
         currency_identifiers = r"DKK|EUR|€|kr\.?"
         if not self._accept_kr_symbol:
             currency_identifiers = r"DKK|EUR|€"
         text, arithmetic_protected = BaseNumberNormalizer.protect_currency_arithmetic(
             text, currency_identifiers, scale_pattern=r"million(?:er)?|milliard(?:er)?"
         )
-        text, protected = self.protect_unsupported_numbers(text)
+        text = self._replace_configured_dates(text)
+        text = self._replace_times(text)
+        text = self._replace_ranges(text)
+        date_range_pattern = regex.compile(
+            rf"(?:{self._RANGE_CANDIDATE_PATTERN.pattern}|"
+            rf"{self._NUMERIC_DATE_CANDIDATE_PATTERN.pattern}|"
+            rf"{self._TIME_CANDIDATE_PATTERN.pattern}|"
+            rf"{self._TIME_RANGE_CANDIDATE_PATTERN.pattern})",
+            flags=(
+                self._RANGE_CANDIDATE_PATTERN.flags
+                | self._NUMERIC_DATE_CANDIDATE_PATTERN.flags
+                | self._TIME_CANDIDATE_PATTERN.flags
+                | self._TIME_RANGE_CANDIDATE_PATTERN.flags
+            ),
+        )
+        text, protected = self.protect_unsupported_numbers(
+            text, additional_pattern=date_range_pattern
+        )
         protected = BaseNumberNormalizer.merge_protected_numbers(
             arithmetic_protected, protected
         )
@@ -152,7 +270,333 @@ class DanishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         text = self._NUMERIC_PATTERN.sub(self._replace_numeric, text)
         return self.restore_protected_numbers(text, protected)
 
-    def protect_unsupported_numbers(self, text: str) -> tuple[str, list[str]]:
+    def _replace_times(self, text: str) -> str:
+        """Read validated Danish clock-time forms in the configured mode."""
+        date_spans = [
+            match.span()
+            for match in self._NUMERIC_DATE_CANDIDATE_PATTERN.finditer(text)
+        ]
+        time_ranges = list(self._TIME_RANGE_CANDIDATE_PATTERN.finditer(text))
+
+        def contained(match: regex.Match[str], spans) -> bool:
+            return any(
+                start <= match.start() and match.end() <= end for start, end in spans
+            )
+
+        for match in time_ranges:
+            if not contained(match, date_spans):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "danish_digits_to_words",
+                    "time_range_unsupported",
+                    match.group(),
+                    reason="Clock-time ranges are not in the supported time-reading subset.",
+                )
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if contained(match, date_spans) or contained(
+                match, [item.span() for item in time_ranges]
+            ):
+                return token
+            if self.time_mode == "preserve":
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "danish_digits_to_words",
+                    "time_mode_required",
+                    token,
+                    reason="Preserved the clock time because time reading is disabled.",
+                )
+                return token
+            if match.group("seconds") or match.group("suffix"):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "danish_digits_to_words",
+                    "time_seconds_zone_or_period_unsupported",
+                    token,
+                    reason=(
+                        "Seconds, time zones, AM/PM, and day-part-qualified times "
+                        "are outside the supported Danish reading subset."
+                    ),
+                )
+                return token
+
+            def as_int(value: str) -> int:
+                return int("".join(str(unicodedata.decimal(char)) for char in value))
+
+            hour_text, minute_text = match.group("hour"), match.group("minute")
+            if len(hour_text) > 2 or len(minute_text) != 2:
+                record_event(
+                    "invalid_numeric_expression_preserved",
+                    "danish_digits_to_words",
+                    "invalid_clock_time_width",
+                    token,
+                    reason="Clock times require a one- or two-digit hour and two-digit minute.",
+                )
+                return token
+            hour, minute = as_int(hour_text), as_int(minute_text)
+            if hour > 24 or minute > 59 or (hour == 24 and minute != 0):
+                record_event(
+                    "invalid_numeric_expression_preserved",
+                    "danish_digits_to_words",
+                    "invalid_clock_time",
+                    token,
+                    reason="Clock times require minutes 00–59 and valid 24-hour bounds.",
+                )
+                return token
+            if self.time_mode == "24_hour":
+                if minute == 0:
+                    if len(hour_text) == 2 and hour_text.startswith("0"):
+                        hour_words = " ".join(
+                            self._units[as_int(char)] for char in hour_text
+                        )
+                    else:
+                        hour_words = self._spell(hour)
+                    replacement = f"{hour_words} nul nul"
+                else:
+                    replacement = f"{self._spell(hour)} {self._spell(minute)}"
+            else:
+                if hour == 24:
+                    record_event(
+                        "ambiguous_expression_preserved",
+                        "danish_digits_to_words",
+                        "24_hour_endpoint_in_12_hour_mode",
+                        token,
+                        reason="24:00 is an interval endpoint, not an unambiguous 12-hour clock time.",
+                    )
+                    return token
+                spoken_hour = hour % 12 or 12
+                following_hour = spoken_hour % 12 + 1
+                current, following = self._spell(spoken_hour), self._spell(
+                    following_hour
+                )
+                if minute == 0:
+                    replacement = current
+                elif minute == 1:
+                    replacement = f"et minut over {current}"
+                elif minute < 15:
+                    replacement = f"{self._spell(minute)} minutter over {current}"
+                elif minute == 15:
+                    replacement = f"kvart over {current}"
+                elif minute < 21:
+                    replacement = f"{self._spell(minute)} minutter over {current}"
+                elif minute < 30:
+                    replacement = (
+                        f"{self._spell(30 - minute)} minutter i halv {following}"
+                    )
+                elif minute == 30:
+                    replacement = f"halv {following}"
+                elif minute <= 39:
+                    replacement = (
+                        f"{self._spell(minute - 30)} minutter over halv {following}"
+                    )
+                elif minute == 45:
+                    replacement = f"kvart i {following}"
+                else:
+                    minutes_to = 60 - minute
+                    if minutes_to == 1:
+                        replacement = f"et minut i {following}"
+                    else:
+                        replacement = (
+                            f"{self._spell(minutes_to)} minutter i {following}"
+                        )
+            record_event(
+                "numeric_expression_normalized",
+                "danish_digits_to_words",
+                "clock_time",
+                token,
+                replacement,
+                reason=f"Read a supported Danish clock time using {self.time_mode} mode.",
+            )
+            return replacement
+
+        return self._TIME_CANDIDATE_PATTERN.sub(replace, text)
+
+    def _replace_configured_dates(self, text: str) -> str:
+        """Render explicitly ordered Gregorian dates in Danish words."""
+        if self.date_order is None:
+            return text
+        suffix = (
+            r"(?P<suffix>(?:[-/][\p{L}\p{M}\p{N}_-]+|"
+            r"T\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?(?:Z|[+\-]\p{Nd}{2}:?\p{Nd}{2})?|"
+            r"[ \t]+\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?(?:[ \t]*(?:Z|UTC|GMT|[+\-]\p{Nd}{2}:?\p{Nd}{2}))?))?"
+        )
+        if self.date_order == "DMY":
+            pattern = regex.compile(
+                r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+                r"(?P<day>\p{Nd}{1,2})(?P<sep>[./])"
+                r"(?P<month>\p{Nd}{1,2})(?P=sep)(?P<year>\p{Nd}{4})"
+                + suffix
+                + r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+            )
+        elif self.date_order == "MDY":
+            pattern = regex.compile(
+                r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+                r"(?P<month>\p{Nd}{1,2})/(?P<day>\p{Nd}{1,2})/"
+                r"(?P<year>\p{Nd}{4})" + suffix + r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+            )
+        else:
+            pattern = regex.compile(
+                r"(?<![\p{L}\p{M}\p{N}\p{Pc}])"
+                r"(?P<year>\p{Nd}{4})-(?P<month>\p{Nd}{2})-"
+                r"(?P<day>\p{Nd}{2})" + suffix + r"(?![\p{L}\p{M}\p{N}\p{Pc}])"
+            )
+
+        months = (
+            "januar",
+            "februar",
+            "marts",
+            "april",
+            "maj",
+            "juni",
+            "juli",
+            "august",
+            "september",
+            "oktober",
+            "november",
+            "december",
+        )
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if match.group("suffix"):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "danish_digits_to_words",
+                    "date_suffix_preserved",
+                    token,
+                    reason="Dates with times, timezones, or malformed suffixes are unsupported.",
+                )
+                return token
+            day = int("".join(str(unicodedata.decimal(char)) for char in match["day"]))
+            month = int(
+                "".join(str(unicodedata.decimal(char)) for char in match["month"])
+            )
+            year = int(
+                "".join(str(unicodedata.decimal(char)) for char in match["year"])
+            )
+            if not 1000 <= year <= 2099:
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "danish_digits_to_words",
+                    "unsupported_date_year",
+                    token,
+                    reason="Danish date conversion supports years 1000–2099.",
+                )
+                return token
+            try:
+                date(year, month, day)
+            except ValueError:
+                record_event(
+                    "invalid_numeric_expression_preserved",
+                    "danish_digits_to_words",
+                    "invalid_gregorian_date",
+                    token,
+                    reason="The date is not valid in the Gregorian calendar.",
+                )
+                return token
+
+            if day == 2:
+                ordinal = "anden"
+            elif day in self._ordinal_units:
+                ordinal = self._ordinal_units[day]
+            else:
+                tens, units = divmod(day, 10)
+                tens_ordinal = self._ordinal_units[tens * 10]
+                unit = "en" if units == 1 else self._units[units]
+                ordinal = f"{unit}og{tens_ordinal}"
+            rendered = f"den {ordinal} {months[month - 1]} {self._spell(year)}"
+            record_event(
+                "numeric_expression_normalized",
+                "danish_digits_to_words",
+                "gregorian_date",
+                token,
+                rendered,
+                reason=f"Parsed a valid Gregorian date using configured {self.date_order} order.",
+            )
+            return rendered
+
+        return pattern.sub(replace, text)
+
+    @classmethod
+    def _is_supported_range(cls, token: str) -> bool:
+        """Validate both complete Danish range endpoints."""
+        match = cls._RANGE_CANDIDATE_PATTERN.fullmatch(token)
+        if match is None or match.group("unit") or match.group("suffix"):
+            return False
+        return all(
+            cls._parse_numeric(cls._NUMERIC_PATTERN.fullmatch(endpoint)) is not None
+            for endpoint in (match.group("left"), match.group("right"))
+        )
+
+    def _replace_ranges(self, text: str) -> str:
+        """Read validated ranges with Danish ``fra ... til ...`` wording."""
+
+        def replace(match: regex.Match[str]) -> str:
+            token = match.group()
+            if self.range_mode != "to" or not self._is_supported_range(token):
+                record_event(
+                    "unsupported_numeric_expression_preserved",
+                    "danish_digits_to_words",
+                    "range_preserved",
+                    token,
+                    reason=(
+                        "The range is disabled, malformed, out of range, or "
+                        "contains an unsupported unit."
+                    ),
+                )
+                return token
+            left_match = self._NUMERIC_PATTERN.fullmatch(match.group("left"))
+            right_match = self._NUMERIC_PATTERN.fullmatch(match.group("right"))
+            left = self._replace_numeric(left_match)
+            right = self._replace_numeric(right_match)
+            if regex.search(r"\p{Nd}", left) or regex.search(r"\p{Nd}", right):
+                record_event(
+                    "ambiguous_expression_preserved",
+                    "danish_digits_to_words",
+                    "ambiguous_range_endpoint",
+                    token,
+                    reason="At least one endpoint could not be verbalized completely.",
+                )
+                return token
+            replacement = f"fra {left} til {right}"
+            record_event(
+                "numeric_expression_normalized",
+                "danish_digits_to_words",
+                "numeric_range",
+                token,
+                replacement,
+                reason="Read a supported Danish numeric range.",
+            )
+            return replacement
+
+        return self._RANGE_CANDIDATE_PATTERN.sub(replace, text)
+
+    @classmethod
+    def _replace_contextual_ordinals(cls, text: str) -> str:
+        """Spell context-marked Danish ordinals and preserve month dates."""
+
+        def replace(match: regex.Match[str]) -> str:
+            value = int(match.group("value"))
+            if value == 0 or value > 100:
+                return match.group()
+            article = match.group("article")
+            if value == 2:
+                ordinal = "anden" if article.lower() == "den" else "andet"
+            elif value in cls._ordinal_units:
+                ordinal = cls._ordinal_units[value]
+            else:
+                tens, unit = divmod(value, 10)
+                tens_ordinal = cls._ordinal_units[tens * 10]
+                unit_prefix = "en" if unit == 1 else cls._units[unit]
+                ordinal = f"{unit_prefix}og{tens_ordinal}"
+            return f"{article} {ordinal}"
+
+        return cls._CONTEXTUAL_ORDINAL_PATTERN.sub(replace, text)
+
+    def protect_unsupported_numbers(
+        self, text: str, additional_pattern: regex.Pattern[str] | None = None
+    ) -> tuple[str, list[str]]:
         """Preserve unsupported expressions while admitting Danish literals."""
 
         def supported(token: str) -> bool:
@@ -179,17 +623,23 @@ class DanishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
                 len(parts[1]) > 1 and parts[1].startswith("0")
             )
 
+        additional_patterns = [
+            self._DKK_SCIENTIFIC_PATTERN,
+            self._CURRENCY_SCIENTIFIC_PERCENT_CANDIDATE_PATTERN,
+        ]
+        if additional_pattern is not None:
+            additional_patterns.append(additional_pattern)
+        combined_flags = 0
+        for pattern in additional_patterns:
+            combined_flags |= pattern.flags
+        combined_pattern = regex.compile(
+            "(?:" + "|".join(pattern.pattern for pattern in additional_patterns) + ")",
+            flags=combined_flags,
+        )
         return BaseNumberNormalizer.protect_unsupported_numbers(
             text,
             supported_pattern=supported,
-            additional_pattern=regex.compile(
-                rf"(?:{self._DKK_SCIENTIFIC_PATTERN.pattern}|"
-                rf"{self._CURRENCY_SCIENTIFIC_PERCENT_CANDIDATE_PATTERN.pattern})",
-                flags=(
-                    self._DKK_SCIENTIFIC_PATTERN.flags
-                    | self._CURRENCY_SCIENTIFIC_PERCENT_CANDIDATE_PATTERN.flags
-                ),
-            ),
+            additional_pattern=combined_pattern,
         )
 
     @classmethod
@@ -303,11 +753,19 @@ class DanishDigitsToWordsNumberNormalizer(DigitsToWordsNumberNormalizer):
         if parsed is None:
             return match.group()
         value, fraction = parsed
-        words = "en krone" if value == 1 else f"{self._spell(value)} kroner"
-        ore = int(fraction.ljust(2, "0")) if fraction else 0
-        if ore:
-            ore_words = "en" if ore == 1 else self._spell(ore)
-            words = f"{words} og {ore_words} øre" if value else f"{ore_words} øre"
+        marker = match.group("prefix") or match.group("suffix")
+        if marker.upper() in {"EUR", "€"}:
+            words = "en euro" if value == 1 else f"{self._spell(value)} euro"
+            minor = int(fraction.ljust(2, "0")) if fraction else 0
+            if minor:
+                minor_words = "en cent" if minor == 1 else f"{self._spell(minor)} cent"
+                words = f"{words} og {minor_words}" if value else minor_words
+        else:
+            words = "en krone" if value == 1 else f"{self._spell(value)} kroner"
+            ore = int(fraction.ljust(2, "0")) if fraction else 0
+            if ore:
+                ore_words = "en" if ore == 1 else self._spell(ore)
+                words = f"{words} og {ore_words} øre" if value else f"{ore_words} øre"
         sign = match.group("sign")
         if sign in {"-", "−"}:
             words = f"minus {words}"
