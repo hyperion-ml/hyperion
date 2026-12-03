@@ -36380,6 +36380,2247 @@ hyperion-finetune-xvector-from-wav spinenet
                            Update weight decay every optimizer step instead of
                            once per epoch. (type: bool, default: True)
 
+hyperion-finetune-xvectorp
+--------------------------
+
+Module: ``hyperion.bin.finetune_xvectorp``.
+Support level: **experimental**.
+Conditional runtime requirements: ``PyTorch``, ``XVectorP checkpoint``, ``transformers for the wav2vec2 subcommand``.
+
+.. code-block:: text
+
+   usage: finetune_xvectorp.py [--cfg CFG] {resnet,wav2vec2} ...
+
+   Fine-tune an XVectorP model from audio files
+
+   options:
+     -h, --help            Show this help message and exit.
+     --cfg CFG             Path to a configuration file.
+     --print_config [=flags]
+                           Print the configuration after applying all other
+                           arguments and exit. The optional flags customizes the
+                           output and are one or more keywords separated by
+                           comma. The supported flags are: skip_default,
+                           skip_unset.
+
+   subcommands:
+     For more details of each subcommand, add it as an argument followed by
+     --help.
+
+     Available subcommands:
+                           (required)
+       resnet
+       wav2vec2
+
+hyperion-finetune-xvectorp resnet
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: text
+
+   usage: finetune_xvectorp.py [options] resnet [--cfg CFG] [--data CONFIG]
+                                                [--data.train CONFIG]
+                                                [--data.train.dataset CONFIG]
+                                                --data.train.dataset.dataset-path
+                                                DATASET_PATH
+                                                [--data.train.dataset.class-names CLASS_NAMES [CLASS_NAMES ...]]
+                                                [--data.train.dataset.extra-attrs EXTRA_ATTRS [EXTRA_ATTRS ...]]
+                                                [--data.train.dataset.tokenizer-mappings TOKENIZER_MAPPINGS [TOKENIZER_MAPPINGS ...]]
+                                                [--data.train.dataset.tokenizer-files TOKENIZER_FILES [TOKENIZER_FILES ...]]
+                                                [--data.train.dataset.bpe-model BPE_MODEL]
+                                                [--data.train.dataset.aug-cfgs AUG_CFGS [AUG_CFGS ...]]
+                                                [--data.train.dataset.num-augs NUM_AUGS]
+                                                [--data.train.dataset.num-aug-mix NUM_AUG_MIX]
+                                                [--data.train.dataset.aug-mix-alpha AUG_MIX_ALPHA]
+                                                [--data.train.dataset.target-sample-freq TARGET_SAMPLE_FREQ]
+                                                [--data.train.dataset.enable-tel-codecs-if ENABLE_TEL_CODECS_IF]
+                                                [--data.train.dataset.enable-media-codecs-if ENABLE_MEDIA_CODECS_IF]
+                                                [--data.train.dataset.enable-transcodec-if ENABLE_TRANSCODEC_IF]
+                                                [--data.train.dataset.seed SEED]
+                                                [--data.train.dataset.wav-scale WAV_SCALE]
+                                                [--data.train.sampler CONFIG]
+                                                [--data.train.sampler.sampler-type {class_weighted_random_seg_chunk_sampler,random_seg_chunk_sampler,seg_sampler,seg_chunk_sampler,bucketing_seg_sampler}]
+                                                [--data.train.sampler.base-sampler-type {seg_sampler,bucketing_seg_sampler}]
+                                                [--data.train.sampler.subbase-sampler-type {seg_sampler,bucketing_seg_sampler}]
+                                                [--data.train.sampler.num-buckets NUM_BUCKETS]
+                                                [--data.train.sampler.min-chunk-length MIN_CHUNK_LENGTH]
+                                                [--data.train.sampler.max-chunk-length MAX_CHUNK_LENGTH]
+                                                [--data.train.sampler.min-chunk-overlap MIN_CHUNK_OVERLAP]
+                                                [--data.train.sampler.max-chunk-overlap MAX_CHUNK_OVERLAP]
+                                                [--data.train.sampler.length-sampling-method {uniform,maximum}]
+                                                [--data.train.sampler.min-batch-size MIN_BATCH_SIZE]
+                                                [--data.train.sampler.max-batch-size MAX_BATCH_SIZE]
+                                                [--data.train.sampler.batch-size BATCH_SIZE]
+                                                [--data.train.sampler.max-batch-length MAX_BATCH_LENGTH]
+                                                [--data.train.sampler.iters-per-epoch ITERS_PER_EPOCH]
+                                                [--data.train.sampler.num-chunks-per-seg-epoch NUM_CHUNKS_PER_SEG_EPOCH]
+                                                [--data.train.sampler.num-segs-per-class NUM_SEGS_PER_CLASS]
+                                                [--data.train.sampler.num-chunks-per-seg NUM_CHUNKS_PER_SEG]
+                                                [--data.train.sampler.weight-exponent WEIGHT_EXPONENT]
+                                                [--data.train.sampler.weight-mode {custom,uniform,data-prior}]
+                                                [--data.train.sampler.seg-weight-mode {uniform,data-prior}]
+                                                [--data.train.sampler.num-hard-prototypes NUM_HARD_PROTOTYPES]
+                                                [--data.train.sampler.drop-last]
+                                                [--data.train.sampler.sample-all-segments]
+                                                [--data.train.sampler.max-batches-per-epoch MAX_BATCHES_PER_EPOCH]
+                                                [--data.train.sampler.shuffle]
+                                                [--data.train.sampler.seed SEED]
+                                                [--data.train.sampler.length-name LENGTH_NAME]
+                                                [--data.train.sampler.class-name CLASS_NAME]
+                                                [--data.train.sampler.sort-by-length]
+                                                [--data.train.data_loader.num-workers NUM_WORKERS]
+                                                [--data.val CONFIG]
+                                                [--data.val.dataset CONFIG]
+                                                --data.val.dataset.dataset-path
+                                                DATASET_PATH
+                                                [--data.val.dataset.class-names CLASS_NAMES [CLASS_NAMES ...]]
+                                                [--data.val.dataset.extra-attrs EXTRA_ATTRS [EXTRA_ATTRS ...]]
+                                                [--data.val.dataset.tokenizer-mappings TOKENIZER_MAPPINGS [TOKENIZER_MAPPINGS ...]]
+                                                [--data.val.dataset.tokenizer-files TOKENIZER_FILES [TOKENIZER_FILES ...]]
+                                                [--data.val.dataset.bpe-model BPE_MODEL]
+                                                [--data.val.dataset.aug-cfgs AUG_CFGS [AUG_CFGS ...]]
+                                                [--data.val.dataset.num-augs NUM_AUGS]
+                                                [--data.val.dataset.num-aug-mix NUM_AUG_MIX]
+                                                [--data.val.dataset.aug-mix-alpha AUG_MIX_ALPHA]
+                                                [--data.val.dataset.target-sample-freq TARGET_SAMPLE_FREQ]
+                                                [--data.val.dataset.enable-tel-codecs-if ENABLE_TEL_CODECS_IF]
+                                                [--data.val.dataset.enable-media-codecs-if ENABLE_MEDIA_CODECS_IF]
+                                                [--data.val.dataset.enable-transcodec-if ENABLE_TRANSCODEC_IF]
+                                                [--data.val.dataset.seed SEED]
+                                                [--data.val.dataset.wav-scale WAV_SCALE]
+                                                [--data.val.sampler CONFIG]
+                                                [--data.val.sampler.sampler-type {class_weighted_random_seg_chunk_sampler,random_seg_chunk_sampler,seg_sampler,seg_chunk_sampler,bucketing_seg_sampler}]
+                                                [--data.val.sampler.base-sampler-type {seg_sampler,bucketing_seg_sampler}]
+                                                [--data.val.sampler.subbase-sampler-type {seg_sampler,bucketing_seg_sampler}]
+                                                [--data.val.sampler.num-buckets NUM_BUCKETS]
+                                                [--data.val.sampler.min-chunk-length MIN_CHUNK_LENGTH]
+                                                [--data.val.sampler.max-chunk-length MAX_CHUNK_LENGTH]
+                                                [--data.val.sampler.min-chunk-overlap MIN_CHUNK_OVERLAP]
+                                                [--data.val.sampler.max-chunk-overlap MAX_CHUNK_OVERLAP]
+                                                [--data.val.sampler.length-sampling-method {uniform,maximum}]
+                                                [--data.val.sampler.min-batch-size MIN_BATCH_SIZE]
+                                                [--data.val.sampler.max-batch-size MAX_BATCH_SIZE]
+                                                [--data.val.sampler.batch-size BATCH_SIZE]
+                                                [--data.val.sampler.max-batch-length MAX_BATCH_LENGTH]
+                                                [--data.val.sampler.iters-per-epoch ITERS_PER_EPOCH]
+                                                [--data.val.sampler.num-chunks-per-seg-epoch NUM_CHUNKS_PER_SEG_EPOCH]
+                                                [--data.val.sampler.num-segs-per-class NUM_SEGS_PER_CLASS]
+                                                [--data.val.sampler.num-chunks-per-seg NUM_CHUNKS_PER_SEG]
+                                                [--data.val.sampler.weight-exponent WEIGHT_EXPONENT]
+                                                [--data.val.sampler.weight-mode {custom,uniform,data-prior}]
+                                                [--data.val.sampler.seg-weight-mode {uniform,data-prior}]
+                                                [--data.val.sampler.num-hard-prototypes NUM_HARD_PROTOTYPES]
+                                                [--data.val.sampler.drop-last]
+                                                [--data.val.sampler.sample-all-segments]
+                                                [--data.val.sampler.max-batches-per-epoch MAX_BATCHES_PER_EPOCH]
+                                                [--data.val.sampler.shuffle]
+                                                [--data.val.sampler.seed SEED]
+                                                [--data.val.sampler.length-name LENGTH_NAME]
+                                                [--data.val.sampler.class-name CLASS_NAME]
+                                                [--data.val.sampler.sort-by-length]
+                                                [--data.val.data_loader.num-workers NUM_WORKERS]
+                                                [--swa-start-epoch SWA_START_EPOCH]
+                                                [--trainer CONFIG]
+                                                [--trainer.exp-path EXP_PATH]
+                                                [--trainer.grad-acc-steps GRAD_ACC_STEPS]
+                                                [--trainer.eff-batch-size EFF_BATCH_SIZE]
+                                                [--trainer.num-epochs NUM_EPOCHS]
+                                                [--trainer.max-steps MAX_STEPS]
+                                                [--trainer.log-interval LOG_INTERVAL]
+                                                [--trainer.log-gpu-usage]
+                                                [--trainer.save-steps SAVE_STEPS]
+                                                [--trainer.val-steps VAL_STEPS]
+                                                [--trainer.save-hours SAVE_HOURS]
+                                                [--trainer.val-hours VAL_HOURS]
+                                                [--trainer.use-tensorboard]
+                                                [--trainer.use-wandb]
+                                                [--trainer.wandb.project PROJECT]
+                                                [--trainer.wandb.group GROUP]
+                                                [--trainer.wandb.name NAME]
+                                                [--trainer.wandb.mode {online,offline}]
+                                                [--trainer.ddp-type {ddp,fsdp}]
+                                                [--trainer.fsdp-cpu-offload]
+                                                [--trainer.fsdp-reshard-after-forward FSDP_RESHARD_AFTER_FORWARD]
+                                                [--trainer.fsdp-state-dict-type {full,sharded,local}]
+                                                [--trainer.fsdp-state-dict-cpu-offload]
+                                                [--trainer.fsdp-state-dict-rank0-only]
+                                                [--trainer.fsdp-sync-module-states]
+                                                [--trainer.fsdp-mp-param-dtype {float16,bfloat16,float32,none}]
+                                                [--trainer.fsdp-mp-reduce-dtype {float16,bfloat16,float32,none}]
+                                                [--trainer.fsdp-mp-output-dtype {float16,bfloat16,float32,none}]
+                                                [--trainer.use-amp]
+                                                [--trainer.amp-dtype {float16,bfloat16}]
+                                                [--trainer.bf16-grad-scaler]
+                                                [--trainer.cudnn-benchmark]
+                                                [--trainer.grad-clip GRAD_CLIP]
+                                                [--trainer.grad-clip-norm {inf,1,2}]
+                                                [--trainer.swa-start SWA_START]
+                                                [--trainer.swa-lr SWA_LR]
+                                                [--trainer.swa-anneal-steps SWA_ANNEAL_STEPS]
+                                                [--trainer.swa-update-steps SWA_UPDATE_STEPS]
+                                                [--trainer.bn-update-steps BN_UPDATE_STEPS]
+                                                [--trainer.optim CONFIG]
+                                                [--trainer.optim.opt-type {sgd,adam,adamw,radam,adadelta,adagrad,sparse_adam,adamax,asgd,lbfgs,rmsprop,rprop}]
+                                                [--trainer.optim.lr LR]
+                                                [--trainer.optim.momentum MOMENTUM]
+                                                [--trainer.optim.beta1 BETA1]
+                                                [--trainer.optim.beta2 BETA2]
+                                                [--trainer.optim.rho RHO]
+                                                [--trainer.optim.eps EPS]
+                                                [--trainer.optim.weight-decay WEIGHT_DECAY]
+                                                [--trainer.optim.amsgrad]
+                                                [--trainer.optim.nesterov]
+                                                [--trainer.optim.lambd LAMBD]
+                                                [--trainer.optim.asgd-alpha ASGD_ALPHA]
+                                                [--trainer.optim.t0 T0]
+                                                [--trainer.optim.rmsprop-alpha RMSPROP_ALPHA]
+                                                [--trainer.optim.centered]
+                                                [--trainer.optim.lr-decay LR_DECAY]
+                                                [--trainer.optim.init-acc-val INIT_ACC_VAL]
+                                                [--trainer.optim.max-iter MAX_ITER]
+                                                [--trainer.lrsched CONFIG]
+                                                [--trainer.lrsched.lrsch-type {none,exp_lr,invpow_lr,cos_lr,adamcos_lr,red_lr_on_plateau,noam_lr,triangular_lr}]
+                                                [--trainer.lrsched.decay-rate DECAY_RATE]
+                                                [--trainer.lrsched.decay-steps DECAY_STEPS]
+                                                [--trainer.lrsched.power POWER]
+                                                [--trainer.lrsched.hold-steps HOLD_STEPS]
+                                                [--trainer.lrsched.t T]
+                                                [--trainer.lrsched.t-mul T_MUL]
+                                                [--trainer.lrsched.gamma GAMMA]
+                                                [--trainer.lrsched.warm-restarts]
+                                                [--trainer.lrsched.monitor MONITOR]
+                                                [--trainer.lrsched.mode {min,max}]
+                                                [--trainer.lrsched.factor FACTOR]
+                                                [--trainer.lrsched.patience PATIENCE]
+                                                [--trainer.lrsched.threshold THRESHOLD]
+                                                [--trainer.lrsched.threshold_mode {rel,abs}]
+                                                [--trainer.lrsched.cooldown COOLDOWN]
+                                                [--trainer.lrsched.eps EPS]
+                                                [--trainer.lrsched.min-lr MIN_LR]
+                                                [--trainer.lrsched.warmup-steps WARMUP_STEPS]
+                                                [--trainer.lrsched.d-model D_MODEL]
+                                                [--trainer.lrsched.lr-factor LR_FACTOR]
+                                                [--trainer.lrsched.update-lr-on-opt-step]
+                                                [--trainer.wdsched CONFIG]
+                                                [--trainer.wdsched.wdsch-type {none,cos_wd}]
+                                                [--trainer.wdsched.initial-wd INITIAL_WD]
+                                                [--trainer.wdsched.warmup-steps WARMUP_STEPS]
+                                                [--trainer.wdsched.update-wd-on-opt-step]
+                                                [--trainer.input-key INPUT_KEY]
+                                                [--trainer.target-key TARGET_KEY]
+                                                [--trainer.train-mode {full,frozen,frozen-feat-extractor,pooling,proj-head,output-layer}]
+                                                [--trainer.xvector-sig-reg-weight XVECTOR_SIG_REG_WEIGHT]
+                                                [--trainer.prototype-sig-reg-weight PROTOTYPE_SIG_REG_WEIGHT]
+                                                [--trainer.prototype-code-rate-weight PROTOTYPE_CODE_RATE_WEIGHT]
+                                                [--num-gpus NUM_GPUS]
+                                                [--master-port MASTER_PORT]
+                                                [--seed SEED] [-v {0,1,2,3}]
+                                                [--model CONFIG]
+                                                [--model.encoder-dropout-rate ENCODER_DROPOUT_RATE]
+                                                [--model.resnet-lr RESNET_LR]
+                                                [--model.resnet-weight-decay RESNET_WEIGHT_DECAY]
+                                                [--model.override-sig-reg]
+                                                [--model.enable-xvector-sig-reg]
+                                                [--model.xvector_sig_reg CONFIG]
+                                                [--model.xvector_sig_reg.num-slices NUM_SLICES]
+                                                [--model.xvector_sig_reg.num-points NUM_POINTS]
+                                                [--model.xvector_sig_reg.t-max T_MAX]
+                                                [--model.xvector_sig_reg.seed SEED]
+                                                [--model.xvector_sig_reg.multi-view]
+                                                [--model.xvector_sig_reg.projection-chunk-size PROJECTION_CHUNK_SIZE]
+                                                [--model.xvector_sig_reg.distributed-mode {local,global_data}]
+                                                [--model.xvector_sig_reg.reduction {mean,sum,none}]
+                                                [--model.xvector-dim XVECTOR_DIM]
+                                                [--model.proj-use-norm]
+                                                [--model.proj-norm-layer {batch-norm,layer-norm,rms-norm}]
+                                                [--model.proj-norm-before]
+                                                [--model.bias-weight-decay BIAS_WEIGHT_DECAY]
+                                                [--model.pooling-weight-decay POOLING_WEIGHT_DECAY]
+                                                [--model.proj-weight-decay PROJ_WEIGHT_DECAY]
+                                                [--model.head-weight-decay HEAD_WEIGHT_DECAY]
+                                                [--model.override-head]
+                                                [--model.head CONFIG]
+                                                [--model.head.head-type {classif,none}]
+                                                [--model.head.enable-loss]
+                                                [--model.head.reduction {none,mean,sum}]
+                                                [--model.head.loss-type {softmax,cos-softmax,arc-softmax,subcenter-arc-softmax}]
+                                                [--model.head.cos-scale COS_SCALE]
+                                                [--model.head.margin MARGIN]
+                                                [--model.head.margin-warmup-steps MARGIN_WARMUP_STEPS]
+                                                [--model.head.intertop-k INTERTOP_K]
+                                                [--model.head.intertop-margin INTERTOP_MARGIN]
+                                                [--model.head.num-subcenters NUM_SUBCENTERS]
+                                                [--model.head.num-classes NUM_CLASSES]
+                                                [--model.head.label-smoothing LABEL_SMOOTHING]
+                                                [--model.head.enable-prototype-code-rate]
+                                                [--model.head.prototype_code_rate CONFIG]
+                                                [--model.head.prototype_code_rate.eps EPS]
+                                                [--model.head.prototype_code_rate.jitter JITTER]
+                                                [--model.head.prototype_code_rate.gamma-1 GAMMA_1]
+                                                [--model.head.prototype_code_rate.gamma-2 GAMMA_2]
+                                                [--model.head.prototype_code_rate.normalize]
+                                                [--model.head.enable-prototype-sig-reg]
+                                                [--model.head.prototype_sig_reg CONFIG]
+                                                [--model.head.prototype_sig_reg.num-slices NUM_SLICES]
+                                                [--model.head.prototype_sig_reg.num-points NUM_POINTS]
+                                                [--model.head.prototype_sig_reg.t-max T_MAX]
+                                                [--model.head.prototype_sig_reg.seed SEED]
+                                                [--model.head.prototype_sig_reg.multi-view]
+                                                [--model.head.prototype_sig_reg.projection-chunk-size PROJECTION_CHUNK_SIZE]
+                                                [--model.head.prototype_sig_reg.distributed-mode {local,global_data}]
+                                                [--model.head.prototype_sig_reg.reduction {mean,sum,none}]
+                                                --in-model-file IN_MODEL_FILE
+
+   options:
+     -h, --help            Show this help message and exit.
+     --cfg CFG             Path to a configuration file.
+     --print_config [=flags]
+                           Print the configuration after applying all other
+                           arguments and exit. The optional flags customizes the
+                           output and are one or more keywords separated by
+                           comma. The supported flags are: skip_default,
+                           skip_unset.
+     --data CONFIG         Path to a configuration file.
+     --swa-start-epoch SWA_START_EPOCH
+                           First completed epoch to average for SWA, followed by
+                           one update per epoch. (type: int, default: null)
+     --trainer CONFIG      Path to a configuration file.
+     --num-gpus NUM_GPUS   number of gpus, if 0 it uses cpu (deprecated) (type:
+                           int, default: 1)
+     --master-port MASTER_PORT
+                           optional override for MASTER_PORT; if None, use
+                           launcher environment (type: int, default: null)
+     --seed SEED           Random seed for training. (type: int, default:
+                           1123581321)
+     -v {0,1,2,3}, --verbose {0,1,2,3}
+                           Verbosity level: 0=error, 1=warning, 2=info, 3=debug.
+                           (type: <function <lambda> at <address>>, default: 1)
+     --model CONFIG        Path to a configuration file.
+     --in-model-file IN_MODEL_FILE
+                           Input XVectorP model checkpoint used to initialize
+                           fine-tuning. (required, type: str)
+
+   Data configuration block containing train/val settings.:
+     --data.train CONFIG   Path to a configuration file.
+     --data.val CONFIG     Path to a configuration file.
+
+   Training data configuration block.:
+     --data.train.dataset CONFIG
+                           Path to a configuration file.
+     --data.train.sampler CONFIG
+                           Path to a configuration file.
+     --data.train.data_loader.num-workers NUM_WORKERS
+                           Number of worker processes for this dataloader. (type:
+                           int, default: 5)
+
+     --data.train.dataset.dataset-path DATASET_PATH
+                           recordings manifest file (kaldi .scp or pandas .csv)
+                           (required)
+     --data.train.dataset.class-names CLASS_NAMES [CLASS_NAMES ...]
+                           list with the names of the types of classes that the
+                           dataset has to return, e.g., speaker, language
+                           (default: null)
+     --data.train.dataset.extra-attrs EXTRA_ATTRS [EXTRA_ATTRS ...]
+                           extra segment attributes to return without conversion
+                           (default: null)
+     --data.train.dataset.tokenizer-mappings TOKENIZER_MAPPINGS [TOKENIZER_MAPPINGS ...]
+                           list mapping segment_set fields and tokenizer names to
+                           output names, e.g., text->text-1->text_ids, this
+                           argument has to be sync with tokenizer_files.
+                           (default: null)
+     --data.train.dataset.tokenizer-files TOKENIZER_FILES [TOKENIZER_FILES ...]
+                           list of tokenizer names and configuration files, e.g.,
+                           text-1:/path/to/tokenizer.yml, this argument has to be
+                           sync with tokenizer_mappings. (default: null)
+     --data.train.dataset.bpe-model BPE_MODEL
+                           bpe model for the text label (default: null)
+     --data.train.dataset.aug-cfgs AUG_CFGS [AUG_CFGS ...]
+                           augmentation configuration file. (default: null)
+     --data.train.dataset.num-augs NUM_AUGS
+                           number of augmentations per segment and augmentation
+                           type (type: int, default: 1)
+     --data.train.dataset.num-aug-mix NUM_AUG_MIX
+                           number of AugMix augmentations per segment (type: int,
+                           default: 0)
+     --data.train.dataset.aug-mix-alpha AUG_MIX_ALPHA
+                           number of AugMix augmentations per segment (type:
+                           float, default: 0.5)
+     --data.train.dataset.target-sample-freq TARGET_SAMPLE_FREQ
+                           target sampling frequencey, if not None all audios are
+                           converted to this sample freq (type: int, default:
+                           null)
+     --data.train.dataset.enable-tel-codecs-if ENABLE_TEL_CODECS_IF
+                           condition to enable telephone codec augmentation, for
+                           example use only if the segment is not conv. tel.
+                           speech: source_type != 'cts' (default: null)
+     --data.train.dataset.enable-media-codecs-if ENABLE_MEDIA_CODECS_IF
+                           condition to enable media codec augmentation, for
+                           example use only if the segment is audio from video:
+                           source_type == 'afv' (default: null)
+     --data.train.dataset.enable-transcodec-if ENABLE_TRANSCODEC_IF
+                           condition to enable transcodec augmentation, for
+                           example use transcodec only if the segment is spoof:
+                           spoof_det == 'spoof' (default: null)
+     --data.train.dataset.seed SEED
+                           random seed (type: int, default: 11235811)
+     --data.train.dataset.wav-scale WAV_SCALE
+                           multiplicative factor for waveform (type: float,
+                           default: 1.0)
+
+     --data.train.sampler.sampler-type {class_weighted_random_seg_chunk_sampler,random_seg_chunk_sampler,seg_sampler,seg_chunk_sampler,bucketing_seg_sampler}
+                           Type of sampler to use. Determines the batching and
+                           sampling strategy for segment or chunk data. (default:
+                           class_weighted_random_seg_chunk_sampler)
+     --data.train.sampler.base-sampler-type {seg_sampler,bucketing_seg_sampler}
+                           Base sampler class used by samplers like
+                           seg_chunk_sampler or bucketing_seg_sampler to draw
+                           batches. (default: seg_sampler)
+     --data.train.sampler.subbase-sampler-type {seg_sampler,bucketing_seg_sampler}
+                           Sampler used as a base within a bucketing sampler
+                           (used when base-sampler-type is
+                           bucketing_seg_sampler). (default: seg_sampler)
+     --data.train.sampler.num-buckets NUM_BUCKETS
+                           Number of buckets to divide the dataset into by
+                           segment length (for bucketing samplers). (type: int,
+                           default: 10)
+     --data.train.sampler.min-chunk-length MIN_CHUNK_LENGTH
+                           Minimum chunk duration in seconds when slicing
+                           segments into chunks. (type: float, default: 4.0)
+     --data.train.sampler.max-chunk-length MAX_CHUNK_LENGTH
+                           Maximum chunk duration in seconds. If not set, equals
+                           min-chunk-length. (type: float, default: null)
+     --data.train.sampler.min-chunk-overlap MIN_CHUNK_OVERLAP
+                           Minimum overlap in seconds between consecutive chunks
+                           extracted from a segment. (type: float, default: 0.0)
+     --data.train.sampler.max-chunk-overlap MAX_CHUNK_OVERLAP
+                           Maximum overlap in seconds between chunks. If None,
+                           uses min-chunk-overlap. (type: float, default: null)
+     --data.train.sampler.length-sampling-method {uniform,maximum}
+                           Strategy for sampling chunk lengths. 'uniform' draws
+                           from a range, 'maximum' always uses max-chunk-length.
+                           (default: uniform)
+     --data.train.sampler.min-batch-size MIN_BATCH_SIZE
+                           Minimum number of samples (segments/chunks) in a batch
+                           per GPU. (type: int, default: 1)
+     --data.train.sampler.max-batch-size MAX_BATCH_SIZE
+                           Maximum batch size per GPU. If None, it will be
+                           estimated based on max-batch-length. (type: int,
+                           default: null)
+     --data.train.sampler.batch-size BATCH_SIZE
+                           (Deprecated) Use --min-batch-size instead. Sets fixed
+                           batch size if provided. (type: int, default: null)
+     --data.train.sampler.max-batch-length MAX_BATCH_LENGTH, --data.train.sampler.max-batch-duration MAX_BATCH_LENGTH
+                           Maximum total duration (in seconds) of segments/chunks
+                           in a batch. Used to control memory usage. (type:
+                           float, default: null)
+     --data.train.sampler.iters-per-epoch ITERS_PER_EPOCH
+                           (Deprecated) Use --num-chunks-per-seg-epoch instead.
+                           Number of iterations per epoch. (type: <function
+                           <lambda> at <address>>, default: null)
+     --data.train.sampler.num-chunks-per-seg-epoch NUM_CHUNKS_PER_SEG_EPOCH
+                           How many chunks to draw from each segment per epoch.
+                           Can be an int or 'auto'. (type: <function <lambda> at
+                           <address>>, default: auto)
+     --data.train.sampler.num-segs-per-class NUM_SEGS_PER_CLASS
+                           Number of segments to sample per class when forming a
+                           batch (used in class-weighted samplers). (type: int,
+                           default: 1)
+     --data.train.sampler.num-chunks-per-seg NUM_CHUNKS_PER_SEG
+                           Number of chunks to extract per segment in a single
+                           batch. (type: int, default: 1)
+     --data.train.sampler.weight-exponent WEIGHT_EXPONENT
+                           Exponent to apply when transforming class weights
+                           (e.g., for power-law reweighting). (type: float,
+                           default: 1.0)
+     --data.train.sampler.weight-mode {custom,uniform,data-prior}
+                           How to assign weights to classes. 'data-prior' uses
+                           segment durations, 'uniform' uses equal weights.
+                           (default: custom)
+     --data.train.sampler.seg-weight-mode {uniform,data-prior}
+                           How to sample segments within a class. 'uniform' is
+                           equal probability, 'data-prior' uses durations.
+                           (default: uniform)
+     --data.train.sampler.num-hard-prototypes NUM_HARD_PROTOTYPES
+                           Number of hard prototype classes to sample based on
+                           similarity (if affinity matrix is provided). (type:
+                           int, default: 0)
+     --data.train.sampler.drop-last, --no_data.train.sampler.drop-last
+                           Drop the final partial batch in fixed-size SegSampler
+                           mode. (type: bool, default: False)
+     --data.train.sampler.sample-all-segments, --no_data.train.sampler.sample-all-segments
+                           Cover every segment at least once per epoch when
+                           supported by the selected sampler. (type: bool,
+                           default: False)
+     --data.train.sampler.max-batches-per-epoch MAX_BATCHES_PER_EPOCH
+                           Optional limit on number of batches per epoch (across
+                           all samplers). (type: int, default: null)
+     --data.train.sampler.shuffle, --no_data.train.sampler.shuffle
+                           Shuffle segment order at the start of each epoch.
+                           (type: bool, default: False)
+     --data.train.sampler.seed SEED
+                           Random seed for deterministic sampling across epochs
+                           and distributed workers. (type: int, default: 1234)
+     --data.train.sampler.length-name LENGTH_NAME
+                           Column name in the segment table that represents the
+                           segment's duration (in seconds). (default: duration)
+     --data.train.sampler.class-name CLASS_NAME
+                           Column name in the segment table that represents the
+                           class or label of each segment. (default: class_id)
+     --data.train.sampler.sort-by-length, --no_data.train.sampler.sort-by-length
+                           If True, sorts batch items by duration (descending) to
+                           improve padding efficiency. (type: bool, default:
+                           True)
+
+   Validation data configuration block.:
+     --data.val.dataset CONFIG
+                           Path to a configuration file.
+     --data.val.sampler CONFIG
+                           Path to a configuration file.
+     --data.val.data_loader.num-workers NUM_WORKERS
+                           Number of worker processes for this dataloader. (type:
+                           int, default: 5)
+
+     --data.val.dataset.dataset-path DATASET_PATH
+                           recordings manifest file (kaldi .scp or pandas .csv)
+                           (required)
+     --data.val.dataset.class-names CLASS_NAMES [CLASS_NAMES ...]
+                           list with the names of the types of classes that the
+                           dataset has to return, e.g., speaker, language
+                           (default: null)
+     --data.val.dataset.extra-attrs EXTRA_ATTRS [EXTRA_ATTRS ...]
+                           extra segment attributes to return without conversion
+                           (default: null)
+     --data.val.dataset.tokenizer-mappings TOKENIZER_MAPPINGS [TOKENIZER_MAPPINGS ...]
+                           list mapping segment_set fields and tokenizer names to
+                           output names, e.g., text->text-1->text_ids, this
+                           argument has to be sync with tokenizer_files.
+                           (default: null)
+     --data.val.dataset.tokenizer-files TOKENIZER_FILES [TOKENIZER_FILES ...]
+                           list of tokenizer names and configuration files, e.g.,
+                           text-1:/path/to/tokenizer.yml, this argument has to be
+                           sync with tokenizer_mappings. (default: null)
+     --data.val.dataset.bpe-model BPE_MODEL
+                           bpe model for the text label (default: null)
+     --data.val.dataset.aug-cfgs AUG_CFGS [AUG_CFGS ...]
+                           augmentation configuration file. (default: null)
+     --data.val.dataset.num-augs NUM_AUGS
+                           number of augmentations per segment and augmentation
+                           type (type: int, default: 1)
+     --data.val.dataset.num-aug-mix NUM_AUG_MIX
+                           number of AugMix augmentations per segment (type: int,
+                           default: 0)
+     --data.val.dataset.aug-mix-alpha AUG_MIX_ALPHA
+                           number of AugMix augmentations per segment (type:
+                           float, default: 0.5)
+     --data.val.dataset.target-sample-freq TARGET_SAMPLE_FREQ
+                           target sampling frequencey, if not None all audios are
+                           converted to this sample freq (type: int, default:
+                           null)
+     --data.val.dataset.enable-tel-codecs-if ENABLE_TEL_CODECS_IF
+                           condition to enable telephone codec augmentation, for
+                           example use only if the segment is not conv. tel.
+                           speech: source_type != 'cts' (default: null)
+     --data.val.dataset.enable-media-codecs-if ENABLE_MEDIA_CODECS_IF
+                           condition to enable media codec augmentation, for
+                           example use only if the segment is audio from video:
+                           source_type == 'afv' (default: null)
+     --data.val.dataset.enable-transcodec-if ENABLE_TRANSCODEC_IF
+                           condition to enable transcodec augmentation, for
+                           example use transcodec only if the segment is spoof:
+                           spoof_det == 'spoof' (default: null)
+     --data.val.dataset.seed SEED
+                           random seed (type: int, default: 11235811)
+     --data.val.dataset.wav-scale WAV_SCALE
+                           multiplicative factor for waveform (type: float,
+                           default: 1.0)
+
+     --data.val.sampler.sampler-type {class_weighted_random_seg_chunk_sampler,random_seg_chunk_sampler,seg_sampler,seg_chunk_sampler,bucketing_seg_sampler}
+                           Type of sampler to use. Determines the batching and
+                           sampling strategy for segment or chunk data. (default:
+                           class_weighted_random_seg_chunk_sampler)
+     --data.val.sampler.base-sampler-type {seg_sampler,bucketing_seg_sampler}
+                           Base sampler class used by samplers like
+                           seg_chunk_sampler or bucketing_seg_sampler to draw
+                           batches. (default: seg_sampler)
+     --data.val.sampler.subbase-sampler-type {seg_sampler,bucketing_seg_sampler}
+                           Sampler used as a base within a bucketing sampler
+                           (used when base-sampler-type is
+                           bucketing_seg_sampler). (default: seg_sampler)
+     --data.val.sampler.num-buckets NUM_BUCKETS
+                           Number of buckets to divide the dataset into by
+                           segment length (for bucketing samplers). (type: int,
+                           default: 10)
+     --data.val.sampler.min-chunk-length MIN_CHUNK_LENGTH
+                           Minimum chunk duration in seconds when slicing
+                           segments into chunks. (type: float, default: 4.0)
+     --data.val.sampler.max-chunk-length MAX_CHUNK_LENGTH
+                           Maximum chunk duration in seconds. If not set, equals
+                           min-chunk-length. (type: float, default: null)
+     --data.val.sampler.min-chunk-overlap MIN_CHUNK_OVERLAP
+                           Minimum overlap in seconds between consecutive chunks
+                           extracted from a segment. (type: float, default: 0.0)
+     --data.val.sampler.max-chunk-overlap MAX_CHUNK_OVERLAP
+                           Maximum overlap in seconds between chunks. If None,
+                           uses min-chunk-overlap. (type: float, default: null)
+     --data.val.sampler.length-sampling-method {uniform,maximum}
+                           Strategy for sampling chunk lengths. 'uniform' draws
+                           from a range, 'maximum' always uses max-chunk-length.
+                           (default: uniform)
+     --data.val.sampler.min-batch-size MIN_BATCH_SIZE
+                           Minimum number of samples (segments/chunks) in a batch
+                           per GPU. (type: int, default: 1)
+     --data.val.sampler.max-batch-size MAX_BATCH_SIZE
+                           Maximum batch size per GPU. If None, it will be
+                           estimated based on max-batch-length. (type: int,
+                           default: null)
+     --data.val.sampler.batch-size BATCH_SIZE
+                           (Deprecated) Use --min-batch-size instead. Sets fixed
+                           batch size if provided. (type: int, default: null)
+     --data.val.sampler.max-batch-length MAX_BATCH_LENGTH, --data.val.sampler.max-batch-duration MAX_BATCH_LENGTH
+                           Maximum total duration (in seconds) of segments/chunks
+                           in a batch. Used to control memory usage. (type:
+                           float, default: null)
+     --data.val.sampler.iters-per-epoch ITERS_PER_EPOCH
+                           (Deprecated) Use --num-chunks-per-seg-epoch instead.
+                           Number of iterations per epoch. (type: <function
+                           <lambda> at <address>>, default: null)
+     --data.val.sampler.num-chunks-per-seg-epoch NUM_CHUNKS_PER_SEG_EPOCH
+                           How many chunks to draw from each segment per epoch.
+                           Can be an int or 'auto'. (type: <function <lambda> at
+                           <address>>, default: auto)
+     --data.val.sampler.num-segs-per-class NUM_SEGS_PER_CLASS
+                           Number of segments to sample per class when forming a
+                           batch (used in class-weighted samplers). (type: int,
+                           default: 1)
+     --data.val.sampler.num-chunks-per-seg NUM_CHUNKS_PER_SEG
+                           Number of chunks to extract per segment in a single
+                           batch. (type: int, default: 1)
+     --data.val.sampler.weight-exponent WEIGHT_EXPONENT
+                           Exponent to apply when transforming class weights
+                           (e.g., for power-law reweighting). (type: float,
+                           default: 1.0)
+     --data.val.sampler.weight-mode {custom,uniform,data-prior}
+                           How to assign weights to classes. 'data-prior' uses
+                           segment durations, 'uniform' uses equal weights.
+                           (default: custom)
+     --data.val.sampler.seg-weight-mode {uniform,data-prior}
+                           How to sample segments within a class. 'uniform' is
+                           equal probability, 'data-prior' uses durations.
+                           (default: uniform)
+     --data.val.sampler.num-hard-prototypes NUM_HARD_PROTOTYPES
+                           Number of hard prototype classes to sample based on
+                           similarity (if affinity matrix is provided). (type:
+                           int, default: 0)
+     --data.val.sampler.drop-last, --no_data.val.sampler.drop-last
+                           Drop the final partial batch in fixed-size SegSampler
+                           mode. (type: bool, default: False)
+     --data.val.sampler.sample-all-segments, --no_data.val.sampler.sample-all-segments
+                           Cover every segment at least once per epoch when
+                           supported by the selected sampler. (type: bool,
+                           default: False)
+     --data.val.sampler.max-batches-per-epoch MAX_BATCHES_PER_EPOCH
+                           Optional limit on number of batches per epoch (across
+                           all samplers). (type: int, default: null)
+     --data.val.sampler.shuffle, --no_data.val.sampler.shuffle
+                           Shuffle segment order at the start of each epoch.
+                           (type: bool, default: False)
+     --data.val.sampler.seed SEED
+                           Random seed for deterministic sampling across epochs
+                           and distributed workers. (type: int, default: 1234)
+     --data.val.sampler.length-name LENGTH_NAME
+                           Column name in the segment table that represents the
+                           segment's duration (in seconds). (default: duration)
+     --data.val.sampler.class-name CLASS_NAME
+                           Column name in the segment table that represents the
+                           class or label of each segment. (default: class_id)
+     --data.val.sampler.sort-by-length, --no_data.val.sampler.sort-by-length
+                           If True, sorts batch items by duration (descending) to
+                           improve padding efficiency. (type: bool, default:
+                           True)
+
+     --trainer.exp-path EXP_PATH
+                           Path to the experiment directory for logs and
+                           checkpoints. (default: null)
+     --trainer.grad-acc-steps GRAD_ACC_STEPS
+                           Number of batches to accumulate gradients before
+                           optimizer step. (type: int, default: 1)
+     --trainer.eff-batch-size EFF_BATCH_SIZE
+                           Target effective batch size. Overrides grad-acc-steps
+                           based on dataset and world size. (type: int, default:
+                           null)
+     --trainer.num-epochs NUM_EPOCHS
+                           Total number of training epochs. (type: int, default:
+                           200)
+     --trainer.max-steps MAX_STEPS
+                           Maximum number of optimization steps. Overrides num-
+                           epochs if set. (type: int, default: null)
+     --trainer.log-interval LOG_INTERVAL
+                           Number of steps between logging to stdout or loggers.
+                           (type: int, default: 1000)
+     --trainer.log-gpu-usage, --no_trainer.log-gpu-usage
+                           Enable GPU memory and utilization logging (e.g., in
+                           TensorBoard). (type: bool, default: False)
+     --trainer.save-steps SAVE_STEPS
+                           Interval (in steps) between saving model checkpoints.
+                           If None, saves at epoch end only. (type: int, default:
+                           null)
+     --trainer.val-steps VAL_STEPS
+                           Interval (in steps) between validation passes. If
+                           None, validates only at epoch end. (type: int,
+                           default: null)
+     --trainer.save-hours SAVE_HOURS
+                           Minimum hours between saving checkpoints based on
+                           wall-clock time. (type: float, default: null)
+     --trainer.val-hours VAL_HOURS
+                           Minimum hours between validation runs based on wall-
+                           clock time. (type: float, default: null)
+     --trainer.use-tensorboard, --no_trainer.use-tensorboard
+                           Enable TensorBoard logging. (type: bool, default:
+                           False)
+     --trainer.use-wandb, --no_trainer.use-wandb
+                           Enable Weights & Biases (W&B) experiment tracking.
+                           (type: bool, default: False)
+     --trainer.wandb.project PROJECT
+                           Name of the W&B project. (default: null)
+     --trainer.wandb.group GROUP
+                           W&B group name for multiple runs. (default: null)
+     --trainer.wandb.name NAME
+                           Run name to appear in the W&B dashboard. (default:
+                           null)
+     --trainer.wandb.mode {online,offline}
+                           W&B logging mode: 'online' to sync or 'offline' to log
+                           locally. (default: online)
+     --trainer.ddp-type {ddp,fsdp}
+                           Distributed backend: standard DDP or torch FSDP
+                           sharded/full. (default: ddp)
+     --trainer.fsdp-cpu-offload, --no_trainer.fsdp-cpu-offload
+                           Whether to offload parameters to CPU during training
+                           (used in FSDP). (type: bool, default: False)
+     --trainer.fsdp-reshard-after-forward FSDP_RESHARD_AFTER_FORWARD
+                           Control FSDP2 resharding after forward (None=default
+                           child=True/root=False, True/False override,
+                           int=reshard to smaller world size). (default: null)
+     --trainer.fsdp-state-dict-type {full,sharded,local}
+                           State dict format to use for saving/loading FSDP
+                           models. (default: full)
+     --trainer.fsdp-state-dict-cpu-offload, --no_trainer.fsdp-state-dict-cpu-offload
+                           Offload FSDP state dicts to CPU when saving/loading.
+                           (type: bool, default: True)
+     --trainer.fsdp-state-dict-rank0-only, --no_trainer.fsdp-state-dict-rank0-only
+                           Gather full FSDP state dict only on rank 0. (type:
+                           bool, default: True)
+     --trainer.fsdp-sync-module-states, --no_trainer.fsdp-sync-module-states
+                           Synchronize module states before the first FSDP
+                           forward pass. (type: bool, default: False)
+     --trainer.fsdp-mp-param-dtype {float16,bfloat16,float32,none}
+                           Override FSDP mixed-precision param dtype (default
+                           uses amp-dtype when AMP is enabled). Use 'none' to
+                           disable. (default: null)
+     --trainer.fsdp-mp-reduce-dtype {float16,bfloat16,float32,none}
+                           Override FSDP mixed-precision reduce dtype (default
+                           uses amp-dtype when AMP is enabled). Use 'none' to
+                           disable. (default: null)
+     --trainer.fsdp-mp-output-dtype {float16,bfloat16,float32,none}
+                           Override FSDP mixed-precision output dtype (default
+                           uses amp-dtype when AMP is enabled). Use 'none' to
+                           disable. (default: null)
+     --trainer.use-amp, --no_trainer.use-amp
+                           Enable automatic mixed precision (AMP) training.
+                           (type: bool, default: False)
+     --trainer.amp-dtype {float16,bfloat16}
+                           AMP data type. Choose 'float16' or 'bfloat16'.
+                           (default: float16)
+     --trainer.bf16-grad-scaler, --no_trainer.bf16-grad-scaler
+                           Enable gradient scaling for bfloat16 (BF16) training.
+                           (type: bool, default: False)
+     --trainer.cudnn-benchmark, --no_trainer.cudnn-benchmark
+                           Benchmark cuDNN convolution algorithms. (type: bool,
+                           default: False)
+     --trainer.grad-clip GRAD_CLIP
+                           Maximum gradient norm. Non-positive values use a cap
+                           of 30000. (type: float, default: 0)
+     --trainer.grad-clip-norm {inf,1,2}
+                           Norm type used for gradient clipping (L1, L2, or L∞).
+                           (default: 2)
+     --trainer.swa-start SWA_START
+                           Step at which to start Stochastic Weight Averaging
+                           (SWA). Disabled if 0. (type: int, default: 0)
+     --trainer.swa-lr SWA_LR
+                           Learning rate for SWA optimization phase. (type:
+                           float, default: 0.001)
+     --trainer.swa-anneal-steps SWA_ANNEAL_STEPS
+                           Number of steps to anneal SWA learning rate. (type:
+                           int, default: 50000)
+     --trainer.swa-update-steps SWA_UPDATE_STEPS
+                           How frequently (in steps) to update SWA weights.
+                           (type: int, default: 5000)
+     --trainer.bn-update-steps BN_UPDATE_STEPS
+                           Steps used to update BatchNorm statistics after SWA
+                           finalization. (type: int, default: 5000)
+     --trainer.optim CONFIG
+                           Path to a configuration file.
+     --trainer.lrsched CONFIG
+                           Path to a configuration file.
+     --trainer.wdsched CONFIG
+                           Path to a configuration file.
+     --trainer.input-key INPUT_KEY
+                           Batch dictionary key that contains the tensor fed to
+                           the model. (default: audio_aug)
+     --trainer.target-key TARGET_KEY
+                           Batch dictionary key that contains the supervision
+                           targets. (default: speaker)
+     --trainer.train-mode {full,frozen,frozen-feat-extractor,pooling,proj-head,output-layer}
+                           Named train-mode to activate inside the model (full,
+                           frozen, frozen-feat-extractor, pooling, proj-head,
+                           output-layer). (default: full)
+     --trainer.xvector-sig-reg-weight XVECTOR_SIG_REG_WEIGHT
+                           Weight added for global x-vector SIGReg. (type: float,
+                           default: 0.0)
+     --trainer.prototype-sig-reg-weight PROTOTYPE_SIG_REG_WEIGHT
+                           Weight added for the prototype SIGReg regularizer.
+                           (type: float, default: 0.0)
+     --trainer.prototype-code-rate-weight PROTOTYPE_CODE_RATE_WEIGHT
+                           Weight applied to the prototype code-rate regularizer.
+                           (type: float, default: 0.0)
+
+     --trainer.optim.opt-type {sgd,adam,adamw,radam,adadelta,adagrad,sparse_adam,adamax,asgd,lbfgs,rmsprop,rprop}
+                           Optimizers: SGD, Adam, AdaDelta, AdaGrad, SparseAdam
+                           AdaMax, ASGD, LBFGS, RMSprop, Rprop (type: <method
+                           'lower' of 'str' objects>, default: adam)
+     --trainer.optim.lr LR
+                           Initial learning rate (type: float, default: 0.001)
+     --trainer.optim.momentum MOMENTUM
+                           Momentum (type: float, default: 0.6)
+     --trainer.optim.beta1 BETA1
+                           Beta_1 in Adam optimizers, coefficient used for
+                           computing running averages of gradient (type: float,
+                           default: 0.9)
+     --trainer.optim.beta2 BETA2
+                           Beta_2 in Adam optimizerscoefficient used for
+                           computing running averages of gradient square (type:
+                           float, default: 0.99)
+     --trainer.optim.rho RHO
+                           Rho in AdaDelta,coefficient used for computing a
+                           running average of squared gradients (type: float,
+                           default: 0.9)
+     --trainer.optim.eps EPS
+                           Epsilon in RMSprop and Adam optimizers term added to
+                           the denominator to improve numerical stability (type:
+                           float, default: 1e-08)
+     --trainer.optim.weight-decay WEIGHT_DECAY
+                           L2 regularization coefficient (type: float, default:
+                           1e-06)
+     --trainer.optim.amsgrad
+                           AMSGrad variant of Adam (default: False)
+     --trainer.optim.nesterov
+                           Use Nesterov momentum in SGD (default: False)
+     --trainer.optim.lambd LAMBD
+                           decay term in ASGD (type: float, default: 0.0001)
+     --trainer.optim.asgd-alpha ASGD_ALPHA
+                           power for eta update in ASGD (type: float, default:
+                           0.75)
+     --trainer.optim.t0 T0
+                           point at which to start averaging in ASGD (type:
+                           float, default: 1000000.0)
+     --trainer.optim.rmsprop-alpha RMSPROP_ALPHA
+                           smoothing constant in RMSprop (type: float, default:
+                           0.99)
+     --trainer.optim.centered
+                           Compute centered RMSprop, gradient normalized by its
+                           variance (default: False)
+     --trainer.optim.lr-decay LR_DECAY
+                           Learning rate decay in AdaGrad optimizer (type: float,
+                           default: 1e-06)
+     --trainer.optim.init-acc-val INIT_ACC_VAL
+                           Init accum value in Adagrad (type: float, default: 0)
+     --trainer.optim.max-iter MAX_ITER
+                           max iterations in LBFGS (type: int, default: 20)
+
+     --trainer.lrsched.lrsch-type {none,exp_lr,invpow_lr,cos_lr,adamcos_lr,red_lr_on_plateau,noam_lr,triangular_lr}
+                           Learning rate scheduler type (e.g., exp_lr, invpow_lr,
+                           cos_lr, adamcos_lr, red_lr_on_plateau, noam_lr,
+                           triangular_lr). (type: <method 'lower' of 'str'
+                           objects>, default: none)
+     --trainer.lrsched.decay-rate DECAY_RATE
+                           Exponential decay factor applied every decay_steps.
+                           (type: float, default: 0.01)
+     --trainer.lrsched.decay-steps DECAY_STEPS
+                           Number of steps between exponential decays. (type:
+                           int, default: 100)
+     --trainer.lrsched.power POWER
+                           Exponent for inverse power decay (lr ~ step^-power).
+                           (type: float, default: 0.5)
+     --trainer.lrsched.hold-steps HOLD_STEPS
+                           Number of steps to hold the initial lr before decay.
+                           (type: int, default: 10)
+     --trainer.lrsched.t T
+                           Cycle length for cosine/triangular schedules (in
+                           steps). (type: int, default: 10)
+     --trainer.lrsched.t-mul T_MUL
+                           Cycle length multiplier after each restart
+                           (cos/triangular). (type: int, default: 1)
+     --trainer.lrsched.gamma GAMMA
+                           Max lr multiplier after each restart (cos/triangular).
+                           (type: float, default: 1.0)
+     --trainer.lrsched.warm-restarts, --no_trainer.lrsched.warm-restarts
+                           Enable warm restarts in cosine schedules. (type: bool,
+                           default: False)
+     --trainer.lrsched.monitor MONITOR
+                           Metric name to monitor for ReduceLROnPlateau.
+                           (default: val_loss)
+     --trainer.lrsched.mode {min,max}
+                           Whether lower or higher metric is better for plateau
+                           reduction. (default: min)
+     --trainer.lrsched.factor FACTOR
+                           Multiply lr by this factor when plateau reduction
+                           triggers. (type: float, default: 0.1)
+     --trainer.lrsched.patience PATIENCE
+                           Epochs with no improvement before reducing lr. (type:
+                           int, default: 10)
+     --trainer.lrsched.threshold THRESHOLD
+                           Minimum change to qualify as an improvement. (type:
+                           float, default: 0.0001)
+     --trainer.lrsched.threshold_mode {rel,abs}
+                           Use relative or absolute threshold for improvements.
+                           (default: rel)
+     --trainer.lrsched.cooldown COOLDOWN
+                           Epochs to wait after a reduction before resuming
+                           checks. (type: int, default: 0)
+     --trainer.lrsched.eps EPS
+                           Minimum lr change; smaller updates are ignored. (type:
+                           float, default: 1e-08)
+     --trainer.lrsched.min-lr MIN_LR
+                           Lower bound for learning rate. (type: float, default:
+                           0)
+     --trainer.lrsched.warmup-steps WARMUP_STEPS
+                           Steps to linearly warm up lr from 0 to the base value.
+                           (type: int, default: null)
+     --trainer.lrsched.d-model D_MODEL
+                           Transformer model dimension for Noam schedule. (type:
+                           int, default: null)
+     --trainer.lrsched.lr-factor LR_FACTOR
+                           Scale factor applied to the Noam learning rate. (type:
+                           float, default: 1)
+     --trainer.lrsched.update-lr-on-opt-step, --no_trainer.lrsched.update-lr-on-opt-step
+                           Update lr per optimizer step instead of per epoch.
+                           (type: bool, default: True)
+
+     --trainer.wdsched.wdsch-type {none,cos_wd}
+                           Weight decay scheduler type: none (no schedule) or
+                           cos_wd (cosine annealing). (type: <method 'lower' of
+                           'str' objects>, default: none)
+     --trainer.wdsched.initial-wd INITIAL_WD
+                           Initial weight decay value; it should be lower than
+                           the final value defined in the optimizer param groups.
+                           (type: float, default: 1e-05)
+     --trainer.wdsched.warmup-steps WARMUP_STEPS
+                           Number of warmup steps to reach the final weight decay
+                           value. (type: int, default: 0)
+     --trainer.wdsched.update-wd-on-opt-step, --no_trainer.wdsched.update-wd-on-opt-step
+                           Update weight decay every optimizer step instead of
+                           once per epoch. (type: bool, default: True)
+
+     --model.encoder-dropout-rate ENCODER_DROPOUT_RATE
+                           optional dropout rate for the ResNet encoder during
+                           fine-tuning (type: float, default: null)
+     --model.resnet-lr RESNET_LR
+                           optional learning-rate override for ResNet backbone
+                           parameters (type: float, default: null)
+     --model.resnet-weight-decay RESNET_WEIGHT_DECAY
+                           optional weight-decay override for ResNet backbone
+                           parameters (type: float, default: null)
+     --model.override-sig-reg, --no_model.override-sig-reg
+                           replace or disable the saved x-vector SIGReg
+                           configuration (type: bool, default: False)
+     --model.enable-xvector-sig-reg, --no_model.enable-xvector-sig-reg
+                           enable x-vector SIGReg when overriding its
+                           configuration (type: bool, default: False)
+     --model.xvector_sig_reg CONFIG
+                           Path to a configuration file.
+     --model.xvector-dim XVECTOR_DIM
+                           override embedding dimension, rebuilding the
+                           projection and downstream head (type: int, default:
+                           null)
+     --model.proj-use-norm, --no_model.proj-use-norm
+                           enable normalization of the projection input or output
+                           (type: bool, default: null)
+     --model.proj-norm-layer {batch-norm,layer-norm,rms-norm}
+                           override projection normalization type (unchanged by
+                           default) (type: <function <lambda> at <address>>,
+                           default: null)
+     --model.proj-norm-before, --no_model.proj-norm-before
+                           apply normalization before projection; false applies
+                           it after (type: bool, default: null)
+     --model.bias-weight-decay BIAS_WEIGHT_DECAY
+                           optional weight decay override for biases and
+                           normalization parameters (type: float, default: null)
+     --model.pooling-weight-decay POOLING_WEIGHT_DECAY
+                           optional weight decay override for global pooling
+                           parameters (type: float, default: null)
+     --model.proj-weight-decay PROJ_WEIGHT_DECAY
+                           optional weight decay override for projection-head
+                           parameters (type: float, default: null)
+     --model.head-weight-decay HEAD_WEIGHT_DECAY
+                           optional weight decay override for downstream head
+                           parameters (type: float, default: null)
+     --model.override-head, --no_model.override-head
+                           replace or reconfigure the downstream head using the
+                           head options (type: bool, default: False)
+     --model.head CONFIG   Path to a configuration file.
+
+     --model.xvector_sig_reg.num-slices NUM_SLICES
+                           Random projection count (type: int, default: 256)
+     --model.xvector_sig_reg.num-points NUM_POINTS
+                           Frequency-node count (type: int, default: 17)
+     --model.xvector_sig_reg.t-max T_MAX
+                           Symmetric frequency endpoint (type: float, default:
+                           5.0)
+     --model.xvector_sig_reg.seed SEED
+                           Dedicated generator base seed (type: int, default: 0)
+     --model.xvector_sig_reg.multi-view, --no_model.xvector_sig_reg.multi-view
+                           Leading axis indexes views (type: bool, default:
+                           False)
+     --model.xvector_sig_reg.projection-chunk-size PROJECTION_CHUNK_SIZE
+                           Directions per checkpointed chunk (type: int, default:
+                           null)
+     --model.xvector_sig_reg.distributed-mode {local,global_data}
+                           Statistics aggregation mode (default: global_data)
+     --model.xvector_sig_reg.reduction {mean,sum,none}
+                           Reduction across views; directions are always averaged
+                           (default: mean)
+
+     --model.head.head-type {classif,none}
+                           Type of Hydra head to instantiate. (default: classif)
+     --model.head.enable-loss, --no_model.head.enable-loss
+                           if true, the forward method computes the loss if
+                           targets are provided (type: bool, default: True)
+     --model.head.reduction {none,mean,sum}
+                           reduction method for the loss (default: mean)
+     --model.head.loss-type {softmax,cos-softmax,arc-softmax,subcenter-arc-softmax}
+                           loss type: softmax, arc-softmax, cos-softmax,
+                           subcenter-arc-softmax (default: arc-softmax)
+     --model.head.cos-scale COS_SCALE
+                           scale for arcface (type: float, default: 64)
+     --model.head.margin MARGIN
+                           margin for arcface, cosface,... (type: float, default:
+                           0.3)
+     --model.head.margin-warmup-steps MARGIN_WARMUP_STEPS
+                           number of steps until we set the final margin (type:
+                           int, default: 0)
+     --model.head.intertop-k INTERTOP_K
+                           K for InterTopK penalty (type: int, default: 5)
+     --model.head.intertop-margin INTERTOP_MARGIN
+                           margin for InterTopK penalty (type: float, default:
+                           0.0)
+     --model.head.num-subcenters NUM_SUBCENTERS
+                           number of subcenters in subcenter losses (type: int,
+                           default: 2)
+     --model.head.num-classes NUM_CLASSES
+                           number of output classes (type: int, default: null)
+     --model.head.label-smoothing LABEL_SMOOTHING
+                           label smoothing value for cross-entropy loss (type:
+                           float, default: 0.0)
+     --model.head.enable-prototype-code-rate, --no_model.head.enable-prototype-code-rate
+                           enable the computation of the prototype code rate
+                           (type: bool, default: False)
+     --model.head.prototype_code_rate CONFIG
+                           Path to a configuration file.
+     --model.head.enable-prototype-sig-reg, --no_model.head.enable-prototype-sig-reg
+                           compute SIGReg for unnormalized class prototypes
+                           (type: bool, default: False)
+     --model.head.prototype_sig_reg CONFIG
+                           Path to a configuration file.
+
+     --model.head.prototype_code_rate.eps EPS
+                           Distortion tolerance parameter in the coding-rate
+                           formula (type: float, default: 0.5)
+     --model.head.prototype_code_rate.jitter JITTER
+                           Diagonal stabilization added to the identity term
+                           (type: float, default: 1e-06)
+     --model.head.prototype_code_rate.gamma-1 GAMMA_1
+                           Denominator scaling factor in the final coding rate
+                           (type: float, default: 1.0)
+     --model.head.prototype_code_rate.gamma-2 GAMMA_2
+                           Numerator scaling factor applied inside the log-
+                           determinant (type: float, default: 1.0)
+     --model.head.prototype_code_rate.normalize, --no_model.head.prototype_code_rate.normalize
+                           Whether to L2-normalize the input vectors before
+                           computing the rate (type: bool, default: True)
+
+     --model.head.prototype_sig_reg.num-slices NUM_SLICES
+                           Random projection count (type: int, default: 256)
+     --model.head.prototype_sig_reg.num-points NUM_POINTS
+                           Frequency-node count (type: int, default: 17)
+     --model.head.prototype_sig_reg.t-max T_MAX
+                           Symmetric frequency endpoint (type: float, default:
+                           5.0)
+     --model.head.prototype_sig_reg.seed SEED
+                           Dedicated generator base seed (type: int, default: 0)
+     --model.head.prototype_sig_reg.multi-view, --no_model.head.prototype_sig_reg.multi-view
+                           Leading axis indexes views (type: bool, default:
+                           False)
+     --model.head.prototype_sig_reg.projection-chunk-size PROJECTION_CHUNK_SIZE
+                           Directions per checkpointed chunk (type: int, default:
+                           null)
+     --model.head.prototype_sig_reg.distributed-mode {local,global_data}
+                           Statistics aggregation mode (default: local)
+     --model.head.prototype_sig_reg.reduction {mean,sum,none}
+                           Reduction across views; directions are always averaged
+                           (default: mean)
+
+hyperion-finetune-xvectorp wav2vec2
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: text
+
+   usage: finetune_xvectorp.py [options] wav2vec2 [--cfg CFG] [--data CONFIG]
+                                                  [--data.train CONFIG]
+                                                  [--data.train.dataset CONFIG]
+                                                  --data.train.dataset.dataset-path
+                                                  DATASET_PATH
+                                                  [--data.train.dataset.class-names CLASS_NAMES [CLASS_NAMES ...]]
+                                                  [--data.train.dataset.extra-attrs EXTRA_ATTRS [EXTRA_ATTRS ...]]
+                                                  [--data.train.dataset.tokenizer-mappings TOKENIZER_MAPPINGS [TOKENIZER_MAPPINGS ...]]
+                                                  [--data.train.dataset.tokenizer-files TOKENIZER_FILES [TOKENIZER_FILES ...]]
+                                                  [--data.train.dataset.bpe-model BPE_MODEL]
+                                                  [--data.train.dataset.aug-cfgs AUG_CFGS [AUG_CFGS ...]]
+                                                  [--data.train.dataset.num-augs NUM_AUGS]
+                                                  [--data.train.dataset.num-aug-mix NUM_AUG_MIX]
+                                                  [--data.train.dataset.aug-mix-alpha AUG_MIX_ALPHA]
+                                                  [--data.train.dataset.target-sample-freq TARGET_SAMPLE_FREQ]
+                                                  [--data.train.dataset.enable-tel-codecs-if ENABLE_TEL_CODECS_IF]
+                                                  [--data.train.dataset.enable-media-codecs-if ENABLE_MEDIA_CODECS_IF]
+                                                  [--data.train.dataset.enable-transcodec-if ENABLE_TRANSCODEC_IF]
+                                                  [--data.train.dataset.seed SEED]
+                                                  [--data.train.dataset.wav-scale WAV_SCALE]
+                                                  [--data.train.sampler CONFIG]
+                                                  [--data.train.sampler.sampler-type {class_weighted_random_seg_chunk_sampler,random_seg_chunk_sampler,seg_sampler,seg_chunk_sampler,bucketing_seg_sampler}]
+                                                  [--data.train.sampler.base-sampler-type {seg_sampler,bucketing_seg_sampler}]
+                                                  [--data.train.sampler.subbase-sampler-type {seg_sampler,bucketing_seg_sampler}]
+                                                  [--data.train.sampler.num-buckets NUM_BUCKETS]
+                                                  [--data.train.sampler.min-chunk-length MIN_CHUNK_LENGTH]
+                                                  [--data.train.sampler.max-chunk-length MAX_CHUNK_LENGTH]
+                                                  [--data.train.sampler.min-chunk-overlap MIN_CHUNK_OVERLAP]
+                                                  [--data.train.sampler.max-chunk-overlap MAX_CHUNK_OVERLAP]
+                                                  [--data.train.sampler.length-sampling-method {uniform,maximum}]
+                                                  [--data.train.sampler.min-batch-size MIN_BATCH_SIZE]
+                                                  [--data.train.sampler.max-batch-size MAX_BATCH_SIZE]
+                                                  [--data.train.sampler.batch-size BATCH_SIZE]
+                                                  [--data.train.sampler.max-batch-length MAX_BATCH_LENGTH]
+                                                  [--data.train.sampler.iters-per-epoch ITERS_PER_EPOCH]
+                                                  [--data.train.sampler.num-chunks-per-seg-epoch NUM_CHUNKS_PER_SEG_EPOCH]
+                                                  [--data.train.sampler.num-segs-per-class NUM_SEGS_PER_CLASS]
+                                                  [--data.train.sampler.num-chunks-per-seg NUM_CHUNKS_PER_SEG]
+                                                  [--data.train.sampler.weight-exponent WEIGHT_EXPONENT]
+                                                  [--data.train.sampler.weight-mode {custom,uniform,data-prior}]
+                                                  [--data.train.sampler.seg-weight-mode {uniform,data-prior}]
+                                                  [--data.train.sampler.num-hard-prototypes NUM_HARD_PROTOTYPES]
+                                                  [--data.train.sampler.drop-last]
+                                                  [--data.train.sampler.sample-all-segments]
+                                                  [--data.train.sampler.max-batches-per-epoch MAX_BATCHES_PER_EPOCH]
+                                                  [--data.train.sampler.shuffle]
+                                                  [--data.train.sampler.seed SEED]
+                                                  [--data.train.sampler.length-name LENGTH_NAME]
+                                                  [--data.train.sampler.class-name CLASS_NAME]
+                                                  [--data.train.sampler.sort-by-length]
+                                                  [--data.train.data_loader.num-workers NUM_WORKERS]
+                                                  [--data.val CONFIG]
+                                                  [--data.val.dataset CONFIG]
+                                                  --data.val.dataset.dataset-path
+                                                  DATASET_PATH
+                                                  [--data.val.dataset.class-names CLASS_NAMES [CLASS_NAMES ...]]
+                                                  [--data.val.dataset.extra-attrs EXTRA_ATTRS [EXTRA_ATTRS ...]]
+                                                  [--data.val.dataset.tokenizer-mappings TOKENIZER_MAPPINGS [TOKENIZER_MAPPINGS ...]]
+                                                  [--data.val.dataset.tokenizer-files TOKENIZER_FILES [TOKENIZER_FILES ...]]
+                                                  [--data.val.dataset.bpe-model BPE_MODEL]
+                                                  [--data.val.dataset.aug-cfgs AUG_CFGS [AUG_CFGS ...]]
+                                                  [--data.val.dataset.num-augs NUM_AUGS]
+                                                  [--data.val.dataset.num-aug-mix NUM_AUG_MIX]
+                                                  [--data.val.dataset.aug-mix-alpha AUG_MIX_ALPHA]
+                                                  [--data.val.dataset.target-sample-freq TARGET_SAMPLE_FREQ]
+                                                  [--data.val.dataset.enable-tel-codecs-if ENABLE_TEL_CODECS_IF]
+                                                  [--data.val.dataset.enable-media-codecs-if ENABLE_MEDIA_CODECS_IF]
+                                                  [--data.val.dataset.enable-transcodec-if ENABLE_TRANSCODEC_IF]
+                                                  [--data.val.dataset.seed SEED]
+                                                  [--data.val.dataset.wav-scale WAV_SCALE]
+                                                  [--data.val.sampler CONFIG]
+                                                  [--data.val.sampler.sampler-type {class_weighted_random_seg_chunk_sampler,random_seg_chunk_sampler,seg_sampler,seg_chunk_sampler,bucketing_seg_sampler}]
+                                                  [--data.val.sampler.base-sampler-type {seg_sampler,bucketing_seg_sampler}]
+                                                  [--data.val.sampler.subbase-sampler-type {seg_sampler,bucketing_seg_sampler}]
+                                                  [--data.val.sampler.num-buckets NUM_BUCKETS]
+                                                  [--data.val.sampler.min-chunk-length MIN_CHUNK_LENGTH]
+                                                  [--data.val.sampler.max-chunk-length MAX_CHUNK_LENGTH]
+                                                  [--data.val.sampler.min-chunk-overlap MIN_CHUNK_OVERLAP]
+                                                  [--data.val.sampler.max-chunk-overlap MAX_CHUNK_OVERLAP]
+                                                  [--data.val.sampler.length-sampling-method {uniform,maximum}]
+                                                  [--data.val.sampler.min-batch-size MIN_BATCH_SIZE]
+                                                  [--data.val.sampler.max-batch-size MAX_BATCH_SIZE]
+                                                  [--data.val.sampler.batch-size BATCH_SIZE]
+                                                  [--data.val.sampler.max-batch-length MAX_BATCH_LENGTH]
+                                                  [--data.val.sampler.iters-per-epoch ITERS_PER_EPOCH]
+                                                  [--data.val.sampler.num-chunks-per-seg-epoch NUM_CHUNKS_PER_SEG_EPOCH]
+                                                  [--data.val.sampler.num-segs-per-class NUM_SEGS_PER_CLASS]
+                                                  [--data.val.sampler.num-chunks-per-seg NUM_CHUNKS_PER_SEG]
+                                                  [--data.val.sampler.weight-exponent WEIGHT_EXPONENT]
+                                                  [--data.val.sampler.weight-mode {custom,uniform,data-prior}]
+                                                  [--data.val.sampler.seg-weight-mode {uniform,data-prior}]
+                                                  [--data.val.sampler.num-hard-prototypes NUM_HARD_PROTOTYPES]
+                                                  [--data.val.sampler.drop-last]
+                                                  [--data.val.sampler.sample-all-segments]
+                                                  [--data.val.sampler.max-batches-per-epoch MAX_BATCHES_PER_EPOCH]
+                                                  [--data.val.sampler.shuffle]
+                                                  [--data.val.sampler.seed SEED]
+                                                  [--data.val.sampler.length-name LENGTH_NAME]
+                                                  [--data.val.sampler.class-name CLASS_NAME]
+                                                  [--data.val.sampler.sort-by-length]
+                                                  [--data.val.data_loader.num-workers NUM_WORKERS]
+                                                  [--swa-start-epoch SWA_START_EPOCH]
+                                                  [--trainer CONFIG]
+                                                  [--trainer.exp-path EXP_PATH]
+                                                  [--trainer.grad-acc-steps GRAD_ACC_STEPS]
+                                                  [--trainer.eff-batch-size EFF_BATCH_SIZE]
+                                                  [--trainer.num-epochs NUM_EPOCHS]
+                                                  [--trainer.max-steps MAX_STEPS]
+                                                  [--trainer.log-interval LOG_INTERVAL]
+                                                  [--trainer.log-gpu-usage]
+                                                  [--trainer.save-steps SAVE_STEPS]
+                                                  [--trainer.val-steps VAL_STEPS]
+                                                  [--trainer.save-hours SAVE_HOURS]
+                                                  [--trainer.val-hours VAL_HOURS]
+                                                  [--trainer.use-tensorboard]
+                                                  [--trainer.use-wandb]
+                                                  [--trainer.wandb.project PROJECT]
+                                                  [--trainer.wandb.group GROUP]
+                                                  [--trainer.wandb.name NAME]
+                                                  [--trainer.wandb.mode {online,offline}]
+                                                  [--trainer.ddp-type {ddp,fsdp}]
+                                                  [--trainer.fsdp-cpu-offload]
+                                                  [--trainer.fsdp-reshard-after-forward FSDP_RESHARD_AFTER_FORWARD]
+                                                  [--trainer.fsdp-state-dict-type {full,sharded,local}]
+                                                  [--trainer.fsdp-state-dict-cpu-offload]
+                                                  [--trainer.fsdp-state-dict-rank0-only]
+                                                  [--trainer.fsdp-sync-module-states]
+                                                  [--trainer.fsdp-mp-param-dtype {float16,bfloat16,float32,none}]
+                                                  [--trainer.fsdp-mp-reduce-dtype {float16,bfloat16,float32,none}]
+                                                  [--trainer.fsdp-mp-output-dtype {float16,bfloat16,float32,none}]
+                                                  [--trainer.use-amp]
+                                                  [--trainer.amp-dtype {float16,bfloat16}]
+                                                  [--trainer.bf16-grad-scaler]
+                                                  [--trainer.cudnn-benchmark]
+                                                  [--trainer.grad-clip GRAD_CLIP]
+                                                  [--trainer.grad-clip-norm {inf,1,2}]
+                                                  [--trainer.swa-start SWA_START]
+                                                  [--trainer.swa-lr SWA_LR]
+                                                  [--trainer.swa-anneal-steps SWA_ANNEAL_STEPS]
+                                                  [--trainer.swa-update-steps SWA_UPDATE_STEPS]
+                                                  [--trainer.bn-update-steps BN_UPDATE_STEPS]
+                                                  [--trainer.optim CONFIG]
+                                                  [--trainer.optim.opt-type {sgd,adam,adamw,radam,adadelta,adagrad,sparse_adam,adamax,asgd,lbfgs,rmsprop,rprop}]
+                                                  [--trainer.optim.lr LR]
+                                                  [--trainer.optim.momentum MOMENTUM]
+                                                  [--trainer.optim.beta1 BETA1]
+                                                  [--trainer.optim.beta2 BETA2]
+                                                  [--trainer.optim.rho RHO]
+                                                  [--trainer.optim.eps EPS]
+                                                  [--trainer.optim.weight-decay WEIGHT_DECAY]
+                                                  [--trainer.optim.amsgrad]
+                                                  [--trainer.optim.nesterov]
+                                                  [--trainer.optim.lambd LAMBD]
+                                                  [--trainer.optim.asgd-alpha ASGD_ALPHA]
+                                                  [--trainer.optim.t0 T0]
+                                                  [--trainer.optim.rmsprop-alpha RMSPROP_ALPHA]
+                                                  [--trainer.optim.centered]
+                                                  [--trainer.optim.lr-decay LR_DECAY]
+                                                  [--trainer.optim.init-acc-val INIT_ACC_VAL]
+                                                  [--trainer.optim.max-iter MAX_ITER]
+                                                  [--trainer.lrsched CONFIG]
+                                                  [--trainer.lrsched.lrsch-type {none,exp_lr,invpow_lr,cos_lr,adamcos_lr,red_lr_on_plateau,noam_lr,triangular_lr}]
+                                                  [--trainer.lrsched.decay-rate DECAY_RATE]
+                                                  [--trainer.lrsched.decay-steps DECAY_STEPS]
+                                                  [--trainer.lrsched.power POWER]
+                                                  [--trainer.lrsched.hold-steps HOLD_STEPS]
+                                                  [--trainer.lrsched.t T]
+                                                  [--trainer.lrsched.t-mul T_MUL]
+                                                  [--trainer.lrsched.gamma GAMMA]
+                                                  [--trainer.lrsched.warm-restarts]
+                                                  [--trainer.lrsched.monitor MONITOR]
+                                                  [--trainer.lrsched.mode {min,max}]
+                                                  [--trainer.lrsched.factor FACTOR]
+                                                  [--trainer.lrsched.patience PATIENCE]
+                                                  [--trainer.lrsched.threshold THRESHOLD]
+                                                  [--trainer.lrsched.threshold_mode {rel,abs}]
+                                                  [--trainer.lrsched.cooldown COOLDOWN]
+                                                  [--trainer.lrsched.eps EPS]
+                                                  [--trainer.lrsched.min-lr MIN_LR]
+                                                  [--trainer.lrsched.warmup-steps WARMUP_STEPS]
+                                                  [--trainer.lrsched.d-model D_MODEL]
+                                                  [--trainer.lrsched.lr-factor LR_FACTOR]
+                                                  [--trainer.lrsched.update-lr-on-opt-step]
+                                                  [--trainer.wdsched CONFIG]
+                                                  [--trainer.wdsched.wdsch-type {none,cos_wd}]
+                                                  [--trainer.wdsched.initial-wd INITIAL_WD]
+                                                  [--trainer.wdsched.warmup-steps WARMUP_STEPS]
+                                                  [--trainer.wdsched.update-wd-on-opt-step]
+                                                  [--trainer.input-key INPUT_KEY]
+                                                  [--trainer.target-key TARGET_KEY]
+                                                  [--trainer.train-mode {full,frozen,frozen-feat-extractor,pooling,proj-head,output-layer}]
+                                                  [--trainer.xvector-sig-reg-weight XVECTOR_SIG_REG_WEIGHT]
+                                                  [--trainer.prototype-sig-reg-weight PROTOTYPE_SIG_REG_WEIGHT]
+                                                  [--trainer.prototype-code-rate-weight PROTOTYPE_CODE_RATE_WEIGHT]
+                                                  [--num-gpus NUM_GPUS]
+                                                  [--master-port MASTER_PORT]
+                                                  [--seed SEED] [-v {0,1,2,3}]
+                                                  [--model CONFIG]
+                                                  [--model.hf_feats CONFIG]
+                                                  [--model.hf_feats.override-dropouts]
+                                                  [--model.hf_feats.override-spec-augment]
+                                                  [--model.hf_feats.override-lora]
+                                                  [--model.hf_feats.feat-extract-lr FEAT_EXTRACT_LR]
+                                                  [--model.hf_feats.encoder-lr ENCODER_LR]
+                                                  [--model.hf_feats.use-lora]
+                                                  [--model.hf_feats.lora-components {k_proj,q_proj,v_proj,out_proj,intermediate_dense,output_dense} [{k_proj,q_proj,v_proj,out_proj,intermediate_dense,output_dense} ...]]
+                                                  [--model.hf_feats.lora-rank LORA_RANK]
+                                                  [--model.hf_feats.lora-alpha LORA_ALPHA]
+                                                  [--model.hf_feats.lora-dropout LORA_DROPOUT]
+                                                  [--model.hf_feats.lora-merge-weights]
+                                                  [--model.hf_feats.hidden-dropout HIDDEN_DROPOUT]
+                                                  [--model.hf_feats.activation-dropout ACTIVATION_DROPOUT]
+                                                  [--model.hf_feats.attention-dropout ATTENTION_DROPOUT]
+                                                  [--model.hf_feats.apply-spec-augment]
+                                                  [--model.hf_feats.mask-time-prob MASK_TIME_PROB]
+                                                  [--model.hf_feats.mask-time-length MASK_TIME_LENGTH]
+                                                  [--model.hf_feats.mask-time-min-masks MASK_TIME_MIN_MASKS]
+                                                  [--model.hf_feats.mask-feature-prob MASK_FEATURE_PROB]
+                                                  [--model.hf_feats.mask-feature-length MASK_FEATURE_LENGTH]
+                                                  [--model.hf_feats.mask-feature-min-masks MASK_FEATURE_MIN_MASKS]
+                                                  [--model.backbone-feats-lr BACKBONE_FEATS_LR]
+                                                  [--model.backbone-feats-weight-decay BACKBONE_FEATS_WEIGHT_DECAY]
+                                                  [--model.backbone-lr BACKBONE_LR]
+                                                  [--model.backbone-weight-decay BACKBONE_WEIGHT_DECAY]
+                                                  [--model.override-sig-reg]
+                                                  [--model.enable-xvector-sig-reg]
+                                                  [--model.xvector_sig_reg CONFIG]
+                                                  [--model.xvector_sig_reg.num-slices NUM_SLICES]
+                                                  [--model.xvector_sig_reg.num-points NUM_POINTS]
+                                                  [--model.xvector_sig_reg.t-max T_MAX]
+                                                  [--model.xvector_sig_reg.seed SEED]
+                                                  [--model.xvector_sig_reg.multi-view]
+                                                  [--model.xvector_sig_reg.projection-chunk-size PROJECTION_CHUNK_SIZE]
+                                                  [--model.xvector_sig_reg.distributed-mode {local,global_data}]
+                                                  [--model.xvector_sig_reg.reduction {mean,sum,none}]
+                                                  [--model.xvector-dim XVECTOR_DIM]
+                                                  [--model.proj-use-norm]
+                                                  [--model.proj-norm-layer {batch-norm,layer-norm,rms-norm}]
+                                                  [--model.proj-norm-before]
+                                                  [--model.bias-weight-decay BIAS_WEIGHT_DECAY]
+                                                  [--model.pooling-weight-decay POOLING_WEIGHT_DECAY]
+                                                  [--model.proj-weight-decay PROJ_WEIGHT_DECAY]
+                                                  [--model.head-weight-decay HEAD_WEIGHT_DECAY]
+                                                  [--model.override-head]
+                                                  [--model.head CONFIG]
+                                                  [--model.head.head-type {classif,none}]
+                                                  [--model.head.enable-loss]
+                                                  [--model.head.reduction {none,mean,sum}]
+                                                  [--model.head.loss-type {softmax,cos-softmax,arc-softmax,subcenter-arc-softmax}]
+                                                  [--model.head.cos-scale COS_SCALE]
+                                                  [--model.head.margin MARGIN]
+                                                  [--model.head.margin-warmup-steps MARGIN_WARMUP_STEPS]
+                                                  [--model.head.intertop-k INTERTOP_K]
+                                                  [--model.head.intertop-margin INTERTOP_MARGIN]
+                                                  [--model.head.num-subcenters NUM_SUBCENTERS]
+                                                  [--model.head.num-classes NUM_CLASSES]
+                                                  [--model.head.label-smoothing LABEL_SMOOTHING]
+                                                  [--model.head.enable-prototype-code-rate]
+                                                  [--model.head.prototype_code_rate CONFIG]
+                                                  [--model.head.prototype_code_rate.eps EPS]
+                                                  [--model.head.prototype_code_rate.jitter JITTER]
+                                                  [--model.head.prototype_code_rate.gamma-1 GAMMA_1]
+                                                  [--model.head.prototype_code_rate.gamma-2 GAMMA_2]
+                                                  [--model.head.prototype_code_rate.normalize]
+                                                  [--model.head.enable-prototype-sig-reg]
+                                                  [--model.head.prototype_sig_reg CONFIG]
+                                                  [--model.head.prototype_sig_reg.num-slices NUM_SLICES]
+                                                  [--model.head.prototype_sig_reg.num-points NUM_POINTS]
+                                                  [--model.head.prototype_sig_reg.t-max T_MAX]
+                                                  [--model.head.prototype_sig_reg.seed SEED]
+                                                  [--model.head.prototype_sig_reg.multi-view]
+                                                  [--model.head.prototype_sig_reg.projection-chunk-size PROJECTION_CHUNK_SIZE]
+                                                  [--model.head.prototype_sig_reg.distributed-mode {local,global_data}]
+                                                  [--model.head.prototype_sig_reg.reduction {mean,sum,none}]
+                                                  --in-model-file IN_MODEL_FILE
+
+   options:
+     -h, --help            Show this help message and exit.
+     --cfg CFG             Path to a configuration file.
+     --print_config [=flags]
+                           Print the configuration after applying all other
+                           arguments and exit. The optional flags customizes the
+                           output and are one or more keywords separated by
+                           comma. The supported flags are: skip_default,
+                           skip_unset.
+     --data CONFIG         Path to a configuration file.
+     --swa-start-epoch SWA_START_EPOCH
+                           First completed epoch to average for SWA, followed by
+                           one update per epoch. (type: int, default: null)
+     --trainer CONFIG      Path to a configuration file.
+     --num-gpus NUM_GPUS   number of gpus, if 0 it uses cpu (deprecated) (type:
+                           int, default: 1)
+     --master-port MASTER_PORT
+                           optional override for MASTER_PORT; if None, use
+                           launcher environment (type: int, default: null)
+     --seed SEED           Random seed for training. (type: int, default:
+                           1123581321)
+     -v {0,1,2,3}, --verbose {0,1,2,3}
+                           Verbosity level: 0=error, 1=warning, 2=info, 3=debug.
+                           (type: <function <lambda> at <address>>, default: 1)
+     --model CONFIG        Path to a configuration file.
+     --in-model-file IN_MODEL_FILE
+                           Input XVectorP model checkpoint used to initialize
+                           fine-tuning. (required, type: str)
+
+   Data configuration block containing train/val settings.:
+     --data.train CONFIG   Path to a configuration file.
+     --data.val CONFIG     Path to a configuration file.
+
+   Training data configuration block.:
+     --data.train.dataset CONFIG
+                           Path to a configuration file.
+     --data.train.sampler CONFIG
+                           Path to a configuration file.
+     --data.train.data_loader.num-workers NUM_WORKERS
+                           Number of worker processes for this dataloader. (type:
+                           int, default: 5)
+
+     --data.train.dataset.dataset-path DATASET_PATH
+                           recordings manifest file (kaldi .scp or pandas .csv)
+                           (required)
+     --data.train.dataset.class-names CLASS_NAMES [CLASS_NAMES ...]
+                           list with the names of the types of classes that the
+                           dataset has to return, e.g., speaker, language
+                           (default: null)
+     --data.train.dataset.extra-attrs EXTRA_ATTRS [EXTRA_ATTRS ...]
+                           extra segment attributes to return without conversion
+                           (default: null)
+     --data.train.dataset.tokenizer-mappings TOKENIZER_MAPPINGS [TOKENIZER_MAPPINGS ...]
+                           list mapping segment_set fields and tokenizer names to
+                           output names, e.g., text->text-1->text_ids, this
+                           argument has to be sync with tokenizer_files.
+                           (default: null)
+     --data.train.dataset.tokenizer-files TOKENIZER_FILES [TOKENIZER_FILES ...]
+                           list of tokenizer names and configuration files, e.g.,
+                           text-1:/path/to/tokenizer.yml, this argument has to be
+                           sync with tokenizer_mappings. (default: null)
+     --data.train.dataset.bpe-model BPE_MODEL
+                           bpe model for the text label (default: null)
+     --data.train.dataset.aug-cfgs AUG_CFGS [AUG_CFGS ...]
+                           augmentation configuration file. (default: null)
+     --data.train.dataset.num-augs NUM_AUGS
+                           number of augmentations per segment and augmentation
+                           type (type: int, default: 1)
+     --data.train.dataset.num-aug-mix NUM_AUG_MIX
+                           number of AugMix augmentations per segment (type: int,
+                           default: 0)
+     --data.train.dataset.aug-mix-alpha AUG_MIX_ALPHA
+                           number of AugMix augmentations per segment (type:
+                           float, default: 0.5)
+     --data.train.dataset.target-sample-freq TARGET_SAMPLE_FREQ
+                           target sampling frequencey, if not None all audios are
+                           converted to this sample freq (type: int, default:
+                           null)
+     --data.train.dataset.enable-tel-codecs-if ENABLE_TEL_CODECS_IF
+                           condition to enable telephone codec augmentation, for
+                           example use only if the segment is not conv. tel.
+                           speech: source_type != 'cts' (default: null)
+     --data.train.dataset.enable-media-codecs-if ENABLE_MEDIA_CODECS_IF
+                           condition to enable media codec augmentation, for
+                           example use only if the segment is audio from video:
+                           source_type == 'afv' (default: null)
+     --data.train.dataset.enable-transcodec-if ENABLE_TRANSCODEC_IF
+                           condition to enable transcodec augmentation, for
+                           example use transcodec only if the segment is spoof:
+                           spoof_det == 'spoof' (default: null)
+     --data.train.dataset.seed SEED
+                           random seed (type: int, default: 11235811)
+     --data.train.dataset.wav-scale WAV_SCALE
+                           multiplicative factor for waveform (type: float,
+                           default: 1.0)
+
+     --data.train.sampler.sampler-type {class_weighted_random_seg_chunk_sampler,random_seg_chunk_sampler,seg_sampler,seg_chunk_sampler,bucketing_seg_sampler}
+                           Type of sampler to use. Determines the batching and
+                           sampling strategy for segment or chunk data. (default:
+                           class_weighted_random_seg_chunk_sampler)
+     --data.train.sampler.base-sampler-type {seg_sampler,bucketing_seg_sampler}
+                           Base sampler class used by samplers like
+                           seg_chunk_sampler or bucketing_seg_sampler to draw
+                           batches. (default: seg_sampler)
+     --data.train.sampler.subbase-sampler-type {seg_sampler,bucketing_seg_sampler}
+                           Sampler used as a base within a bucketing sampler
+                           (used when base-sampler-type is
+                           bucketing_seg_sampler). (default: seg_sampler)
+     --data.train.sampler.num-buckets NUM_BUCKETS
+                           Number of buckets to divide the dataset into by
+                           segment length (for bucketing samplers). (type: int,
+                           default: 10)
+     --data.train.sampler.min-chunk-length MIN_CHUNK_LENGTH
+                           Minimum chunk duration in seconds when slicing
+                           segments into chunks. (type: float, default: 4.0)
+     --data.train.sampler.max-chunk-length MAX_CHUNK_LENGTH
+                           Maximum chunk duration in seconds. If not set, equals
+                           min-chunk-length. (type: float, default: null)
+     --data.train.sampler.min-chunk-overlap MIN_CHUNK_OVERLAP
+                           Minimum overlap in seconds between consecutive chunks
+                           extracted from a segment. (type: float, default: 0.0)
+     --data.train.sampler.max-chunk-overlap MAX_CHUNK_OVERLAP
+                           Maximum overlap in seconds between chunks. If None,
+                           uses min-chunk-overlap. (type: float, default: null)
+     --data.train.sampler.length-sampling-method {uniform,maximum}
+                           Strategy for sampling chunk lengths. 'uniform' draws
+                           from a range, 'maximum' always uses max-chunk-length.
+                           (default: uniform)
+     --data.train.sampler.min-batch-size MIN_BATCH_SIZE
+                           Minimum number of samples (segments/chunks) in a batch
+                           per GPU. (type: int, default: 1)
+     --data.train.sampler.max-batch-size MAX_BATCH_SIZE
+                           Maximum batch size per GPU. If None, it will be
+                           estimated based on max-batch-length. (type: int,
+                           default: null)
+     --data.train.sampler.batch-size BATCH_SIZE
+                           (Deprecated) Use --min-batch-size instead. Sets fixed
+                           batch size if provided. (type: int, default: null)
+     --data.train.sampler.max-batch-length MAX_BATCH_LENGTH, --data.train.sampler.max-batch-duration MAX_BATCH_LENGTH
+                           Maximum total duration (in seconds) of segments/chunks
+                           in a batch. Used to control memory usage. (type:
+                           float, default: null)
+     --data.train.sampler.iters-per-epoch ITERS_PER_EPOCH
+                           (Deprecated) Use --num-chunks-per-seg-epoch instead.
+                           Number of iterations per epoch. (type: <function
+                           <lambda> at <address>>, default: null)
+     --data.train.sampler.num-chunks-per-seg-epoch NUM_CHUNKS_PER_SEG_EPOCH
+                           How many chunks to draw from each segment per epoch.
+                           Can be an int or 'auto'. (type: <function <lambda> at
+                           <address>>, default: auto)
+     --data.train.sampler.num-segs-per-class NUM_SEGS_PER_CLASS
+                           Number of segments to sample per class when forming a
+                           batch (used in class-weighted samplers). (type: int,
+                           default: 1)
+     --data.train.sampler.num-chunks-per-seg NUM_CHUNKS_PER_SEG
+                           Number of chunks to extract per segment in a single
+                           batch. (type: int, default: 1)
+     --data.train.sampler.weight-exponent WEIGHT_EXPONENT
+                           Exponent to apply when transforming class weights
+                           (e.g., for power-law reweighting). (type: float,
+                           default: 1.0)
+     --data.train.sampler.weight-mode {custom,uniform,data-prior}
+                           How to assign weights to classes. 'data-prior' uses
+                           segment durations, 'uniform' uses equal weights.
+                           (default: custom)
+     --data.train.sampler.seg-weight-mode {uniform,data-prior}
+                           How to sample segments within a class. 'uniform' is
+                           equal probability, 'data-prior' uses durations.
+                           (default: uniform)
+     --data.train.sampler.num-hard-prototypes NUM_HARD_PROTOTYPES
+                           Number of hard prototype classes to sample based on
+                           similarity (if affinity matrix is provided). (type:
+                           int, default: 0)
+     --data.train.sampler.drop-last, --no_data.train.sampler.drop-last
+                           Drop the final partial batch in fixed-size SegSampler
+                           mode. (type: bool, default: False)
+     --data.train.sampler.sample-all-segments, --no_data.train.sampler.sample-all-segments
+                           Cover every segment at least once per epoch when
+                           supported by the selected sampler. (type: bool,
+                           default: False)
+     --data.train.sampler.max-batches-per-epoch MAX_BATCHES_PER_EPOCH
+                           Optional limit on number of batches per epoch (across
+                           all samplers). (type: int, default: null)
+     --data.train.sampler.shuffle, --no_data.train.sampler.shuffle
+                           Shuffle segment order at the start of each epoch.
+                           (type: bool, default: False)
+     --data.train.sampler.seed SEED
+                           Random seed for deterministic sampling across epochs
+                           and distributed workers. (type: int, default: 1234)
+     --data.train.sampler.length-name LENGTH_NAME
+                           Column name in the segment table that represents the
+                           segment's duration (in seconds). (default: duration)
+     --data.train.sampler.class-name CLASS_NAME
+                           Column name in the segment table that represents the
+                           class or label of each segment. (default: class_id)
+     --data.train.sampler.sort-by-length, --no_data.train.sampler.sort-by-length
+                           If True, sorts batch items by duration (descending) to
+                           improve padding efficiency. (type: bool, default:
+                           True)
+
+   Validation data configuration block.:
+     --data.val.dataset CONFIG
+                           Path to a configuration file.
+     --data.val.sampler CONFIG
+                           Path to a configuration file.
+     --data.val.data_loader.num-workers NUM_WORKERS
+                           Number of worker processes for this dataloader. (type:
+                           int, default: 5)
+
+     --data.val.dataset.dataset-path DATASET_PATH
+                           recordings manifest file (kaldi .scp or pandas .csv)
+                           (required)
+     --data.val.dataset.class-names CLASS_NAMES [CLASS_NAMES ...]
+                           list with the names of the types of classes that the
+                           dataset has to return, e.g., speaker, language
+                           (default: null)
+     --data.val.dataset.extra-attrs EXTRA_ATTRS [EXTRA_ATTRS ...]
+                           extra segment attributes to return without conversion
+                           (default: null)
+     --data.val.dataset.tokenizer-mappings TOKENIZER_MAPPINGS [TOKENIZER_MAPPINGS ...]
+                           list mapping segment_set fields and tokenizer names to
+                           output names, e.g., text->text-1->text_ids, this
+                           argument has to be sync with tokenizer_files.
+                           (default: null)
+     --data.val.dataset.tokenizer-files TOKENIZER_FILES [TOKENIZER_FILES ...]
+                           list of tokenizer names and configuration files, e.g.,
+                           text-1:/path/to/tokenizer.yml, this argument has to be
+                           sync with tokenizer_mappings. (default: null)
+     --data.val.dataset.bpe-model BPE_MODEL
+                           bpe model for the text label (default: null)
+     --data.val.dataset.aug-cfgs AUG_CFGS [AUG_CFGS ...]
+                           augmentation configuration file. (default: null)
+     --data.val.dataset.num-augs NUM_AUGS
+                           number of augmentations per segment and augmentation
+                           type (type: int, default: 1)
+     --data.val.dataset.num-aug-mix NUM_AUG_MIX
+                           number of AugMix augmentations per segment (type: int,
+                           default: 0)
+     --data.val.dataset.aug-mix-alpha AUG_MIX_ALPHA
+                           number of AugMix augmentations per segment (type:
+                           float, default: 0.5)
+     --data.val.dataset.target-sample-freq TARGET_SAMPLE_FREQ
+                           target sampling frequencey, if not None all audios are
+                           converted to this sample freq (type: int, default:
+                           null)
+     --data.val.dataset.enable-tel-codecs-if ENABLE_TEL_CODECS_IF
+                           condition to enable telephone codec augmentation, for
+                           example use only if the segment is not conv. tel.
+                           speech: source_type != 'cts' (default: null)
+     --data.val.dataset.enable-media-codecs-if ENABLE_MEDIA_CODECS_IF
+                           condition to enable media codec augmentation, for
+                           example use only if the segment is audio from video:
+                           source_type == 'afv' (default: null)
+     --data.val.dataset.enable-transcodec-if ENABLE_TRANSCODEC_IF
+                           condition to enable transcodec augmentation, for
+                           example use transcodec only if the segment is spoof:
+                           spoof_det == 'spoof' (default: null)
+     --data.val.dataset.seed SEED
+                           random seed (type: int, default: 11235811)
+     --data.val.dataset.wav-scale WAV_SCALE
+                           multiplicative factor for waveform (type: float,
+                           default: 1.0)
+
+     --data.val.sampler.sampler-type {class_weighted_random_seg_chunk_sampler,random_seg_chunk_sampler,seg_sampler,seg_chunk_sampler,bucketing_seg_sampler}
+                           Type of sampler to use. Determines the batching and
+                           sampling strategy for segment or chunk data. (default:
+                           class_weighted_random_seg_chunk_sampler)
+     --data.val.sampler.base-sampler-type {seg_sampler,bucketing_seg_sampler}
+                           Base sampler class used by samplers like
+                           seg_chunk_sampler or bucketing_seg_sampler to draw
+                           batches. (default: seg_sampler)
+     --data.val.sampler.subbase-sampler-type {seg_sampler,bucketing_seg_sampler}
+                           Sampler used as a base within a bucketing sampler
+                           (used when base-sampler-type is
+                           bucketing_seg_sampler). (default: seg_sampler)
+     --data.val.sampler.num-buckets NUM_BUCKETS
+                           Number of buckets to divide the dataset into by
+                           segment length (for bucketing samplers). (type: int,
+                           default: 10)
+     --data.val.sampler.min-chunk-length MIN_CHUNK_LENGTH
+                           Minimum chunk duration in seconds when slicing
+                           segments into chunks. (type: float, default: 4.0)
+     --data.val.sampler.max-chunk-length MAX_CHUNK_LENGTH
+                           Maximum chunk duration in seconds. If not set, equals
+                           min-chunk-length. (type: float, default: null)
+     --data.val.sampler.min-chunk-overlap MIN_CHUNK_OVERLAP
+                           Minimum overlap in seconds between consecutive chunks
+                           extracted from a segment. (type: float, default: 0.0)
+     --data.val.sampler.max-chunk-overlap MAX_CHUNK_OVERLAP
+                           Maximum overlap in seconds between chunks. If None,
+                           uses min-chunk-overlap. (type: float, default: null)
+     --data.val.sampler.length-sampling-method {uniform,maximum}
+                           Strategy for sampling chunk lengths. 'uniform' draws
+                           from a range, 'maximum' always uses max-chunk-length.
+                           (default: uniform)
+     --data.val.sampler.min-batch-size MIN_BATCH_SIZE
+                           Minimum number of samples (segments/chunks) in a batch
+                           per GPU. (type: int, default: 1)
+     --data.val.sampler.max-batch-size MAX_BATCH_SIZE
+                           Maximum batch size per GPU. If None, it will be
+                           estimated based on max-batch-length. (type: int,
+                           default: null)
+     --data.val.sampler.batch-size BATCH_SIZE
+                           (Deprecated) Use --min-batch-size instead. Sets fixed
+                           batch size if provided. (type: int, default: null)
+     --data.val.sampler.max-batch-length MAX_BATCH_LENGTH, --data.val.sampler.max-batch-duration MAX_BATCH_LENGTH
+                           Maximum total duration (in seconds) of segments/chunks
+                           in a batch. Used to control memory usage. (type:
+                           float, default: null)
+     --data.val.sampler.iters-per-epoch ITERS_PER_EPOCH
+                           (Deprecated) Use --num-chunks-per-seg-epoch instead.
+                           Number of iterations per epoch. (type: <function
+                           <lambda> at <address>>, default: null)
+     --data.val.sampler.num-chunks-per-seg-epoch NUM_CHUNKS_PER_SEG_EPOCH
+                           How many chunks to draw from each segment per epoch.
+                           Can be an int or 'auto'. (type: <function <lambda> at
+                           <address>>, default: auto)
+     --data.val.sampler.num-segs-per-class NUM_SEGS_PER_CLASS
+                           Number of segments to sample per class when forming a
+                           batch (used in class-weighted samplers). (type: int,
+                           default: 1)
+     --data.val.sampler.num-chunks-per-seg NUM_CHUNKS_PER_SEG
+                           Number of chunks to extract per segment in a single
+                           batch. (type: int, default: 1)
+     --data.val.sampler.weight-exponent WEIGHT_EXPONENT
+                           Exponent to apply when transforming class weights
+                           (e.g., for power-law reweighting). (type: float,
+                           default: 1.0)
+     --data.val.sampler.weight-mode {custom,uniform,data-prior}
+                           How to assign weights to classes. 'data-prior' uses
+                           segment durations, 'uniform' uses equal weights.
+                           (default: custom)
+     --data.val.sampler.seg-weight-mode {uniform,data-prior}
+                           How to sample segments within a class. 'uniform' is
+                           equal probability, 'data-prior' uses durations.
+                           (default: uniform)
+     --data.val.sampler.num-hard-prototypes NUM_HARD_PROTOTYPES
+                           Number of hard prototype classes to sample based on
+                           similarity (if affinity matrix is provided). (type:
+                           int, default: 0)
+     --data.val.sampler.drop-last, --no_data.val.sampler.drop-last
+                           Drop the final partial batch in fixed-size SegSampler
+                           mode. (type: bool, default: False)
+     --data.val.sampler.sample-all-segments, --no_data.val.sampler.sample-all-segments
+                           Cover every segment at least once per epoch when
+                           supported by the selected sampler. (type: bool,
+                           default: False)
+     --data.val.sampler.max-batches-per-epoch MAX_BATCHES_PER_EPOCH
+                           Optional limit on number of batches per epoch (across
+                           all samplers). (type: int, default: null)
+     --data.val.sampler.shuffle, --no_data.val.sampler.shuffle
+                           Shuffle segment order at the start of each epoch.
+                           (type: bool, default: False)
+     --data.val.sampler.seed SEED
+                           Random seed for deterministic sampling across epochs
+                           and distributed workers. (type: int, default: 1234)
+     --data.val.sampler.length-name LENGTH_NAME
+                           Column name in the segment table that represents the
+                           segment's duration (in seconds). (default: duration)
+     --data.val.sampler.class-name CLASS_NAME
+                           Column name in the segment table that represents the
+                           class or label of each segment. (default: class_id)
+     --data.val.sampler.sort-by-length, --no_data.val.sampler.sort-by-length
+                           If True, sorts batch items by duration (descending) to
+                           improve padding efficiency. (type: bool, default:
+                           True)
+
+     --trainer.exp-path EXP_PATH
+                           Path to the experiment directory for logs and
+                           checkpoints. (default: null)
+     --trainer.grad-acc-steps GRAD_ACC_STEPS
+                           Number of batches to accumulate gradients before
+                           optimizer step. (type: int, default: 1)
+     --trainer.eff-batch-size EFF_BATCH_SIZE
+                           Target effective batch size. Overrides grad-acc-steps
+                           based on dataset and world size. (type: int, default:
+                           null)
+     --trainer.num-epochs NUM_EPOCHS
+                           Total number of training epochs. (type: int, default:
+                           200)
+     --trainer.max-steps MAX_STEPS
+                           Maximum number of optimization steps. Overrides num-
+                           epochs if set. (type: int, default: null)
+     --trainer.log-interval LOG_INTERVAL
+                           Number of steps between logging to stdout or loggers.
+                           (type: int, default: 1000)
+     --trainer.log-gpu-usage, --no_trainer.log-gpu-usage
+                           Enable GPU memory and utilization logging (e.g., in
+                           TensorBoard). (type: bool, default: False)
+     --trainer.save-steps SAVE_STEPS
+                           Interval (in steps) between saving model checkpoints.
+                           If None, saves at epoch end only. (type: int, default:
+                           null)
+     --trainer.val-steps VAL_STEPS
+                           Interval (in steps) between validation passes. If
+                           None, validates only at epoch end. (type: int,
+                           default: null)
+     --trainer.save-hours SAVE_HOURS
+                           Minimum hours between saving checkpoints based on
+                           wall-clock time. (type: float, default: null)
+     --trainer.val-hours VAL_HOURS
+                           Minimum hours between validation runs based on wall-
+                           clock time. (type: float, default: null)
+     --trainer.use-tensorboard, --no_trainer.use-tensorboard
+                           Enable TensorBoard logging. (type: bool, default:
+                           False)
+     --trainer.use-wandb, --no_trainer.use-wandb
+                           Enable Weights & Biases (W&B) experiment tracking.
+                           (type: bool, default: False)
+     --trainer.wandb.project PROJECT
+                           Name of the W&B project. (default: null)
+     --trainer.wandb.group GROUP
+                           W&B group name for multiple runs. (default: null)
+     --trainer.wandb.name NAME
+                           Run name to appear in the W&B dashboard. (default:
+                           null)
+     --trainer.wandb.mode {online,offline}
+                           W&B logging mode: 'online' to sync or 'offline' to log
+                           locally. (default: online)
+     --trainer.ddp-type {ddp,fsdp}
+                           Distributed backend: standard DDP or torch FSDP
+                           sharded/full. (default: ddp)
+     --trainer.fsdp-cpu-offload, --no_trainer.fsdp-cpu-offload
+                           Whether to offload parameters to CPU during training
+                           (used in FSDP). (type: bool, default: False)
+     --trainer.fsdp-reshard-after-forward FSDP_RESHARD_AFTER_FORWARD
+                           Control FSDP2 resharding after forward (None=default
+                           child=True/root=False, True/False override,
+                           int=reshard to smaller world size). (default: null)
+     --trainer.fsdp-state-dict-type {full,sharded,local}
+                           State dict format to use for saving/loading FSDP
+                           models. (default: full)
+     --trainer.fsdp-state-dict-cpu-offload, --no_trainer.fsdp-state-dict-cpu-offload
+                           Offload FSDP state dicts to CPU when saving/loading.
+                           (type: bool, default: True)
+     --trainer.fsdp-state-dict-rank0-only, --no_trainer.fsdp-state-dict-rank0-only
+                           Gather full FSDP state dict only on rank 0. (type:
+                           bool, default: True)
+     --trainer.fsdp-sync-module-states, --no_trainer.fsdp-sync-module-states
+                           Synchronize module states before the first FSDP
+                           forward pass. (type: bool, default: False)
+     --trainer.fsdp-mp-param-dtype {float16,bfloat16,float32,none}
+                           Override FSDP mixed-precision param dtype (default
+                           uses amp-dtype when AMP is enabled). Use 'none' to
+                           disable. (default: null)
+     --trainer.fsdp-mp-reduce-dtype {float16,bfloat16,float32,none}
+                           Override FSDP mixed-precision reduce dtype (default
+                           uses amp-dtype when AMP is enabled). Use 'none' to
+                           disable. (default: null)
+     --trainer.fsdp-mp-output-dtype {float16,bfloat16,float32,none}
+                           Override FSDP mixed-precision output dtype (default
+                           uses amp-dtype when AMP is enabled). Use 'none' to
+                           disable. (default: null)
+     --trainer.use-amp, --no_trainer.use-amp
+                           Enable automatic mixed precision (AMP) training.
+                           (type: bool, default: False)
+     --trainer.amp-dtype {float16,bfloat16}
+                           AMP data type. Choose 'float16' or 'bfloat16'.
+                           (default: float16)
+     --trainer.bf16-grad-scaler, --no_trainer.bf16-grad-scaler
+                           Enable gradient scaling for bfloat16 (BF16) training.
+                           (type: bool, default: False)
+     --trainer.cudnn-benchmark, --no_trainer.cudnn-benchmark
+                           Benchmark cuDNN convolution algorithms. (type: bool,
+                           default: False)
+     --trainer.grad-clip GRAD_CLIP
+                           Maximum gradient norm. Non-positive values use a cap
+                           of 30000. (type: float, default: 0)
+     --trainer.grad-clip-norm {inf,1,2}
+                           Norm type used for gradient clipping (L1, L2, or L∞).
+                           (default: 2)
+     --trainer.swa-start SWA_START
+                           Step at which to start Stochastic Weight Averaging
+                           (SWA). Disabled if 0. (type: int, default: 0)
+     --trainer.swa-lr SWA_LR
+                           Learning rate for SWA optimization phase. (type:
+                           float, default: 0.001)
+     --trainer.swa-anneal-steps SWA_ANNEAL_STEPS
+                           Number of steps to anneal SWA learning rate. (type:
+                           int, default: 50000)
+     --trainer.swa-update-steps SWA_UPDATE_STEPS
+                           How frequently (in steps) to update SWA weights.
+                           (type: int, default: 5000)
+     --trainer.bn-update-steps BN_UPDATE_STEPS
+                           Steps used to update BatchNorm statistics after SWA
+                           finalization. (type: int, default: 5000)
+     --trainer.optim CONFIG
+                           Path to a configuration file.
+     --trainer.lrsched CONFIG
+                           Path to a configuration file.
+     --trainer.wdsched CONFIG
+                           Path to a configuration file.
+     --trainer.input-key INPUT_KEY
+                           Batch dictionary key that contains the tensor fed to
+                           the model. (default: audio_aug)
+     --trainer.target-key TARGET_KEY
+                           Batch dictionary key that contains the supervision
+                           targets. (default: speaker)
+     --trainer.train-mode {full,frozen,frozen-feat-extractor,pooling,proj-head,output-layer}
+                           Named train-mode to activate inside the model (full,
+                           frozen, frozen-feat-extractor, pooling, proj-head,
+                           output-layer). (default: full)
+     --trainer.xvector-sig-reg-weight XVECTOR_SIG_REG_WEIGHT
+                           Weight added for global x-vector SIGReg. (type: float,
+                           default: 0.0)
+     --trainer.prototype-sig-reg-weight PROTOTYPE_SIG_REG_WEIGHT
+                           Weight added for the prototype SIGReg regularizer.
+                           (type: float, default: 0.0)
+     --trainer.prototype-code-rate-weight PROTOTYPE_CODE_RATE_WEIGHT
+                           Weight applied to the prototype code-rate regularizer.
+                           (type: float, default: 0.0)
+
+     --trainer.optim.opt-type {sgd,adam,adamw,radam,adadelta,adagrad,sparse_adam,adamax,asgd,lbfgs,rmsprop,rprop}
+                           Optimizers: SGD, Adam, AdaDelta, AdaGrad, SparseAdam
+                           AdaMax, ASGD, LBFGS, RMSprop, Rprop (type: <method
+                           'lower' of 'str' objects>, default: adam)
+     --trainer.optim.lr LR
+                           Initial learning rate (type: float, default: 0.001)
+     --trainer.optim.momentum MOMENTUM
+                           Momentum (type: float, default: 0.6)
+     --trainer.optim.beta1 BETA1
+                           Beta_1 in Adam optimizers, coefficient used for
+                           computing running averages of gradient (type: float,
+                           default: 0.9)
+     --trainer.optim.beta2 BETA2
+                           Beta_2 in Adam optimizerscoefficient used for
+                           computing running averages of gradient square (type:
+                           float, default: 0.99)
+     --trainer.optim.rho RHO
+                           Rho in AdaDelta,coefficient used for computing a
+                           running average of squared gradients (type: float,
+                           default: 0.9)
+     --trainer.optim.eps EPS
+                           Epsilon in RMSprop and Adam optimizers term added to
+                           the denominator to improve numerical stability (type:
+                           float, default: 1e-08)
+     --trainer.optim.weight-decay WEIGHT_DECAY
+                           L2 regularization coefficient (type: float, default:
+                           1e-06)
+     --trainer.optim.amsgrad
+                           AMSGrad variant of Adam (default: False)
+     --trainer.optim.nesterov
+                           Use Nesterov momentum in SGD (default: False)
+     --trainer.optim.lambd LAMBD
+                           decay term in ASGD (type: float, default: 0.0001)
+     --trainer.optim.asgd-alpha ASGD_ALPHA
+                           power for eta update in ASGD (type: float, default:
+                           0.75)
+     --trainer.optim.t0 T0
+                           point at which to start averaging in ASGD (type:
+                           float, default: 1000000.0)
+     --trainer.optim.rmsprop-alpha RMSPROP_ALPHA
+                           smoothing constant in RMSprop (type: float, default:
+                           0.99)
+     --trainer.optim.centered
+                           Compute centered RMSprop, gradient normalized by its
+                           variance (default: False)
+     --trainer.optim.lr-decay LR_DECAY
+                           Learning rate decay in AdaGrad optimizer (type: float,
+                           default: 1e-06)
+     --trainer.optim.init-acc-val INIT_ACC_VAL
+                           Init accum value in Adagrad (type: float, default: 0)
+     --trainer.optim.max-iter MAX_ITER
+                           max iterations in LBFGS (type: int, default: 20)
+
+     --trainer.lrsched.lrsch-type {none,exp_lr,invpow_lr,cos_lr,adamcos_lr,red_lr_on_plateau,noam_lr,triangular_lr}
+                           Learning rate scheduler type (e.g., exp_lr, invpow_lr,
+                           cos_lr, adamcos_lr, red_lr_on_plateau, noam_lr,
+                           triangular_lr). (type: <method 'lower' of 'str'
+                           objects>, default: none)
+     --trainer.lrsched.decay-rate DECAY_RATE
+                           Exponential decay factor applied every decay_steps.
+                           (type: float, default: 0.01)
+     --trainer.lrsched.decay-steps DECAY_STEPS
+                           Number of steps between exponential decays. (type:
+                           int, default: 100)
+     --trainer.lrsched.power POWER
+                           Exponent for inverse power decay (lr ~ step^-power).
+                           (type: float, default: 0.5)
+     --trainer.lrsched.hold-steps HOLD_STEPS
+                           Number of steps to hold the initial lr before decay.
+                           (type: int, default: 10)
+     --trainer.lrsched.t T
+                           Cycle length for cosine/triangular schedules (in
+                           steps). (type: int, default: 10)
+     --trainer.lrsched.t-mul T_MUL
+                           Cycle length multiplier after each restart
+                           (cos/triangular). (type: int, default: 1)
+     --trainer.lrsched.gamma GAMMA
+                           Max lr multiplier after each restart (cos/triangular).
+                           (type: float, default: 1.0)
+     --trainer.lrsched.warm-restarts, --no_trainer.lrsched.warm-restarts
+                           Enable warm restarts in cosine schedules. (type: bool,
+                           default: False)
+     --trainer.lrsched.monitor MONITOR
+                           Metric name to monitor for ReduceLROnPlateau.
+                           (default: val_loss)
+     --trainer.lrsched.mode {min,max}
+                           Whether lower or higher metric is better for plateau
+                           reduction. (default: min)
+     --trainer.lrsched.factor FACTOR
+                           Multiply lr by this factor when plateau reduction
+                           triggers. (type: float, default: 0.1)
+     --trainer.lrsched.patience PATIENCE
+                           Epochs with no improvement before reducing lr. (type:
+                           int, default: 10)
+     --trainer.lrsched.threshold THRESHOLD
+                           Minimum change to qualify as an improvement. (type:
+                           float, default: 0.0001)
+     --trainer.lrsched.threshold_mode {rel,abs}
+                           Use relative or absolute threshold for improvements.
+                           (default: rel)
+     --trainer.lrsched.cooldown COOLDOWN
+                           Epochs to wait after a reduction before resuming
+                           checks. (type: int, default: 0)
+     --trainer.lrsched.eps EPS
+                           Minimum lr change; smaller updates are ignored. (type:
+                           float, default: 1e-08)
+     --trainer.lrsched.min-lr MIN_LR
+                           Lower bound for learning rate. (type: float, default:
+                           0)
+     --trainer.lrsched.warmup-steps WARMUP_STEPS
+                           Steps to linearly warm up lr from 0 to the base value.
+                           (type: int, default: null)
+     --trainer.lrsched.d-model D_MODEL
+                           Transformer model dimension for Noam schedule. (type:
+                           int, default: null)
+     --trainer.lrsched.lr-factor LR_FACTOR
+                           Scale factor applied to the Noam learning rate. (type:
+                           float, default: 1)
+     --trainer.lrsched.update-lr-on-opt-step, --no_trainer.lrsched.update-lr-on-opt-step
+                           Update lr per optimizer step instead of per epoch.
+                           (type: bool, default: True)
+
+     --trainer.wdsched.wdsch-type {none,cos_wd}
+                           Weight decay scheduler type: none (no schedule) or
+                           cos_wd (cosine annealing). (type: <method 'lower' of
+                           'str' objects>, default: none)
+     --trainer.wdsched.initial-wd INITIAL_WD
+                           Initial weight decay value; it should be lower than
+                           the final value defined in the optimizer param groups.
+                           (type: float, default: 1e-05)
+     --trainer.wdsched.warmup-steps WARMUP_STEPS
+                           Number of warmup steps to reach the final weight decay
+                           value. (type: int, default: 0)
+     --trainer.wdsched.update-wd-on-opt-step, --no_trainer.wdsched.update-wd-on-opt-step
+                           Update weight decay every optimizer step instead of
+                           once per epoch. (type: bool, default: True)
+
+     --model.hf_feats CONFIG
+                           Path to a configuration file.
+     --model.backbone-feats-lr BACKBONE_FEATS_LR
+                           override backbone feats lr during fine-tuning (type:
+                           float, default: null)
+     --model.backbone-feats-weight-decay BACKBONE_FEATS_WEIGHT_DECAY
+                           override backbone feats weight decay during fine-
+                           tuning (type: float, default: null)
+     --model.backbone-lr BACKBONE_LR
+                           override backbone lr during fine-tuning (type: float,
+                           default: null)
+     --model.backbone-weight-decay BACKBONE_WEIGHT_DECAY
+                           override backbone weight decay during fine-tuning
+                           (type: float, default: null)
+     --model.override-sig-reg, --no_model.override-sig-reg
+                           replace or disable the saved x-vector SIGReg
+                           configuration (type: bool, default: False)
+     --model.enable-xvector-sig-reg, --no_model.enable-xvector-sig-reg
+                           enable x-vector SIGReg when overriding its
+                           configuration (type: bool, default: False)
+     --model.xvector_sig_reg CONFIG
+                           Path to a configuration file.
+     --model.xvector-dim XVECTOR_DIM
+                           override embedding dimension, rebuilding the
+                           projection and downstream head (type: int, default:
+                           null)
+     --model.proj-use-norm, --no_model.proj-use-norm
+                           enable normalization of the projection input or output
+                           (type: bool, default: null)
+     --model.proj-norm-layer {batch-norm,layer-norm,rms-norm}
+                           override projection normalization type (unchanged by
+                           default) (type: <function <lambda> at <address>>,
+                           default: null)
+     --model.proj-norm-before, --no_model.proj-norm-before
+                           apply normalization before projection; false applies
+                           it after (type: bool, default: null)
+     --model.bias-weight-decay BIAS_WEIGHT_DECAY
+                           optional weight decay override for biases and
+                           normalization parameters (type: float, default: null)
+     --model.pooling-weight-decay POOLING_WEIGHT_DECAY
+                           optional weight decay override for global pooling
+                           parameters (type: float, default: null)
+     --model.proj-weight-decay PROJ_WEIGHT_DECAY
+                           optional weight decay override for projection-head
+                           parameters (type: float, default: null)
+     --model.head-weight-decay HEAD_WEIGHT_DECAY
+                           optional weight decay override for downstream head
+                           parameters (type: float, default: null)
+     --model.override-head, --no_model.override-head
+                           replace or reconfigure the downstream head using the
+                           head options (type: bool, default: False)
+     --model.head CONFIG   Path to a configuration file.
+
+     --model.hf_feats.override-dropouts, --no_model.hf_feats.override-dropouts
+                           whether to use the dropout probabilities passed in the
+                           arguments instead of the defaults in the pretrained
+                           model. (type: bool, default: False)
+     --model.hf_feats.override-spec-augment, --no_model.hf_feats.override-spec-augment
+                           whether to use the spec augment config. passed in the
+                           arguments instead of the defaults in the pretrained
+                           model. (type: bool, default: False)
+     --model.hf_feats.override-lora, --no_model.hf_feats.override-lora
+                           whether to change the config of LoRA layers in the
+                           model. (type: bool, default: False)
+     --model.hf_feats.feat-extract-lr FEAT_EXTRACT_LR
+                           lr for conv feature extractor, it serves to set a lr
+                           different than the global one. (type: float, default:
+                           null)
+     --model.hf_feats.encoder-lr ENCODER_LR
+                           lr for transformer encoder, it serves to set a lr
+                           different than the global one. (type: float, default:
+                           null)
+     --model.hf_feats.use-lora, --no_model.hf_feats.use-lora
+                           use low-rank adapters (type: bool, default: False)
+     --model.hf_feats.lora-components {k_proj,q_proj,v_proj,out_proj,intermediate_dense,output_dense} [{k_proj,q_proj,v_proj,out_proj,intermediate_dense,output_dense} ...]
+                           list of components where we apply LoRA, e.g., [Wq, Wv]
+                           (default: ['q_proj', 'v_proj'])
+     --model.hf_feats.lora-rank LORA_RANK
+                           rank of LoRA (default: 4)
+     --model.hf_feats.lora-alpha LORA_ALPHA
+                           scale for LoRA (type: int, default: 8)
+     --model.hf_feats.lora-dropout LORA_DROPOUT
+                           dropout rate for LoRA (default: 0.0)
+     --model.hf_feats.lora-merge-weights, --no_model.hf_feats.lora-merge-weights
+                           lora weights are merged with the pretrained weights at
+                           inference. (type: bool, default: True)
+     --model.hf_feats.hidden-dropout HIDDEN_DROPOUT
+                           the dropout probability for all fully connected layers
+                           in the embeddings, encoder, and pooler (type: float,
+                           default: 0.1)
+     --model.hf_feats.activation-dropout ACTIVATION_DROPOUT
+                           the dropout probability for all intermediate layer in
+                           feedforward transformer layers (type: float, default:
+                           0.1)
+     --model.hf_feats.attention-dropout ATTENTION_DROPOUT
+                           the dropout ratio for the attention probabilities
+                           (type: float, default: 0.1)
+     --model.hf_feats.apply-spec-augment, --no_model.hf_feats.apply-spec-augment
+                           whether to apply *SpecAugment* data augmentation to
+                           the outputs of the feature encoder (type: bool,
+                           default: True)
+     --model.hf_feats.mask-time-prob MASK_TIME_PROB
+                           percentage (between 0 and 1) of all feature vectors
+                           along the time axis which will be masked (type: float,
+                           default: 0.05)
+     --model.hf_feats.mask-time-length MASK_TIME_LENGTH
+                           length of vector span along the time axis (type: int,
+                           default: 10)
+     --model.hf_feats.mask-time-min-masks MASK_TIME_MIN_MASKS
+                           the minimum number of masks of length
+                           `mask_time_length` generated along the time axis
+                           (type: int, default: 2)
+     --model.hf_feats.mask-feature-prob MASK_FEATURE_PROB
+                           percentage (between 0 and 1) of all feature vectors
+                           along the feature axis which will be masked (type:
+                           float, default: 0.0)
+     --model.hf_feats.mask-feature-length MASK_FEATURE_LENGTH
+                           length of vector span along the feature axis (type:
+                           int, default: 10)
+     --model.hf_feats.mask-feature-min-masks MASK_FEATURE_MIN_MASKS
+                           The minimum number of masks of length
+                           `mask_feature_length` generated along the feature axis
+                           (type: int, default: 0)
+
+     --model.xvector_sig_reg.num-slices NUM_SLICES
+                           Random projection count (type: int, default: 256)
+     --model.xvector_sig_reg.num-points NUM_POINTS
+                           Frequency-node count (type: int, default: 17)
+     --model.xvector_sig_reg.t-max T_MAX
+                           Symmetric frequency endpoint (type: float, default:
+                           5.0)
+     --model.xvector_sig_reg.seed SEED
+                           Dedicated generator base seed (type: int, default: 0)
+     --model.xvector_sig_reg.multi-view, --no_model.xvector_sig_reg.multi-view
+                           Leading axis indexes views (type: bool, default:
+                           False)
+     --model.xvector_sig_reg.projection-chunk-size PROJECTION_CHUNK_SIZE
+                           Directions per checkpointed chunk (type: int, default:
+                           null)
+     --model.xvector_sig_reg.distributed-mode {local,global_data}
+                           Statistics aggregation mode (default: global_data)
+     --model.xvector_sig_reg.reduction {mean,sum,none}
+                           Reduction across views; directions are always averaged
+                           (default: mean)
+
+     --model.head.head-type {classif,none}
+                           Type of Hydra head to instantiate. (default: classif)
+     --model.head.enable-loss, --no_model.head.enable-loss
+                           if true, the forward method computes the loss if
+                           targets are provided (type: bool, default: True)
+     --model.head.reduction {none,mean,sum}
+                           reduction method for the loss (default: mean)
+     --model.head.loss-type {softmax,cos-softmax,arc-softmax,subcenter-arc-softmax}
+                           loss type: softmax, arc-softmax, cos-softmax,
+                           subcenter-arc-softmax (default: arc-softmax)
+     --model.head.cos-scale COS_SCALE
+                           scale for arcface (type: float, default: 64)
+     --model.head.margin MARGIN
+                           margin for arcface, cosface,... (type: float, default:
+                           0.3)
+     --model.head.margin-warmup-steps MARGIN_WARMUP_STEPS
+                           number of steps until we set the final margin (type:
+                           int, default: 0)
+     --model.head.intertop-k INTERTOP_K
+                           K for InterTopK penalty (type: int, default: 5)
+     --model.head.intertop-margin INTERTOP_MARGIN
+                           margin for InterTopK penalty (type: float, default:
+                           0.0)
+     --model.head.num-subcenters NUM_SUBCENTERS
+                           number of subcenters in subcenter losses (type: int,
+                           default: 2)
+     --model.head.num-classes NUM_CLASSES
+                           number of output classes (type: int, default: null)
+     --model.head.label-smoothing LABEL_SMOOTHING
+                           label smoothing value for cross-entropy loss (type:
+                           float, default: 0.0)
+     --model.head.enable-prototype-code-rate, --no_model.head.enable-prototype-code-rate
+                           enable the computation of the prototype code rate
+                           (type: bool, default: False)
+     --model.head.prototype_code_rate CONFIG
+                           Path to a configuration file.
+     --model.head.enable-prototype-sig-reg, --no_model.head.enable-prototype-sig-reg
+                           compute SIGReg for unnormalized class prototypes
+                           (type: bool, default: False)
+     --model.head.prototype_sig_reg CONFIG
+                           Path to a configuration file.
+
+     --model.head.prototype_code_rate.eps EPS
+                           Distortion tolerance parameter in the coding-rate
+                           formula (type: float, default: 0.5)
+     --model.head.prototype_code_rate.jitter JITTER
+                           Diagonal stabilization added to the identity term
+                           (type: float, default: 1e-06)
+     --model.head.prototype_code_rate.gamma-1 GAMMA_1
+                           Denominator scaling factor in the final coding rate
+                           (type: float, default: 1.0)
+     --model.head.prototype_code_rate.gamma-2 GAMMA_2
+                           Numerator scaling factor applied inside the log-
+                           determinant (type: float, default: 1.0)
+     --model.head.prototype_code_rate.normalize, --no_model.head.prototype_code_rate.normalize
+                           Whether to L2-normalize the input vectors before
+                           computing the rate (type: bool, default: True)
+
+     --model.head.prototype_sig_reg.num-slices NUM_SLICES
+                           Random projection count (type: int, default: 256)
+     --model.head.prototype_sig_reg.num-points NUM_POINTS
+                           Frequency-node count (type: int, default: 17)
+     --model.head.prototype_sig_reg.t-max T_MAX
+                           Symmetric frequency endpoint (type: float, default:
+                           5.0)
+     --model.head.prototype_sig_reg.seed SEED
+                           Dedicated generator base seed (type: int, default: 0)
+     --model.head.prototype_sig_reg.multi-view, --no_model.head.prototype_sig_reg.multi-view
+                           Leading axis indexes views (type: bool, default:
+                           False)
+     --model.head.prototype_sig_reg.projection-chunk-size PROJECTION_CHUNK_SIZE
+                           Directions per checkpointed chunk (type: int, default:
+                           null)
+     --model.head.prototype_sig_reg.distributed-mode {local,global_data}
+                           Statistics aggregation mode (default: local)
+     --model.head.prototype_sig_reg.reduction {mean,sum,none}
+                           Reduction across views; directions are always averaged
+                           (default: mean)
+
 hyperion-generate-adv-attacks-xvector-classif
 ---------------------------------------------
 
@@ -86860,6 +89101,102 @@ hyperion-train-xvectorp resnet
                                              [--data.val.sampler.class-name CLASS_NAME]
                                              [--data.val.sampler.sort-by-length]
                                              [--data.val.data_loader.num-workers NUM_WORKERS]
+                                             [--swa-start-epoch SWA_START_EPOCH]
+                                             [--trainer CONFIG]
+                                             [--trainer.exp-path EXP_PATH]
+                                             [--trainer.grad-acc-steps GRAD_ACC_STEPS]
+                                             [--trainer.eff-batch-size EFF_BATCH_SIZE]
+                                             [--trainer.num-epochs NUM_EPOCHS]
+                                             [--trainer.max-steps MAX_STEPS]
+                                             [--trainer.log-interval LOG_INTERVAL]
+                                             [--trainer.log-gpu-usage]
+                                             [--trainer.save-steps SAVE_STEPS]
+                                             [--trainer.val-steps VAL_STEPS]
+                                             [--trainer.save-hours SAVE_HOURS]
+                                             [--trainer.val-hours VAL_HOURS]
+                                             [--trainer.use-tensorboard]
+                                             [--trainer.use-wandb]
+                                             [--trainer.wandb.project PROJECT]
+                                             [--trainer.wandb.group GROUP]
+                                             [--trainer.wandb.name NAME]
+                                             [--trainer.wandb.mode {online,offline}]
+                                             [--trainer.ddp-type {ddp,fsdp}]
+                                             [--trainer.fsdp-cpu-offload]
+                                             [--trainer.fsdp-reshard-after-forward FSDP_RESHARD_AFTER_FORWARD]
+                                             [--trainer.fsdp-state-dict-type {full,sharded,local}]
+                                             [--trainer.fsdp-state-dict-cpu-offload]
+                                             [--trainer.fsdp-state-dict-rank0-only]
+                                             [--trainer.fsdp-sync-module-states]
+                                             [--trainer.fsdp-mp-param-dtype {float16,bfloat16,float32,none}]
+                                             [--trainer.fsdp-mp-reduce-dtype {float16,bfloat16,float32,none}]
+                                             [--trainer.fsdp-mp-output-dtype {float16,bfloat16,float32,none}]
+                                             [--trainer.use-amp]
+                                             [--trainer.amp-dtype {float16,bfloat16}]
+                                             [--trainer.bf16-grad-scaler]
+                                             [--trainer.cudnn-benchmark]
+                                             [--trainer.grad-clip GRAD_CLIP]
+                                             [--trainer.grad-clip-norm {inf,1,2}]
+                                             [--trainer.swa-start SWA_START]
+                                             [--trainer.swa-lr SWA_LR]
+                                             [--trainer.swa-anneal-steps SWA_ANNEAL_STEPS]
+                                             [--trainer.swa-update-steps SWA_UPDATE_STEPS]
+                                             [--trainer.bn-update-steps BN_UPDATE_STEPS]
+                                             [--trainer.optim CONFIG]
+                                             [--trainer.optim.opt-type {sgd,adam,adamw,radam,adadelta,adagrad,sparse_adam,adamax,asgd,lbfgs,rmsprop,rprop}]
+                                             [--trainer.optim.lr LR]
+                                             [--trainer.optim.momentum MOMENTUM]
+                                             [--trainer.optim.beta1 BETA1]
+                                             [--trainer.optim.beta2 BETA2]
+                                             [--trainer.optim.rho RHO]
+                                             [--trainer.optim.eps EPS]
+                                             [--trainer.optim.weight-decay WEIGHT_DECAY]
+                                             [--trainer.optim.amsgrad]
+                                             [--trainer.optim.nesterov]
+                                             [--trainer.optim.lambd LAMBD]
+                                             [--trainer.optim.asgd-alpha ASGD_ALPHA]
+                                             [--trainer.optim.t0 T0]
+                                             [--trainer.optim.rmsprop-alpha RMSPROP_ALPHA]
+                                             [--trainer.optim.centered]
+                                             [--trainer.optim.lr-decay LR_DECAY]
+                                             [--trainer.optim.init-acc-val INIT_ACC_VAL]
+                                             [--trainer.optim.max-iter MAX_ITER]
+                                             [--trainer.lrsched CONFIG]
+                                             [--trainer.lrsched.lrsch-type {none,exp_lr,invpow_lr,cos_lr,adamcos_lr,red_lr_on_plateau,noam_lr,triangular_lr}]
+                                             [--trainer.lrsched.decay-rate DECAY_RATE]
+                                             [--trainer.lrsched.decay-steps DECAY_STEPS]
+                                             [--trainer.lrsched.power POWER]
+                                             [--trainer.lrsched.hold-steps HOLD_STEPS]
+                                             [--trainer.lrsched.t T]
+                                             [--trainer.lrsched.t-mul T_MUL]
+                                             [--trainer.lrsched.gamma GAMMA]
+                                             [--trainer.lrsched.warm-restarts]
+                                             [--trainer.lrsched.monitor MONITOR]
+                                             [--trainer.lrsched.mode {min,max}]
+                                             [--trainer.lrsched.factor FACTOR]
+                                             [--trainer.lrsched.patience PATIENCE]
+                                             [--trainer.lrsched.threshold THRESHOLD]
+                                             [--trainer.lrsched.threshold_mode {rel,abs}]
+                                             [--trainer.lrsched.cooldown COOLDOWN]
+                                             [--trainer.lrsched.eps EPS]
+                                             [--trainer.lrsched.min-lr MIN_LR]
+                                             [--trainer.lrsched.warmup-steps WARMUP_STEPS]
+                                             [--trainer.lrsched.d-model D_MODEL]
+                                             [--trainer.lrsched.lr-factor LR_FACTOR]
+                                             [--trainer.lrsched.update-lr-on-opt-step]
+                                             [--trainer.wdsched CONFIG]
+                                             [--trainer.wdsched.wdsch-type {none,cos_wd}]
+                                             [--trainer.wdsched.initial-wd INITIAL_WD]
+                                             [--trainer.wdsched.warmup-steps WARMUP_STEPS]
+                                             [--trainer.wdsched.update-wd-on-opt-step]
+                                             [--trainer.input-key INPUT_KEY]
+                                             [--trainer.target-key TARGET_KEY]
+                                             [--trainer.train-mode {full,frozen,frozen-feat-extractor,pooling,proj-head,output-layer}]
+                                             [--trainer.xvector-sig-reg-weight XVECTOR_SIG_REG_WEIGHT]
+                                             [--trainer.prototype-sig-reg-weight PROTOTYPE_SIG_REG_WEIGHT]
+                                             [--trainer.prototype-code-rate-weight PROTOTYPE_CODE_RATE_WEIGHT]
+                                             [--num-gpus NUM_GPUS]
+                                             [--master-port MASTER_PORT]
+                                             [--seed SEED] [-v {0,1,2,3}]
                                              [--model CONFIG]
                                              [--model.acoustic_feats CONFIG]
                                              [--model.acoustic_feats.audio_feats CONFIG]
@@ -86992,101 +89329,7 @@ hyperion-train-xvectorp resnet
                                              [--model.head.prototype_sig_reg.distributed-mode {local,global_data}]
                                              [--model.head.prototype_sig_reg.reduction {mean,sum,none}]
                                              [--init-from-xvector-model-file INIT_FROM_XVECTOR_MODEL_FILE]
-                                             [--trainer CONFIG]
-                                             [--trainer.exp-path EXP_PATH]
-                                             [--trainer.grad-acc-steps GRAD_ACC_STEPS]
-                                             [--trainer.eff-batch-size EFF_BATCH_SIZE]
-                                             [--trainer.num-epochs NUM_EPOCHS]
-                                             [--trainer.max-steps MAX_STEPS]
-                                             [--trainer.log-interval LOG_INTERVAL]
-                                             [--trainer.log-gpu-usage]
-                                             [--trainer.save-steps SAVE_STEPS]
-                                             [--trainer.val-steps VAL_STEPS]
-                                             [--trainer.save-hours SAVE_HOURS]
-                                             [--trainer.val-hours VAL_HOURS]
-                                             [--trainer.use-tensorboard]
-                                             [--trainer.use-wandb]
-                                             [--trainer.wandb.project PROJECT]
-                                             [--trainer.wandb.group GROUP]
-                                             [--trainer.wandb.name NAME]
-                                             [--trainer.wandb.mode {online,offline}]
-                                             [--trainer.ddp-type {ddp,fsdp}]
-                                             [--trainer.fsdp-cpu-offload]
-                                             [--trainer.fsdp-reshard-after-forward FSDP_RESHARD_AFTER_FORWARD]
-                                             [--trainer.fsdp-state-dict-type {full,sharded,local}]
-                                             [--trainer.fsdp-state-dict-cpu-offload]
-                                             [--trainer.fsdp-state-dict-rank0-only]
-                                             [--trainer.fsdp-sync-module-states]
-                                             [--trainer.fsdp-mp-param-dtype {float16,bfloat16,float32,none}]
-                                             [--trainer.fsdp-mp-reduce-dtype {float16,bfloat16,float32,none}]
-                                             [--trainer.fsdp-mp-output-dtype {float16,bfloat16,float32,none}]
-                                             [--trainer.use-amp]
-                                             [--trainer.amp-dtype {float16,bfloat16}]
-                                             [--trainer.bf16-grad-scaler]
-                                             [--trainer.cudnn-benchmark]
-                                             [--trainer.grad-clip GRAD_CLIP]
-                                             [--trainer.grad-clip-norm {inf,1,2}]
-                                             [--trainer.swa-start SWA_START]
-                                             [--trainer.swa-lr SWA_LR]
-                                             [--trainer.swa-anneal-steps SWA_ANNEAL_STEPS]
-                                             [--trainer.swa-update-steps SWA_UPDATE_STEPS]
-                                             [--trainer.bn-update-steps BN_UPDATE_STEPS]
-                                             [--trainer.optim CONFIG]
-                                             [--trainer.optim.opt-type {sgd,adam,adamw,radam,adadelta,adagrad,sparse_adam,adamax,asgd,lbfgs,rmsprop,rprop}]
-                                             [--trainer.optim.lr LR]
-                                             [--trainer.optim.momentum MOMENTUM]
-                                             [--trainer.optim.beta1 BETA1]
-                                             [--trainer.optim.beta2 BETA2]
-                                             [--trainer.optim.rho RHO]
-                                             [--trainer.optim.eps EPS]
-                                             [--trainer.optim.weight-decay WEIGHT_DECAY]
-                                             [--trainer.optim.amsgrad]
-                                             [--trainer.optim.nesterov]
-                                             [--trainer.optim.lambd LAMBD]
-                                             [--trainer.optim.asgd-alpha ASGD_ALPHA]
-                                             [--trainer.optim.t0 T0]
-                                             [--trainer.optim.rmsprop-alpha RMSPROP_ALPHA]
-                                             [--trainer.optim.centered]
-                                             [--trainer.optim.lr-decay LR_DECAY]
-                                             [--trainer.optim.init-acc-val INIT_ACC_VAL]
-                                             [--trainer.optim.max-iter MAX_ITER]
-                                             [--trainer.lrsched CONFIG]
-                                             [--trainer.lrsched.lrsch-type {none,exp_lr,invpow_lr,cos_lr,adamcos_lr,red_lr_on_plateau,noam_lr,triangular_lr}]
-                                             [--trainer.lrsched.decay-rate DECAY_RATE]
-                                             [--trainer.lrsched.decay-steps DECAY_STEPS]
-                                             [--trainer.lrsched.power POWER]
-                                             [--trainer.lrsched.hold-steps HOLD_STEPS]
-                                             [--trainer.lrsched.t T]
-                                             [--trainer.lrsched.t-mul T_MUL]
-                                             [--trainer.lrsched.gamma GAMMA]
-                                             [--trainer.lrsched.warm-restarts]
-                                             [--trainer.lrsched.monitor MONITOR]
-                                             [--trainer.lrsched.mode {min,max}]
-                                             [--trainer.lrsched.factor FACTOR]
-                                             [--trainer.lrsched.patience PATIENCE]
-                                             [--trainer.lrsched.threshold THRESHOLD]
-                                             [--trainer.lrsched.threshold_mode {rel,abs}]
-                                             [--trainer.lrsched.cooldown COOLDOWN]
-                                             [--trainer.lrsched.eps EPS]
-                                             [--trainer.lrsched.min-lr MIN_LR]
-                                             [--trainer.lrsched.warmup-steps WARMUP_STEPS]
-                                             [--trainer.lrsched.d-model D_MODEL]
-                                             [--trainer.lrsched.lr-factor LR_FACTOR]
-                                             [--trainer.lrsched.update-lr-on-opt-step]
-                                             [--trainer.wdsched CONFIG]
-                                             [--trainer.wdsched.wdsch-type {none,cos_wd}]
-                                             [--trainer.wdsched.initial-wd INITIAL_WD]
-                                             [--trainer.wdsched.warmup-steps WARMUP_STEPS]
-                                             [--trainer.wdsched.update-wd-on-opt-step]
-                                             [--trainer.input-key INPUT_KEY]
-                                             [--trainer.target-key TARGET_KEY]
-                                             [--trainer.train-mode {full,frozen,frozen-feat-extractor,pooling,proj-head,output-layer}]
-                                             [--trainer.xvector-sig-reg-weight XVECTOR_SIG_REG_WEIGHT]
-                                             [--trainer.prototype-sig-reg-weight PROTOTYPE_SIG_REG_WEIGHT]
-                                             [--trainer.prototype-code-rate-weight PROTOTYPE_CODE_RATE_WEIGHT]
-                                             [--num-gpus NUM_GPUS]
-                                             [--master-port MASTER_PORT]
-                                             [--seed SEED] [-v {0,1,2,3}]
+                                             [--margin-warmup-epochs MARGIN_WARMUP_EPOCHS]
 
    options:
      -h, --help            Show this help message and exit.
@@ -87098,10 +89341,9 @@ hyperion-train-xvectorp resnet
                            comma. The supported flags are: skip_default,
                            skip_unset.
      --data CONFIG         Path to a configuration file.
-     --model CONFIG        Path to a configuration file.
-     --init-from-xvector-model-file INIT_FROM_XVECTOR_MODEL_FILE
-                           Optional x-vector checkpoint used to initialize the
-                           XVectorP backbone. (type: str, default: null)
+     --swa-start-epoch SWA_START_EPOCH
+                           First completed epoch to average for SWA, followed by
+                           one update per epoch. (type: int, default: null)
      --trainer CONFIG      Path to a configuration file.
      --num-gpus NUM_GPUS   number of gpus, if 0 it uses cpu (deprecated) (type:
                            int, default: 1)
@@ -87113,6 +89355,13 @@ hyperion-train-xvectorp resnet
      -v {0,1,2,3}, --verbose {0,1,2,3}
                            Verbosity level: 0=error, 1=warning, 2=info, 3=debug.
                            (type: <function <lambda> at <address>>, default: 1)
+     --model CONFIG        Path to a configuration file.
+     --init-from-xvector-model-file INIT_FROM_XVECTOR_MODEL_FILE
+                           Optional x-vector checkpoint used to initialize the
+                           XVectorP backbone. (type: str, default: null)
+     --margin-warmup-epochs MARGIN_WARMUP_EPOCHS
+                           Convert this many epochs to optimizer steps for margin
+                           warmup. (type: int, default: null)
 
    Data configuration block containing train/val settings.:
      --data.train CONFIG   Path to a configuration file.
@@ -87451,6 +89700,288 @@ hyperion-train-xvectorp resnet
                            If True, sorts batch items by duration (descending) to
                            improve padding efficiency. (type: bool, default:
                            True)
+
+     --trainer.exp-path EXP_PATH
+                           Path to the experiment directory for logs and
+                           checkpoints. (default: null)
+     --trainer.grad-acc-steps GRAD_ACC_STEPS
+                           Number of batches to accumulate gradients before
+                           optimizer step. (type: int, default: 1)
+     --trainer.eff-batch-size EFF_BATCH_SIZE
+                           Target effective batch size. Overrides grad-acc-steps
+                           based on dataset and world size. (type: int, default:
+                           null)
+     --trainer.num-epochs NUM_EPOCHS
+                           Total number of training epochs. (type: int, default:
+                           200)
+     --trainer.max-steps MAX_STEPS
+                           Maximum number of optimization steps. Overrides num-
+                           epochs if set. (type: int, default: null)
+     --trainer.log-interval LOG_INTERVAL
+                           Number of steps between logging to stdout or loggers.
+                           (type: int, default: 1000)
+     --trainer.log-gpu-usage, --no_trainer.log-gpu-usage
+                           Enable GPU memory and utilization logging (e.g., in
+                           TensorBoard). (type: bool, default: False)
+     --trainer.save-steps SAVE_STEPS
+                           Interval (in steps) between saving model checkpoints.
+                           If None, saves at epoch end only. (type: int, default:
+                           null)
+     --trainer.val-steps VAL_STEPS
+                           Interval (in steps) between validation passes. If
+                           None, validates only at epoch end. (type: int,
+                           default: null)
+     --trainer.save-hours SAVE_HOURS
+                           Minimum hours between saving checkpoints based on
+                           wall-clock time. (type: float, default: null)
+     --trainer.val-hours VAL_HOURS
+                           Minimum hours between validation runs based on wall-
+                           clock time. (type: float, default: null)
+     --trainer.use-tensorboard, --no_trainer.use-tensorboard
+                           Enable TensorBoard logging. (type: bool, default:
+                           False)
+     --trainer.use-wandb, --no_trainer.use-wandb
+                           Enable Weights & Biases (W&B) experiment tracking.
+                           (type: bool, default: False)
+     --trainer.wandb.project PROJECT
+                           Name of the W&B project. (default: null)
+     --trainer.wandb.group GROUP
+                           W&B group name for multiple runs. (default: null)
+     --trainer.wandb.name NAME
+                           Run name to appear in the W&B dashboard. (default:
+                           null)
+     --trainer.wandb.mode {online,offline}
+                           W&B logging mode: 'online' to sync or 'offline' to log
+                           locally. (default: online)
+     --trainer.ddp-type {ddp,fsdp}
+                           Distributed backend: standard DDP or torch FSDP
+                           sharded/full. (default: ddp)
+     --trainer.fsdp-cpu-offload, --no_trainer.fsdp-cpu-offload
+                           Whether to offload parameters to CPU during training
+                           (used in FSDP). (type: bool, default: False)
+     --trainer.fsdp-reshard-after-forward FSDP_RESHARD_AFTER_FORWARD
+                           Control FSDP2 resharding after forward (None=default
+                           child=True/root=False, True/False override,
+                           int=reshard to smaller world size). (default: null)
+     --trainer.fsdp-state-dict-type {full,sharded,local}
+                           State dict format to use for saving/loading FSDP
+                           models. (default: full)
+     --trainer.fsdp-state-dict-cpu-offload, --no_trainer.fsdp-state-dict-cpu-offload
+                           Offload FSDP state dicts to CPU when saving/loading.
+                           (type: bool, default: True)
+     --trainer.fsdp-state-dict-rank0-only, --no_trainer.fsdp-state-dict-rank0-only
+                           Gather full FSDP state dict only on rank 0. (type:
+                           bool, default: True)
+     --trainer.fsdp-sync-module-states, --no_trainer.fsdp-sync-module-states
+                           Synchronize module states before the first FSDP
+                           forward pass. (type: bool, default: False)
+     --trainer.fsdp-mp-param-dtype {float16,bfloat16,float32,none}
+                           Override FSDP mixed-precision param dtype (default
+                           uses amp-dtype when AMP is enabled). Use 'none' to
+                           disable. (default: null)
+     --trainer.fsdp-mp-reduce-dtype {float16,bfloat16,float32,none}
+                           Override FSDP mixed-precision reduce dtype (default
+                           uses amp-dtype when AMP is enabled). Use 'none' to
+                           disable. (default: null)
+     --trainer.fsdp-mp-output-dtype {float16,bfloat16,float32,none}
+                           Override FSDP mixed-precision output dtype (default
+                           uses amp-dtype when AMP is enabled). Use 'none' to
+                           disable. (default: null)
+     --trainer.use-amp, --no_trainer.use-amp
+                           Enable automatic mixed precision (AMP) training.
+                           (type: bool, default: False)
+     --trainer.amp-dtype {float16,bfloat16}
+                           AMP data type. Choose 'float16' or 'bfloat16'.
+                           (default: float16)
+     --trainer.bf16-grad-scaler, --no_trainer.bf16-grad-scaler
+                           Enable gradient scaling for bfloat16 (BF16) training.
+                           (type: bool, default: False)
+     --trainer.cudnn-benchmark, --no_trainer.cudnn-benchmark
+                           Benchmark cuDNN convolution algorithms. (type: bool,
+                           default: False)
+     --trainer.grad-clip GRAD_CLIP
+                           Maximum gradient norm. Non-positive values use a cap
+                           of 30000. (type: float, default: 0)
+     --trainer.grad-clip-norm {inf,1,2}
+                           Norm type used for gradient clipping (L1, L2, or L∞).
+                           (default: 2)
+     --trainer.swa-start SWA_START
+                           Step at which to start Stochastic Weight Averaging
+                           (SWA). Disabled if 0. (type: int, default: 0)
+     --trainer.swa-lr SWA_LR
+                           Learning rate for SWA optimization phase. (type:
+                           float, default: 0.001)
+     --trainer.swa-anneal-steps SWA_ANNEAL_STEPS
+                           Number of steps to anneal SWA learning rate. (type:
+                           int, default: 50000)
+     --trainer.swa-update-steps SWA_UPDATE_STEPS
+                           How frequently (in steps) to update SWA weights.
+                           (type: int, default: 5000)
+     --trainer.bn-update-steps BN_UPDATE_STEPS
+                           Steps used to update BatchNorm statistics after SWA
+                           finalization. (type: int, default: 5000)
+     --trainer.optim CONFIG
+                           Path to a configuration file.
+     --trainer.lrsched CONFIG
+                           Path to a configuration file.
+     --trainer.wdsched CONFIG
+                           Path to a configuration file.
+     --trainer.input-key INPUT_KEY
+                           Batch dictionary key that contains the tensor fed to
+                           the model. (default: audio_aug)
+     --trainer.target-key TARGET_KEY
+                           Batch dictionary key that contains the supervision
+                           targets. (default: speaker)
+     --trainer.train-mode {full,frozen,frozen-feat-extractor,pooling,proj-head,output-layer}
+                           Named train-mode to activate inside the model (full,
+                           frozen, frozen-feat-extractor, pooling, proj-head,
+                           output-layer). (default: full)
+     --trainer.xvector-sig-reg-weight XVECTOR_SIG_REG_WEIGHT
+                           Weight added for global x-vector SIGReg. (type: float,
+                           default: 0.0)
+     --trainer.prototype-sig-reg-weight PROTOTYPE_SIG_REG_WEIGHT
+                           Weight added for the prototype SIGReg regularizer.
+                           (type: float, default: 0.0)
+     --trainer.prototype-code-rate-weight PROTOTYPE_CODE_RATE_WEIGHT
+                           Weight applied to the prototype code-rate regularizer.
+                           (type: float, default: 0.0)
+
+     --trainer.optim.opt-type {sgd,adam,adamw,radam,adadelta,adagrad,sparse_adam,adamax,asgd,lbfgs,rmsprop,rprop}
+                           Optimizers: SGD, Adam, AdaDelta, AdaGrad, SparseAdam
+                           AdaMax, ASGD, LBFGS, RMSprop, Rprop (type: <method
+                           'lower' of 'str' objects>, default: adam)
+     --trainer.optim.lr LR
+                           Initial learning rate (type: float, default: 0.001)
+     --trainer.optim.momentum MOMENTUM
+                           Momentum (type: float, default: 0.6)
+     --trainer.optim.beta1 BETA1
+                           Beta_1 in Adam optimizers, coefficient used for
+                           computing running averages of gradient (type: float,
+                           default: 0.9)
+     --trainer.optim.beta2 BETA2
+                           Beta_2 in Adam optimizerscoefficient used for
+                           computing running averages of gradient square (type:
+                           float, default: 0.99)
+     --trainer.optim.rho RHO
+                           Rho in AdaDelta,coefficient used for computing a
+                           running average of squared gradients (type: float,
+                           default: 0.9)
+     --trainer.optim.eps EPS
+                           Epsilon in RMSprop and Adam optimizers term added to
+                           the denominator to improve numerical stability (type:
+                           float, default: 1e-08)
+     --trainer.optim.weight-decay WEIGHT_DECAY
+                           L2 regularization coefficient (type: float, default:
+                           1e-06)
+     --trainer.optim.amsgrad
+                           AMSGrad variant of Adam (default: False)
+     --trainer.optim.nesterov
+                           Use Nesterov momentum in SGD (default: False)
+     --trainer.optim.lambd LAMBD
+                           decay term in ASGD (type: float, default: 0.0001)
+     --trainer.optim.asgd-alpha ASGD_ALPHA
+                           power for eta update in ASGD (type: float, default:
+                           0.75)
+     --trainer.optim.t0 T0
+                           point at which to start averaging in ASGD (type:
+                           float, default: 1000000.0)
+     --trainer.optim.rmsprop-alpha RMSPROP_ALPHA
+                           smoothing constant in RMSprop (type: float, default:
+                           0.99)
+     --trainer.optim.centered
+                           Compute centered RMSprop, gradient normalized by its
+                           variance (default: False)
+     --trainer.optim.lr-decay LR_DECAY
+                           Learning rate decay in AdaGrad optimizer (type: float,
+                           default: 1e-06)
+     --trainer.optim.init-acc-val INIT_ACC_VAL
+                           Init accum value in Adagrad (type: float, default: 0)
+     --trainer.optim.max-iter MAX_ITER
+                           max iterations in LBFGS (type: int, default: 20)
+
+     --trainer.lrsched.lrsch-type {none,exp_lr,invpow_lr,cos_lr,adamcos_lr,red_lr_on_plateau,noam_lr,triangular_lr}
+                           Learning rate scheduler type (e.g., exp_lr, invpow_lr,
+                           cos_lr, adamcos_lr, red_lr_on_plateau, noam_lr,
+                           triangular_lr). (type: <method 'lower' of 'str'
+                           objects>, default: none)
+     --trainer.lrsched.decay-rate DECAY_RATE
+                           Exponential decay factor applied every decay_steps.
+                           (type: float, default: 0.01)
+     --trainer.lrsched.decay-steps DECAY_STEPS
+                           Number of steps between exponential decays. (type:
+                           int, default: 100)
+     --trainer.lrsched.power POWER
+                           Exponent for inverse power decay (lr ~ step^-power).
+                           (type: float, default: 0.5)
+     --trainer.lrsched.hold-steps HOLD_STEPS
+                           Number of steps to hold the initial lr before decay.
+                           (type: int, default: 10)
+     --trainer.lrsched.t T
+                           Cycle length for cosine/triangular schedules (in
+                           steps). (type: int, default: 10)
+     --trainer.lrsched.t-mul T_MUL
+                           Cycle length multiplier after each restart
+                           (cos/triangular). (type: int, default: 1)
+     --trainer.lrsched.gamma GAMMA
+                           Max lr multiplier after each restart (cos/triangular).
+                           (type: float, default: 1.0)
+     --trainer.lrsched.warm-restarts, --no_trainer.lrsched.warm-restarts
+                           Enable warm restarts in cosine schedules. (type: bool,
+                           default: False)
+     --trainer.lrsched.monitor MONITOR
+                           Metric name to monitor for ReduceLROnPlateau.
+                           (default: val_loss)
+     --trainer.lrsched.mode {min,max}
+                           Whether lower or higher metric is better for plateau
+                           reduction. (default: min)
+     --trainer.lrsched.factor FACTOR
+                           Multiply lr by this factor when plateau reduction
+                           triggers. (type: float, default: 0.1)
+     --trainer.lrsched.patience PATIENCE
+                           Epochs with no improvement before reducing lr. (type:
+                           int, default: 10)
+     --trainer.lrsched.threshold THRESHOLD
+                           Minimum change to qualify as an improvement. (type:
+                           float, default: 0.0001)
+     --trainer.lrsched.threshold_mode {rel,abs}
+                           Use relative or absolute threshold for improvements.
+                           (default: rel)
+     --trainer.lrsched.cooldown COOLDOWN
+                           Epochs to wait after a reduction before resuming
+                           checks. (type: int, default: 0)
+     --trainer.lrsched.eps EPS
+                           Minimum lr change; smaller updates are ignored. (type:
+                           float, default: 1e-08)
+     --trainer.lrsched.min-lr MIN_LR
+                           Lower bound for learning rate. (type: float, default:
+                           0)
+     --trainer.lrsched.warmup-steps WARMUP_STEPS
+                           Steps to linearly warm up lr from 0 to the base value.
+                           (type: int, default: null)
+     --trainer.lrsched.d-model D_MODEL
+                           Transformer model dimension for Noam schedule. (type:
+                           int, default: null)
+     --trainer.lrsched.lr-factor LR_FACTOR
+                           Scale factor applied to the Noam learning rate. (type:
+                           float, default: 1)
+     --trainer.lrsched.update-lr-on-opt-step, --no_trainer.lrsched.update-lr-on-opt-step
+                           Update lr per optimizer step instead of per epoch.
+                           (type: bool, default: True)
+
+     --trainer.wdsched.wdsch-type {none,cos_wd}
+                           Weight decay scheduler type: none (no schedule) or
+                           cos_wd (cosine annealing). (type: <method 'lower' of
+                           'str' objects>, default: none)
+     --trainer.wdsched.initial-wd INITIAL_WD
+                           Initial weight decay value; it should be lower than
+                           the final value defined in the optimizer param groups.
+                           (type: float, default: 1e-05)
+     --trainer.wdsched.warmup-steps WARMUP_STEPS
+                           Number of warmup steps to reach the final weight decay
+                           value. (type: int, default: 0)
+     --trainer.wdsched.update-wd-on-opt-step, --no_trainer.wdsched.update-wd-on-opt-step
+                           Update weight decay every optimizer step instead of
+                           once per epoch. (type: bool, default: True)
 
      --model.acoustic_feats CONFIG
                            Path to a configuration file.
@@ -87831,288 +90362,6 @@ hyperion-train-xvectorp resnet
                            Reduction across views; directions are always averaged
                            (default: mean)
 
-     --trainer.exp-path EXP_PATH
-                           Path to the experiment directory for logs and
-                           checkpoints. (default: null)
-     --trainer.grad-acc-steps GRAD_ACC_STEPS
-                           Number of batches to accumulate gradients before
-                           optimizer step. (type: int, default: 1)
-     --trainer.eff-batch-size EFF_BATCH_SIZE
-                           Target effective batch size. Overrides grad-acc-steps
-                           based on dataset and world size. (type: int, default:
-                           null)
-     --trainer.num-epochs NUM_EPOCHS
-                           Total number of training epochs. (type: int, default:
-                           200)
-     --trainer.max-steps MAX_STEPS
-                           Maximum number of optimization steps. Overrides num-
-                           epochs if set. (type: int, default: null)
-     --trainer.log-interval LOG_INTERVAL
-                           Number of steps between logging to stdout or loggers.
-                           (type: int, default: 1000)
-     --trainer.log-gpu-usage, --no_trainer.log-gpu-usage
-                           Enable GPU memory and utilization logging (e.g., in
-                           TensorBoard). (type: bool, default: False)
-     --trainer.save-steps SAVE_STEPS
-                           Interval (in steps) between saving model checkpoints.
-                           If None, saves at epoch end only. (type: int, default:
-                           null)
-     --trainer.val-steps VAL_STEPS
-                           Interval (in steps) between validation passes. If
-                           None, validates only at epoch end. (type: int,
-                           default: null)
-     --trainer.save-hours SAVE_HOURS
-                           Minimum hours between saving checkpoints based on
-                           wall-clock time. (type: float, default: null)
-     --trainer.val-hours VAL_HOURS
-                           Minimum hours between validation runs based on wall-
-                           clock time. (type: float, default: null)
-     --trainer.use-tensorboard, --no_trainer.use-tensorboard
-                           Enable TensorBoard logging. (type: bool, default:
-                           False)
-     --trainer.use-wandb, --no_trainer.use-wandb
-                           Enable Weights & Biases (W&B) experiment tracking.
-                           (type: bool, default: False)
-     --trainer.wandb.project PROJECT
-                           Name of the W&B project. (default: null)
-     --trainer.wandb.group GROUP
-                           W&B group name for multiple runs. (default: null)
-     --trainer.wandb.name NAME
-                           Run name to appear in the W&B dashboard. (default:
-                           null)
-     --trainer.wandb.mode {online,offline}
-                           W&B logging mode: 'online' to sync or 'offline' to log
-                           locally. (default: online)
-     --trainer.ddp-type {ddp,fsdp}
-                           Distributed backend: standard DDP or torch FSDP
-                           sharded/full. (default: ddp)
-     --trainer.fsdp-cpu-offload, --no_trainer.fsdp-cpu-offload
-                           Whether to offload parameters to CPU during training
-                           (used in FSDP). (type: bool, default: False)
-     --trainer.fsdp-reshard-after-forward FSDP_RESHARD_AFTER_FORWARD
-                           Control FSDP2 resharding after forward (None=default
-                           child=True/root=False, True/False override,
-                           int=reshard to smaller world size). (default: null)
-     --trainer.fsdp-state-dict-type {full,sharded,local}
-                           State dict format to use for saving/loading FSDP
-                           models. (default: full)
-     --trainer.fsdp-state-dict-cpu-offload, --no_trainer.fsdp-state-dict-cpu-offload
-                           Offload FSDP state dicts to CPU when saving/loading.
-                           (type: bool, default: True)
-     --trainer.fsdp-state-dict-rank0-only, --no_trainer.fsdp-state-dict-rank0-only
-                           Gather full FSDP state dict only on rank 0. (type:
-                           bool, default: True)
-     --trainer.fsdp-sync-module-states, --no_trainer.fsdp-sync-module-states
-                           Synchronize module states before the first FSDP
-                           forward pass. (type: bool, default: False)
-     --trainer.fsdp-mp-param-dtype {float16,bfloat16,float32,none}
-                           Override FSDP mixed-precision param dtype (default
-                           uses amp-dtype when AMP is enabled). Use 'none' to
-                           disable. (default: null)
-     --trainer.fsdp-mp-reduce-dtype {float16,bfloat16,float32,none}
-                           Override FSDP mixed-precision reduce dtype (default
-                           uses amp-dtype when AMP is enabled). Use 'none' to
-                           disable. (default: null)
-     --trainer.fsdp-mp-output-dtype {float16,bfloat16,float32,none}
-                           Override FSDP mixed-precision output dtype (default
-                           uses amp-dtype when AMP is enabled). Use 'none' to
-                           disable. (default: null)
-     --trainer.use-amp, --no_trainer.use-amp
-                           Enable automatic mixed precision (AMP) training.
-                           (type: bool, default: False)
-     --trainer.amp-dtype {float16,bfloat16}
-                           AMP data type. Choose 'float16' or 'bfloat16'.
-                           (default: float16)
-     --trainer.bf16-grad-scaler, --no_trainer.bf16-grad-scaler
-                           Enable gradient scaling for bfloat16 (BF16) training.
-                           (type: bool, default: False)
-     --trainer.cudnn-benchmark, --no_trainer.cudnn-benchmark
-                           Benchmark cuDNN convolution algorithms. (type: bool,
-                           default: False)
-     --trainer.grad-clip GRAD_CLIP
-                           Maximum gradient norm. Non-positive values use a cap
-                           of 30000. (type: float, default: 0)
-     --trainer.grad-clip-norm {inf,1,2}
-                           Norm type used for gradient clipping (L1, L2, or L∞).
-                           (default: 2)
-     --trainer.swa-start SWA_START
-                           Step at which to start Stochastic Weight Averaging
-                           (SWA). Disabled if 0. (type: int, default: 0)
-     --trainer.swa-lr SWA_LR
-                           Learning rate for SWA optimization phase. (type:
-                           float, default: 0.001)
-     --trainer.swa-anneal-steps SWA_ANNEAL_STEPS
-                           Number of steps to anneal SWA learning rate. (type:
-                           int, default: 50000)
-     --trainer.swa-update-steps SWA_UPDATE_STEPS
-                           How frequently (in steps) to update SWA weights.
-                           (type: int, default: 5000)
-     --trainer.bn-update-steps BN_UPDATE_STEPS
-                           Steps used to update BatchNorm statistics after SWA
-                           finalization. (type: int, default: 5000)
-     --trainer.optim CONFIG
-                           Path to a configuration file.
-     --trainer.lrsched CONFIG
-                           Path to a configuration file.
-     --trainer.wdsched CONFIG
-                           Path to a configuration file.
-     --trainer.input-key INPUT_KEY
-                           Batch dictionary key that contains the tensor fed to
-                           the model. (default: audio_aug)
-     --trainer.target-key TARGET_KEY
-                           Batch dictionary key that contains the supervision
-                           targets. (default: speaker)
-     --trainer.train-mode {full,frozen,frozen-feat-extractor,pooling,proj-head,output-layer}
-                           Named train-mode to activate inside the model (full,
-                           frozen, frozen-feat-extractor, pooling, proj-head,
-                           output-layer). (default: full)
-     --trainer.xvector-sig-reg-weight XVECTOR_SIG_REG_WEIGHT
-                           Weight added for global x-vector SIGReg. (type: float,
-                           default: 0.0)
-     --trainer.prototype-sig-reg-weight PROTOTYPE_SIG_REG_WEIGHT
-                           Weight added for the prototype SIGReg regularizer.
-                           (type: float, default: 0.0)
-     --trainer.prototype-code-rate-weight PROTOTYPE_CODE_RATE_WEIGHT
-                           Weight applied to the prototype code-rate regularizer.
-                           (type: float, default: 0.0)
-
-     --trainer.optim.opt-type {sgd,adam,adamw,radam,adadelta,adagrad,sparse_adam,adamax,asgd,lbfgs,rmsprop,rprop}
-                           Optimizers: SGD, Adam, AdaDelta, AdaGrad, SparseAdam
-                           AdaMax, ASGD, LBFGS, RMSprop, Rprop (type: <method
-                           'lower' of 'str' objects>, default: adam)
-     --trainer.optim.lr LR
-                           Initial learning rate (type: float, default: 0.001)
-     --trainer.optim.momentum MOMENTUM
-                           Momentum (type: float, default: 0.6)
-     --trainer.optim.beta1 BETA1
-                           Beta_1 in Adam optimizers, coefficient used for
-                           computing running averages of gradient (type: float,
-                           default: 0.9)
-     --trainer.optim.beta2 BETA2
-                           Beta_2 in Adam optimizerscoefficient used for
-                           computing running averages of gradient square (type:
-                           float, default: 0.99)
-     --trainer.optim.rho RHO
-                           Rho in AdaDelta,coefficient used for computing a
-                           running average of squared gradients (type: float,
-                           default: 0.9)
-     --trainer.optim.eps EPS
-                           Epsilon in RMSprop and Adam optimizers term added to
-                           the denominator to improve numerical stability (type:
-                           float, default: 1e-08)
-     --trainer.optim.weight-decay WEIGHT_DECAY
-                           L2 regularization coefficient (type: float, default:
-                           1e-06)
-     --trainer.optim.amsgrad
-                           AMSGrad variant of Adam (default: False)
-     --trainer.optim.nesterov
-                           Use Nesterov momentum in SGD (default: False)
-     --trainer.optim.lambd LAMBD
-                           decay term in ASGD (type: float, default: 0.0001)
-     --trainer.optim.asgd-alpha ASGD_ALPHA
-                           power for eta update in ASGD (type: float, default:
-                           0.75)
-     --trainer.optim.t0 T0
-                           point at which to start averaging in ASGD (type:
-                           float, default: 1000000.0)
-     --trainer.optim.rmsprop-alpha RMSPROP_ALPHA
-                           smoothing constant in RMSprop (type: float, default:
-                           0.99)
-     --trainer.optim.centered
-                           Compute centered RMSprop, gradient normalized by its
-                           variance (default: False)
-     --trainer.optim.lr-decay LR_DECAY
-                           Learning rate decay in AdaGrad optimizer (type: float,
-                           default: 1e-06)
-     --trainer.optim.init-acc-val INIT_ACC_VAL
-                           Init accum value in Adagrad (type: float, default: 0)
-     --trainer.optim.max-iter MAX_ITER
-                           max iterations in LBFGS (type: int, default: 20)
-
-     --trainer.lrsched.lrsch-type {none,exp_lr,invpow_lr,cos_lr,adamcos_lr,red_lr_on_plateau,noam_lr,triangular_lr}
-                           Learning rate scheduler type (e.g., exp_lr, invpow_lr,
-                           cos_lr, adamcos_lr, red_lr_on_plateau, noam_lr,
-                           triangular_lr). (type: <method 'lower' of 'str'
-                           objects>, default: none)
-     --trainer.lrsched.decay-rate DECAY_RATE
-                           Exponential decay factor applied every decay_steps.
-                           (type: float, default: 0.01)
-     --trainer.lrsched.decay-steps DECAY_STEPS
-                           Number of steps between exponential decays. (type:
-                           int, default: 100)
-     --trainer.lrsched.power POWER
-                           Exponent for inverse power decay (lr ~ step^-power).
-                           (type: float, default: 0.5)
-     --trainer.lrsched.hold-steps HOLD_STEPS
-                           Number of steps to hold the initial lr before decay.
-                           (type: int, default: 10)
-     --trainer.lrsched.t T
-                           Cycle length for cosine/triangular schedules (in
-                           steps). (type: int, default: 10)
-     --trainer.lrsched.t-mul T_MUL
-                           Cycle length multiplier after each restart
-                           (cos/triangular). (type: int, default: 1)
-     --trainer.lrsched.gamma GAMMA
-                           Max lr multiplier after each restart (cos/triangular).
-                           (type: float, default: 1.0)
-     --trainer.lrsched.warm-restarts, --no_trainer.lrsched.warm-restarts
-                           Enable warm restarts in cosine schedules. (type: bool,
-                           default: False)
-     --trainer.lrsched.monitor MONITOR
-                           Metric name to monitor for ReduceLROnPlateau.
-                           (default: val_loss)
-     --trainer.lrsched.mode {min,max}
-                           Whether lower or higher metric is better for plateau
-                           reduction. (default: min)
-     --trainer.lrsched.factor FACTOR
-                           Multiply lr by this factor when plateau reduction
-                           triggers. (type: float, default: 0.1)
-     --trainer.lrsched.patience PATIENCE
-                           Epochs with no improvement before reducing lr. (type:
-                           int, default: 10)
-     --trainer.lrsched.threshold THRESHOLD
-                           Minimum change to qualify as an improvement. (type:
-                           float, default: 0.0001)
-     --trainer.lrsched.threshold_mode {rel,abs}
-                           Use relative or absolute threshold for improvements.
-                           (default: rel)
-     --trainer.lrsched.cooldown COOLDOWN
-                           Epochs to wait after a reduction before resuming
-                           checks. (type: int, default: 0)
-     --trainer.lrsched.eps EPS
-                           Minimum lr change; smaller updates are ignored. (type:
-                           float, default: 1e-08)
-     --trainer.lrsched.min-lr MIN_LR
-                           Lower bound for learning rate. (type: float, default:
-                           0)
-     --trainer.lrsched.warmup-steps WARMUP_STEPS
-                           Steps to linearly warm up lr from 0 to the base value.
-                           (type: int, default: null)
-     --trainer.lrsched.d-model D_MODEL
-                           Transformer model dimension for Noam schedule. (type:
-                           int, default: null)
-     --trainer.lrsched.lr-factor LR_FACTOR
-                           Scale factor applied to the Noam learning rate. (type:
-                           float, default: 1)
-     --trainer.lrsched.update-lr-on-opt-step, --no_trainer.lrsched.update-lr-on-opt-step
-                           Update lr per optimizer step instead of per epoch.
-                           (type: bool, default: True)
-
-     --trainer.wdsched.wdsch-type {none,cos_wd}
-                           Weight decay scheduler type: none (no schedule) or
-                           cos_wd (cosine annealing). (type: <method 'lower' of
-                           'str' objects>, default: none)
-     --trainer.wdsched.initial-wd INITIAL_WD
-                           Initial weight decay value; it should be lower than
-                           the final value defined in the optimizer param groups.
-                           (type: float, default: 1e-05)
-     --trainer.wdsched.warmup-steps WARMUP_STEPS
-                           Number of warmup steps to reach the final weight decay
-                           value. (type: int, default: 0)
-     --trainer.wdsched.update-wd-on-opt-step, --no_trainer.wdsched.update-wd-on-opt-step
-                           Update weight decay every optimizer step instead of
-                           once per epoch. (type: bool, default: True)
-
 hyperion-train-xvectorp wav2vec2
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -88219,6 +90468,102 @@ hyperion-train-xvectorp wav2vec2
                                                [--data.val.sampler.class-name CLASS_NAME]
                                                [--data.val.sampler.sort-by-length]
                                                [--data.val.data_loader.num-workers NUM_WORKERS]
+                                               [--swa-start-epoch SWA_START_EPOCH]
+                                               [--trainer CONFIG]
+                                               [--trainer.exp-path EXP_PATH]
+                                               [--trainer.grad-acc-steps GRAD_ACC_STEPS]
+                                               [--trainer.eff-batch-size EFF_BATCH_SIZE]
+                                               [--trainer.num-epochs NUM_EPOCHS]
+                                               [--trainer.max-steps MAX_STEPS]
+                                               [--trainer.log-interval LOG_INTERVAL]
+                                               [--trainer.log-gpu-usage]
+                                               [--trainer.save-steps SAVE_STEPS]
+                                               [--trainer.val-steps VAL_STEPS]
+                                               [--trainer.save-hours SAVE_HOURS]
+                                               [--trainer.val-hours VAL_HOURS]
+                                               [--trainer.use-tensorboard]
+                                               [--trainer.use-wandb]
+                                               [--trainer.wandb.project PROJECT]
+                                               [--trainer.wandb.group GROUP]
+                                               [--trainer.wandb.name NAME]
+                                               [--trainer.wandb.mode {online,offline}]
+                                               [--trainer.ddp-type {ddp,fsdp}]
+                                               [--trainer.fsdp-cpu-offload]
+                                               [--trainer.fsdp-reshard-after-forward FSDP_RESHARD_AFTER_FORWARD]
+                                               [--trainer.fsdp-state-dict-type {full,sharded,local}]
+                                               [--trainer.fsdp-state-dict-cpu-offload]
+                                               [--trainer.fsdp-state-dict-rank0-only]
+                                               [--trainer.fsdp-sync-module-states]
+                                               [--trainer.fsdp-mp-param-dtype {float16,bfloat16,float32,none}]
+                                               [--trainer.fsdp-mp-reduce-dtype {float16,bfloat16,float32,none}]
+                                               [--trainer.fsdp-mp-output-dtype {float16,bfloat16,float32,none}]
+                                               [--trainer.use-amp]
+                                               [--trainer.amp-dtype {float16,bfloat16}]
+                                               [--trainer.bf16-grad-scaler]
+                                               [--trainer.cudnn-benchmark]
+                                               [--trainer.grad-clip GRAD_CLIP]
+                                               [--trainer.grad-clip-norm {inf,1,2}]
+                                               [--trainer.swa-start SWA_START]
+                                               [--trainer.swa-lr SWA_LR]
+                                               [--trainer.swa-anneal-steps SWA_ANNEAL_STEPS]
+                                               [--trainer.swa-update-steps SWA_UPDATE_STEPS]
+                                               [--trainer.bn-update-steps BN_UPDATE_STEPS]
+                                               [--trainer.optim CONFIG]
+                                               [--trainer.optim.opt-type {sgd,adam,adamw,radam,adadelta,adagrad,sparse_adam,adamax,asgd,lbfgs,rmsprop,rprop}]
+                                               [--trainer.optim.lr LR]
+                                               [--trainer.optim.momentum MOMENTUM]
+                                               [--trainer.optim.beta1 BETA1]
+                                               [--trainer.optim.beta2 BETA2]
+                                               [--trainer.optim.rho RHO]
+                                               [--trainer.optim.eps EPS]
+                                               [--trainer.optim.weight-decay WEIGHT_DECAY]
+                                               [--trainer.optim.amsgrad]
+                                               [--trainer.optim.nesterov]
+                                               [--trainer.optim.lambd LAMBD]
+                                               [--trainer.optim.asgd-alpha ASGD_ALPHA]
+                                               [--trainer.optim.t0 T0]
+                                               [--trainer.optim.rmsprop-alpha RMSPROP_ALPHA]
+                                               [--trainer.optim.centered]
+                                               [--trainer.optim.lr-decay LR_DECAY]
+                                               [--trainer.optim.init-acc-val INIT_ACC_VAL]
+                                               [--trainer.optim.max-iter MAX_ITER]
+                                               [--trainer.lrsched CONFIG]
+                                               [--trainer.lrsched.lrsch-type {none,exp_lr,invpow_lr,cos_lr,adamcos_lr,red_lr_on_plateau,noam_lr,triangular_lr}]
+                                               [--trainer.lrsched.decay-rate DECAY_RATE]
+                                               [--trainer.lrsched.decay-steps DECAY_STEPS]
+                                               [--trainer.lrsched.power POWER]
+                                               [--trainer.lrsched.hold-steps HOLD_STEPS]
+                                               [--trainer.lrsched.t T]
+                                               [--trainer.lrsched.t-mul T_MUL]
+                                               [--trainer.lrsched.gamma GAMMA]
+                                               [--trainer.lrsched.warm-restarts]
+                                               [--trainer.lrsched.monitor MONITOR]
+                                               [--trainer.lrsched.mode {min,max}]
+                                               [--trainer.lrsched.factor FACTOR]
+                                               [--trainer.lrsched.patience PATIENCE]
+                                               [--trainer.lrsched.threshold THRESHOLD]
+                                               [--trainer.lrsched.threshold_mode {rel,abs}]
+                                               [--trainer.lrsched.cooldown COOLDOWN]
+                                               [--trainer.lrsched.eps EPS]
+                                               [--trainer.lrsched.min-lr MIN_LR]
+                                               [--trainer.lrsched.warmup-steps WARMUP_STEPS]
+                                               [--trainer.lrsched.d-model D_MODEL]
+                                               [--trainer.lrsched.lr-factor LR_FACTOR]
+                                               [--trainer.lrsched.update-lr-on-opt-step]
+                                               [--trainer.wdsched CONFIG]
+                                               [--trainer.wdsched.wdsch-type {none,cos_wd}]
+                                               [--trainer.wdsched.initial-wd INITIAL_WD]
+                                               [--trainer.wdsched.warmup-steps WARMUP_STEPS]
+                                               [--trainer.wdsched.update-wd-on-opt-step]
+                                               [--trainer.input-key INPUT_KEY]
+                                               [--trainer.target-key TARGET_KEY]
+                                               [--trainer.train-mode {full,frozen,frozen-feat-extractor,pooling,proj-head,output-layer}]
+                                               [--trainer.xvector-sig-reg-weight XVECTOR_SIG_REG_WEIGHT]
+                                               [--trainer.prototype-sig-reg-weight PROTOTYPE_SIG_REG_WEIGHT]
+                                               [--trainer.prototype-code-rate-weight PROTOTYPE_CODE_RATE_WEIGHT]
+                                               [--num-gpus NUM_GPUS]
+                                               [--master-port MASTER_PORT]
+                                               [--seed SEED] [-v {0,1,2,3}]
                                                [--model CONFIG]
                                                [--model.hf_feats CONFIG]
                                                [--model.hf_feats.pretrained-model-path PRETRAINED_MODEL_PATH]
@@ -88370,101 +90715,7 @@ hyperion-train-xvectorp wav2vec2
                                                [--model.head.prototype_sig_reg.distributed-mode {local,global_data}]
                                                [--model.head.prototype_sig_reg.reduction {mean,sum,none}]
                                                [--init-from-xvector-model-file INIT_FROM_XVECTOR_MODEL_FILE]
-                                               [--trainer CONFIG]
-                                               [--trainer.exp-path EXP_PATH]
-                                               [--trainer.grad-acc-steps GRAD_ACC_STEPS]
-                                               [--trainer.eff-batch-size EFF_BATCH_SIZE]
-                                               [--trainer.num-epochs NUM_EPOCHS]
-                                               [--trainer.max-steps MAX_STEPS]
-                                               [--trainer.log-interval LOG_INTERVAL]
-                                               [--trainer.log-gpu-usage]
-                                               [--trainer.save-steps SAVE_STEPS]
-                                               [--trainer.val-steps VAL_STEPS]
-                                               [--trainer.save-hours SAVE_HOURS]
-                                               [--trainer.val-hours VAL_HOURS]
-                                               [--trainer.use-tensorboard]
-                                               [--trainer.use-wandb]
-                                               [--trainer.wandb.project PROJECT]
-                                               [--trainer.wandb.group GROUP]
-                                               [--trainer.wandb.name NAME]
-                                               [--trainer.wandb.mode {online,offline}]
-                                               [--trainer.ddp-type {ddp,fsdp}]
-                                               [--trainer.fsdp-cpu-offload]
-                                               [--trainer.fsdp-reshard-after-forward FSDP_RESHARD_AFTER_FORWARD]
-                                               [--trainer.fsdp-state-dict-type {full,sharded,local}]
-                                               [--trainer.fsdp-state-dict-cpu-offload]
-                                               [--trainer.fsdp-state-dict-rank0-only]
-                                               [--trainer.fsdp-sync-module-states]
-                                               [--trainer.fsdp-mp-param-dtype {float16,bfloat16,float32,none}]
-                                               [--trainer.fsdp-mp-reduce-dtype {float16,bfloat16,float32,none}]
-                                               [--trainer.fsdp-mp-output-dtype {float16,bfloat16,float32,none}]
-                                               [--trainer.use-amp]
-                                               [--trainer.amp-dtype {float16,bfloat16}]
-                                               [--trainer.bf16-grad-scaler]
-                                               [--trainer.cudnn-benchmark]
-                                               [--trainer.grad-clip GRAD_CLIP]
-                                               [--trainer.grad-clip-norm {inf,1,2}]
-                                               [--trainer.swa-start SWA_START]
-                                               [--trainer.swa-lr SWA_LR]
-                                               [--trainer.swa-anneal-steps SWA_ANNEAL_STEPS]
-                                               [--trainer.swa-update-steps SWA_UPDATE_STEPS]
-                                               [--trainer.bn-update-steps BN_UPDATE_STEPS]
-                                               [--trainer.optim CONFIG]
-                                               [--trainer.optim.opt-type {sgd,adam,adamw,radam,adadelta,adagrad,sparse_adam,adamax,asgd,lbfgs,rmsprop,rprop}]
-                                               [--trainer.optim.lr LR]
-                                               [--trainer.optim.momentum MOMENTUM]
-                                               [--trainer.optim.beta1 BETA1]
-                                               [--trainer.optim.beta2 BETA2]
-                                               [--trainer.optim.rho RHO]
-                                               [--trainer.optim.eps EPS]
-                                               [--trainer.optim.weight-decay WEIGHT_DECAY]
-                                               [--trainer.optim.amsgrad]
-                                               [--trainer.optim.nesterov]
-                                               [--trainer.optim.lambd LAMBD]
-                                               [--trainer.optim.asgd-alpha ASGD_ALPHA]
-                                               [--trainer.optim.t0 T0]
-                                               [--trainer.optim.rmsprop-alpha RMSPROP_ALPHA]
-                                               [--trainer.optim.centered]
-                                               [--trainer.optim.lr-decay LR_DECAY]
-                                               [--trainer.optim.init-acc-val INIT_ACC_VAL]
-                                               [--trainer.optim.max-iter MAX_ITER]
-                                               [--trainer.lrsched CONFIG]
-                                               [--trainer.lrsched.lrsch-type {none,exp_lr,invpow_lr,cos_lr,adamcos_lr,red_lr_on_plateau,noam_lr,triangular_lr}]
-                                               [--trainer.lrsched.decay-rate DECAY_RATE]
-                                               [--trainer.lrsched.decay-steps DECAY_STEPS]
-                                               [--trainer.lrsched.power POWER]
-                                               [--trainer.lrsched.hold-steps HOLD_STEPS]
-                                               [--trainer.lrsched.t T]
-                                               [--trainer.lrsched.t-mul T_MUL]
-                                               [--trainer.lrsched.gamma GAMMA]
-                                               [--trainer.lrsched.warm-restarts]
-                                               [--trainer.lrsched.monitor MONITOR]
-                                               [--trainer.lrsched.mode {min,max}]
-                                               [--trainer.lrsched.factor FACTOR]
-                                               [--trainer.lrsched.patience PATIENCE]
-                                               [--trainer.lrsched.threshold THRESHOLD]
-                                               [--trainer.lrsched.threshold_mode {rel,abs}]
-                                               [--trainer.lrsched.cooldown COOLDOWN]
-                                               [--trainer.lrsched.eps EPS]
-                                               [--trainer.lrsched.min-lr MIN_LR]
-                                               [--trainer.lrsched.warmup-steps WARMUP_STEPS]
-                                               [--trainer.lrsched.d-model D_MODEL]
-                                               [--trainer.lrsched.lr-factor LR_FACTOR]
-                                               [--trainer.lrsched.update-lr-on-opt-step]
-                                               [--trainer.wdsched CONFIG]
-                                               [--trainer.wdsched.wdsch-type {none,cos_wd}]
-                                               [--trainer.wdsched.initial-wd INITIAL_WD]
-                                               [--trainer.wdsched.warmup-steps WARMUP_STEPS]
-                                               [--trainer.wdsched.update-wd-on-opt-step]
-                                               [--trainer.input-key INPUT_KEY]
-                                               [--trainer.target-key TARGET_KEY]
-                                               [--trainer.train-mode {full,frozen,frozen-feat-extractor,pooling,proj-head,output-layer}]
-                                               [--trainer.xvector-sig-reg-weight XVECTOR_SIG_REG_WEIGHT]
-                                               [--trainer.prototype-sig-reg-weight PROTOTYPE_SIG_REG_WEIGHT]
-                                               [--trainer.prototype-code-rate-weight PROTOTYPE_CODE_RATE_WEIGHT]
-                                               [--num-gpus NUM_GPUS]
-                                               [--master-port MASTER_PORT]
-                                               [--seed SEED] [-v {0,1,2,3}]
+                                               [--margin-warmup-epochs MARGIN_WARMUP_EPOCHS]
 
    options:
      -h, --help            Show this help message and exit.
@@ -88476,10 +90727,9 @@ hyperion-train-xvectorp wav2vec2
                            comma. The supported flags are: skip_default,
                            skip_unset.
      --data CONFIG         Path to a configuration file.
-     --model CONFIG        Path to a configuration file.
-     --init-from-xvector-model-file INIT_FROM_XVECTOR_MODEL_FILE
-                           Optional x-vector checkpoint used to initialize the
-                           XVectorP backbone. (type: str, default: null)
+     --swa-start-epoch SWA_START_EPOCH
+                           First completed epoch to average for SWA, followed by
+                           one update per epoch. (type: int, default: null)
      --trainer CONFIG      Path to a configuration file.
      --num-gpus NUM_GPUS   number of gpus, if 0 it uses cpu (deprecated) (type:
                            int, default: 1)
@@ -88491,6 +90741,13 @@ hyperion-train-xvectorp wav2vec2
      -v {0,1,2,3}, --verbose {0,1,2,3}
                            Verbosity level: 0=error, 1=warning, 2=info, 3=debug.
                            (type: <function <lambda> at <address>>, default: 1)
+     --model CONFIG        Path to a configuration file.
+     --init-from-xvector-model-file INIT_FROM_XVECTOR_MODEL_FILE
+                           Optional x-vector checkpoint used to initialize the
+                           XVectorP backbone. (type: str, default: null)
+     --margin-warmup-epochs MARGIN_WARMUP_EPOCHS
+                           Convert this many epochs to optimizer steps for margin
+                           warmup. (type: int, default: null)
 
    Data configuration block containing train/val settings.:
      --data.train CONFIG   Path to a configuration file.
@@ -88829,6 +91086,288 @@ hyperion-train-xvectorp wav2vec2
                            If True, sorts batch items by duration (descending) to
                            improve padding efficiency. (type: bool, default:
                            True)
+
+     --trainer.exp-path EXP_PATH
+                           Path to the experiment directory for logs and
+                           checkpoints. (default: null)
+     --trainer.grad-acc-steps GRAD_ACC_STEPS
+                           Number of batches to accumulate gradients before
+                           optimizer step. (type: int, default: 1)
+     --trainer.eff-batch-size EFF_BATCH_SIZE
+                           Target effective batch size. Overrides grad-acc-steps
+                           based on dataset and world size. (type: int, default:
+                           null)
+     --trainer.num-epochs NUM_EPOCHS
+                           Total number of training epochs. (type: int, default:
+                           200)
+     --trainer.max-steps MAX_STEPS
+                           Maximum number of optimization steps. Overrides num-
+                           epochs if set. (type: int, default: null)
+     --trainer.log-interval LOG_INTERVAL
+                           Number of steps between logging to stdout or loggers.
+                           (type: int, default: 1000)
+     --trainer.log-gpu-usage, --no_trainer.log-gpu-usage
+                           Enable GPU memory and utilization logging (e.g., in
+                           TensorBoard). (type: bool, default: False)
+     --trainer.save-steps SAVE_STEPS
+                           Interval (in steps) between saving model checkpoints.
+                           If None, saves at epoch end only. (type: int, default:
+                           null)
+     --trainer.val-steps VAL_STEPS
+                           Interval (in steps) between validation passes. If
+                           None, validates only at epoch end. (type: int,
+                           default: null)
+     --trainer.save-hours SAVE_HOURS
+                           Minimum hours between saving checkpoints based on
+                           wall-clock time. (type: float, default: null)
+     --trainer.val-hours VAL_HOURS
+                           Minimum hours between validation runs based on wall-
+                           clock time. (type: float, default: null)
+     --trainer.use-tensorboard, --no_trainer.use-tensorboard
+                           Enable TensorBoard logging. (type: bool, default:
+                           False)
+     --trainer.use-wandb, --no_trainer.use-wandb
+                           Enable Weights & Biases (W&B) experiment tracking.
+                           (type: bool, default: False)
+     --trainer.wandb.project PROJECT
+                           Name of the W&B project. (default: null)
+     --trainer.wandb.group GROUP
+                           W&B group name for multiple runs. (default: null)
+     --trainer.wandb.name NAME
+                           Run name to appear in the W&B dashboard. (default:
+                           null)
+     --trainer.wandb.mode {online,offline}
+                           W&B logging mode: 'online' to sync or 'offline' to log
+                           locally. (default: online)
+     --trainer.ddp-type {ddp,fsdp}
+                           Distributed backend: standard DDP or torch FSDP
+                           sharded/full. (default: ddp)
+     --trainer.fsdp-cpu-offload, --no_trainer.fsdp-cpu-offload
+                           Whether to offload parameters to CPU during training
+                           (used in FSDP). (type: bool, default: False)
+     --trainer.fsdp-reshard-after-forward FSDP_RESHARD_AFTER_FORWARD
+                           Control FSDP2 resharding after forward (None=default
+                           child=True/root=False, True/False override,
+                           int=reshard to smaller world size). (default: null)
+     --trainer.fsdp-state-dict-type {full,sharded,local}
+                           State dict format to use for saving/loading FSDP
+                           models. (default: full)
+     --trainer.fsdp-state-dict-cpu-offload, --no_trainer.fsdp-state-dict-cpu-offload
+                           Offload FSDP state dicts to CPU when saving/loading.
+                           (type: bool, default: True)
+     --trainer.fsdp-state-dict-rank0-only, --no_trainer.fsdp-state-dict-rank0-only
+                           Gather full FSDP state dict only on rank 0. (type:
+                           bool, default: True)
+     --trainer.fsdp-sync-module-states, --no_trainer.fsdp-sync-module-states
+                           Synchronize module states before the first FSDP
+                           forward pass. (type: bool, default: False)
+     --trainer.fsdp-mp-param-dtype {float16,bfloat16,float32,none}
+                           Override FSDP mixed-precision param dtype (default
+                           uses amp-dtype when AMP is enabled). Use 'none' to
+                           disable. (default: null)
+     --trainer.fsdp-mp-reduce-dtype {float16,bfloat16,float32,none}
+                           Override FSDP mixed-precision reduce dtype (default
+                           uses amp-dtype when AMP is enabled). Use 'none' to
+                           disable. (default: null)
+     --trainer.fsdp-mp-output-dtype {float16,bfloat16,float32,none}
+                           Override FSDP mixed-precision output dtype (default
+                           uses amp-dtype when AMP is enabled). Use 'none' to
+                           disable. (default: null)
+     --trainer.use-amp, --no_trainer.use-amp
+                           Enable automatic mixed precision (AMP) training.
+                           (type: bool, default: False)
+     --trainer.amp-dtype {float16,bfloat16}
+                           AMP data type. Choose 'float16' or 'bfloat16'.
+                           (default: float16)
+     --trainer.bf16-grad-scaler, --no_trainer.bf16-grad-scaler
+                           Enable gradient scaling for bfloat16 (BF16) training.
+                           (type: bool, default: False)
+     --trainer.cudnn-benchmark, --no_trainer.cudnn-benchmark
+                           Benchmark cuDNN convolution algorithms. (type: bool,
+                           default: False)
+     --trainer.grad-clip GRAD_CLIP
+                           Maximum gradient norm. Non-positive values use a cap
+                           of 30000. (type: float, default: 0)
+     --trainer.grad-clip-norm {inf,1,2}
+                           Norm type used for gradient clipping (L1, L2, or L∞).
+                           (default: 2)
+     --trainer.swa-start SWA_START
+                           Step at which to start Stochastic Weight Averaging
+                           (SWA). Disabled if 0. (type: int, default: 0)
+     --trainer.swa-lr SWA_LR
+                           Learning rate for SWA optimization phase. (type:
+                           float, default: 0.001)
+     --trainer.swa-anneal-steps SWA_ANNEAL_STEPS
+                           Number of steps to anneal SWA learning rate. (type:
+                           int, default: 50000)
+     --trainer.swa-update-steps SWA_UPDATE_STEPS
+                           How frequently (in steps) to update SWA weights.
+                           (type: int, default: 5000)
+     --trainer.bn-update-steps BN_UPDATE_STEPS
+                           Steps used to update BatchNorm statistics after SWA
+                           finalization. (type: int, default: 5000)
+     --trainer.optim CONFIG
+                           Path to a configuration file.
+     --trainer.lrsched CONFIG
+                           Path to a configuration file.
+     --trainer.wdsched CONFIG
+                           Path to a configuration file.
+     --trainer.input-key INPUT_KEY
+                           Batch dictionary key that contains the tensor fed to
+                           the model. (default: audio_aug)
+     --trainer.target-key TARGET_KEY
+                           Batch dictionary key that contains the supervision
+                           targets. (default: speaker)
+     --trainer.train-mode {full,frozen,frozen-feat-extractor,pooling,proj-head,output-layer}
+                           Named train-mode to activate inside the model (full,
+                           frozen, frozen-feat-extractor, pooling, proj-head,
+                           output-layer). (default: full)
+     --trainer.xvector-sig-reg-weight XVECTOR_SIG_REG_WEIGHT
+                           Weight added for global x-vector SIGReg. (type: float,
+                           default: 0.0)
+     --trainer.prototype-sig-reg-weight PROTOTYPE_SIG_REG_WEIGHT
+                           Weight added for the prototype SIGReg regularizer.
+                           (type: float, default: 0.0)
+     --trainer.prototype-code-rate-weight PROTOTYPE_CODE_RATE_WEIGHT
+                           Weight applied to the prototype code-rate regularizer.
+                           (type: float, default: 0.0)
+
+     --trainer.optim.opt-type {sgd,adam,adamw,radam,adadelta,adagrad,sparse_adam,adamax,asgd,lbfgs,rmsprop,rprop}
+                           Optimizers: SGD, Adam, AdaDelta, AdaGrad, SparseAdam
+                           AdaMax, ASGD, LBFGS, RMSprop, Rprop (type: <method
+                           'lower' of 'str' objects>, default: adam)
+     --trainer.optim.lr LR
+                           Initial learning rate (type: float, default: 0.001)
+     --trainer.optim.momentum MOMENTUM
+                           Momentum (type: float, default: 0.6)
+     --trainer.optim.beta1 BETA1
+                           Beta_1 in Adam optimizers, coefficient used for
+                           computing running averages of gradient (type: float,
+                           default: 0.9)
+     --trainer.optim.beta2 BETA2
+                           Beta_2 in Adam optimizerscoefficient used for
+                           computing running averages of gradient square (type:
+                           float, default: 0.99)
+     --trainer.optim.rho RHO
+                           Rho in AdaDelta,coefficient used for computing a
+                           running average of squared gradients (type: float,
+                           default: 0.9)
+     --trainer.optim.eps EPS
+                           Epsilon in RMSprop and Adam optimizers term added to
+                           the denominator to improve numerical stability (type:
+                           float, default: 1e-08)
+     --trainer.optim.weight-decay WEIGHT_DECAY
+                           L2 regularization coefficient (type: float, default:
+                           1e-06)
+     --trainer.optim.amsgrad
+                           AMSGrad variant of Adam (default: False)
+     --trainer.optim.nesterov
+                           Use Nesterov momentum in SGD (default: False)
+     --trainer.optim.lambd LAMBD
+                           decay term in ASGD (type: float, default: 0.0001)
+     --trainer.optim.asgd-alpha ASGD_ALPHA
+                           power for eta update in ASGD (type: float, default:
+                           0.75)
+     --trainer.optim.t0 T0
+                           point at which to start averaging in ASGD (type:
+                           float, default: 1000000.0)
+     --trainer.optim.rmsprop-alpha RMSPROP_ALPHA
+                           smoothing constant in RMSprop (type: float, default:
+                           0.99)
+     --trainer.optim.centered
+                           Compute centered RMSprop, gradient normalized by its
+                           variance (default: False)
+     --trainer.optim.lr-decay LR_DECAY
+                           Learning rate decay in AdaGrad optimizer (type: float,
+                           default: 1e-06)
+     --trainer.optim.init-acc-val INIT_ACC_VAL
+                           Init accum value in Adagrad (type: float, default: 0)
+     --trainer.optim.max-iter MAX_ITER
+                           max iterations in LBFGS (type: int, default: 20)
+
+     --trainer.lrsched.lrsch-type {none,exp_lr,invpow_lr,cos_lr,adamcos_lr,red_lr_on_plateau,noam_lr,triangular_lr}
+                           Learning rate scheduler type (e.g., exp_lr, invpow_lr,
+                           cos_lr, adamcos_lr, red_lr_on_plateau, noam_lr,
+                           triangular_lr). (type: <method 'lower' of 'str'
+                           objects>, default: none)
+     --trainer.lrsched.decay-rate DECAY_RATE
+                           Exponential decay factor applied every decay_steps.
+                           (type: float, default: 0.01)
+     --trainer.lrsched.decay-steps DECAY_STEPS
+                           Number of steps between exponential decays. (type:
+                           int, default: 100)
+     --trainer.lrsched.power POWER
+                           Exponent for inverse power decay (lr ~ step^-power).
+                           (type: float, default: 0.5)
+     --trainer.lrsched.hold-steps HOLD_STEPS
+                           Number of steps to hold the initial lr before decay.
+                           (type: int, default: 10)
+     --trainer.lrsched.t T
+                           Cycle length for cosine/triangular schedules (in
+                           steps). (type: int, default: 10)
+     --trainer.lrsched.t-mul T_MUL
+                           Cycle length multiplier after each restart
+                           (cos/triangular). (type: int, default: 1)
+     --trainer.lrsched.gamma GAMMA
+                           Max lr multiplier after each restart (cos/triangular).
+                           (type: float, default: 1.0)
+     --trainer.lrsched.warm-restarts, --no_trainer.lrsched.warm-restarts
+                           Enable warm restarts in cosine schedules. (type: bool,
+                           default: False)
+     --trainer.lrsched.monitor MONITOR
+                           Metric name to monitor for ReduceLROnPlateau.
+                           (default: val_loss)
+     --trainer.lrsched.mode {min,max}
+                           Whether lower or higher metric is better for plateau
+                           reduction. (default: min)
+     --trainer.lrsched.factor FACTOR
+                           Multiply lr by this factor when plateau reduction
+                           triggers. (type: float, default: 0.1)
+     --trainer.lrsched.patience PATIENCE
+                           Epochs with no improvement before reducing lr. (type:
+                           int, default: 10)
+     --trainer.lrsched.threshold THRESHOLD
+                           Minimum change to qualify as an improvement. (type:
+                           float, default: 0.0001)
+     --trainer.lrsched.threshold_mode {rel,abs}
+                           Use relative or absolute threshold for improvements.
+                           (default: rel)
+     --trainer.lrsched.cooldown COOLDOWN
+                           Epochs to wait after a reduction before resuming
+                           checks. (type: int, default: 0)
+     --trainer.lrsched.eps EPS
+                           Minimum lr change; smaller updates are ignored. (type:
+                           float, default: 1e-08)
+     --trainer.lrsched.min-lr MIN_LR
+                           Lower bound for learning rate. (type: float, default:
+                           0)
+     --trainer.lrsched.warmup-steps WARMUP_STEPS
+                           Steps to linearly warm up lr from 0 to the base value.
+                           (type: int, default: null)
+     --trainer.lrsched.d-model D_MODEL
+                           Transformer model dimension for Noam schedule. (type:
+                           int, default: null)
+     --trainer.lrsched.lr-factor LR_FACTOR
+                           Scale factor applied to the Noam learning rate. (type:
+                           float, default: 1)
+     --trainer.lrsched.update-lr-on-opt-step, --no_trainer.lrsched.update-lr-on-opt-step
+                           Update lr per optimizer step instead of per epoch.
+                           (type: bool, default: True)
+
+     --trainer.wdsched.wdsch-type {none,cos_wd}
+                           Weight decay scheduler type: none (no schedule) or
+                           cos_wd (cosine annealing). (type: <method 'lower' of
+                           'str' objects>, default: none)
+     --trainer.wdsched.initial-wd INITIAL_WD
+                           Initial weight decay value; it should be lower than
+                           the final value defined in the optimizer param groups.
+                           (type: float, default: 1e-05)
+     --trainer.wdsched.warmup-steps WARMUP_STEPS
+                           Number of warmup steps to reach the final weight decay
+                           value. (type: int, default: 0)
+     --trainer.wdsched.update-wd-on-opt-step, --no_trainer.wdsched.update-wd-on-opt-step
+                           Update weight decay every optimizer step instead of
+                           once per epoch. (type: bool, default: True)
 
      --model.hf_feats CONFIG
                            Path to a configuration file.
@@ -89289,285 +91828,3 @@ hyperion-train-xvectorp wav2vec2
      --model.head.prototype_sig_reg.reduction {mean,sum,none}
                            Reduction across views; directions are always averaged
                            (default: mean)
-
-     --trainer.exp-path EXP_PATH
-                           Path to the experiment directory for logs and
-                           checkpoints. (default: null)
-     --trainer.grad-acc-steps GRAD_ACC_STEPS
-                           Number of batches to accumulate gradients before
-                           optimizer step. (type: int, default: 1)
-     --trainer.eff-batch-size EFF_BATCH_SIZE
-                           Target effective batch size. Overrides grad-acc-steps
-                           based on dataset and world size. (type: int, default:
-                           null)
-     --trainer.num-epochs NUM_EPOCHS
-                           Total number of training epochs. (type: int, default:
-                           200)
-     --trainer.max-steps MAX_STEPS
-                           Maximum number of optimization steps. Overrides num-
-                           epochs if set. (type: int, default: null)
-     --trainer.log-interval LOG_INTERVAL
-                           Number of steps between logging to stdout or loggers.
-                           (type: int, default: 1000)
-     --trainer.log-gpu-usage, --no_trainer.log-gpu-usage
-                           Enable GPU memory and utilization logging (e.g., in
-                           TensorBoard). (type: bool, default: False)
-     --trainer.save-steps SAVE_STEPS
-                           Interval (in steps) between saving model checkpoints.
-                           If None, saves at epoch end only. (type: int, default:
-                           null)
-     --trainer.val-steps VAL_STEPS
-                           Interval (in steps) between validation passes. If
-                           None, validates only at epoch end. (type: int,
-                           default: null)
-     --trainer.save-hours SAVE_HOURS
-                           Minimum hours between saving checkpoints based on
-                           wall-clock time. (type: float, default: null)
-     --trainer.val-hours VAL_HOURS
-                           Minimum hours between validation runs based on wall-
-                           clock time. (type: float, default: null)
-     --trainer.use-tensorboard, --no_trainer.use-tensorboard
-                           Enable TensorBoard logging. (type: bool, default:
-                           False)
-     --trainer.use-wandb, --no_trainer.use-wandb
-                           Enable Weights & Biases (W&B) experiment tracking.
-                           (type: bool, default: False)
-     --trainer.wandb.project PROJECT
-                           Name of the W&B project. (default: null)
-     --trainer.wandb.group GROUP
-                           W&B group name for multiple runs. (default: null)
-     --trainer.wandb.name NAME
-                           Run name to appear in the W&B dashboard. (default:
-                           null)
-     --trainer.wandb.mode {online,offline}
-                           W&B logging mode: 'online' to sync or 'offline' to log
-                           locally. (default: online)
-     --trainer.ddp-type {ddp,fsdp}
-                           Distributed backend: standard DDP or torch FSDP
-                           sharded/full. (default: ddp)
-     --trainer.fsdp-cpu-offload, --no_trainer.fsdp-cpu-offload
-                           Whether to offload parameters to CPU during training
-                           (used in FSDP). (type: bool, default: False)
-     --trainer.fsdp-reshard-after-forward FSDP_RESHARD_AFTER_FORWARD
-                           Control FSDP2 resharding after forward (None=default
-                           child=True/root=False, True/False override,
-                           int=reshard to smaller world size). (default: null)
-     --trainer.fsdp-state-dict-type {full,sharded,local}
-                           State dict format to use for saving/loading FSDP
-                           models. (default: full)
-     --trainer.fsdp-state-dict-cpu-offload, --no_trainer.fsdp-state-dict-cpu-offload
-                           Offload FSDP state dicts to CPU when saving/loading.
-                           (type: bool, default: True)
-     --trainer.fsdp-state-dict-rank0-only, --no_trainer.fsdp-state-dict-rank0-only
-                           Gather full FSDP state dict only on rank 0. (type:
-                           bool, default: True)
-     --trainer.fsdp-sync-module-states, --no_trainer.fsdp-sync-module-states
-                           Synchronize module states before the first FSDP
-                           forward pass. (type: bool, default: False)
-     --trainer.fsdp-mp-param-dtype {float16,bfloat16,float32,none}
-                           Override FSDP mixed-precision param dtype (default
-                           uses amp-dtype when AMP is enabled). Use 'none' to
-                           disable. (default: null)
-     --trainer.fsdp-mp-reduce-dtype {float16,bfloat16,float32,none}
-                           Override FSDP mixed-precision reduce dtype (default
-                           uses amp-dtype when AMP is enabled). Use 'none' to
-                           disable. (default: null)
-     --trainer.fsdp-mp-output-dtype {float16,bfloat16,float32,none}
-                           Override FSDP mixed-precision output dtype (default
-                           uses amp-dtype when AMP is enabled). Use 'none' to
-                           disable. (default: null)
-     --trainer.use-amp, --no_trainer.use-amp
-                           Enable automatic mixed precision (AMP) training.
-                           (type: bool, default: False)
-     --trainer.amp-dtype {float16,bfloat16}
-                           AMP data type. Choose 'float16' or 'bfloat16'.
-                           (default: float16)
-     --trainer.bf16-grad-scaler, --no_trainer.bf16-grad-scaler
-                           Enable gradient scaling for bfloat16 (BF16) training.
-                           (type: bool, default: False)
-     --trainer.cudnn-benchmark, --no_trainer.cudnn-benchmark
-                           Benchmark cuDNN convolution algorithms. (type: bool,
-                           default: False)
-     --trainer.grad-clip GRAD_CLIP
-                           Maximum gradient norm. Non-positive values use a cap
-                           of 30000. (type: float, default: 0)
-     --trainer.grad-clip-norm {inf,1,2}
-                           Norm type used for gradient clipping (L1, L2, or L∞).
-                           (default: 2)
-     --trainer.swa-start SWA_START
-                           Step at which to start Stochastic Weight Averaging
-                           (SWA). Disabled if 0. (type: int, default: 0)
-     --trainer.swa-lr SWA_LR
-                           Learning rate for SWA optimization phase. (type:
-                           float, default: 0.001)
-     --trainer.swa-anneal-steps SWA_ANNEAL_STEPS
-                           Number of steps to anneal SWA learning rate. (type:
-                           int, default: 50000)
-     --trainer.swa-update-steps SWA_UPDATE_STEPS
-                           How frequently (in steps) to update SWA weights.
-                           (type: int, default: 5000)
-     --trainer.bn-update-steps BN_UPDATE_STEPS
-                           Steps used to update BatchNorm statistics after SWA
-                           finalization. (type: int, default: 5000)
-     --trainer.optim CONFIG
-                           Path to a configuration file.
-     --trainer.lrsched CONFIG
-                           Path to a configuration file.
-     --trainer.wdsched CONFIG
-                           Path to a configuration file.
-     --trainer.input-key INPUT_KEY
-                           Batch dictionary key that contains the tensor fed to
-                           the model. (default: audio_aug)
-     --trainer.target-key TARGET_KEY
-                           Batch dictionary key that contains the supervision
-                           targets. (default: speaker)
-     --trainer.train-mode {full,frozen,frozen-feat-extractor,pooling,proj-head,output-layer}
-                           Named train-mode to activate inside the model (full,
-                           frozen, frozen-feat-extractor, pooling, proj-head,
-                           output-layer). (default: full)
-     --trainer.xvector-sig-reg-weight XVECTOR_SIG_REG_WEIGHT
-                           Weight added for global x-vector SIGReg. (type: float,
-                           default: 0.0)
-     --trainer.prototype-sig-reg-weight PROTOTYPE_SIG_REG_WEIGHT
-                           Weight added for the prototype SIGReg regularizer.
-                           (type: float, default: 0.0)
-     --trainer.prototype-code-rate-weight PROTOTYPE_CODE_RATE_WEIGHT
-                           Weight applied to the prototype code-rate regularizer.
-                           (type: float, default: 0.0)
-
-     --trainer.optim.opt-type {sgd,adam,adamw,radam,adadelta,adagrad,sparse_adam,adamax,asgd,lbfgs,rmsprop,rprop}
-                           Optimizers: SGD, Adam, AdaDelta, AdaGrad, SparseAdam
-                           AdaMax, ASGD, LBFGS, RMSprop, Rprop (type: <method
-                           'lower' of 'str' objects>, default: adam)
-     --trainer.optim.lr LR
-                           Initial learning rate (type: float, default: 0.001)
-     --trainer.optim.momentum MOMENTUM
-                           Momentum (type: float, default: 0.6)
-     --trainer.optim.beta1 BETA1
-                           Beta_1 in Adam optimizers, coefficient used for
-                           computing running averages of gradient (type: float,
-                           default: 0.9)
-     --trainer.optim.beta2 BETA2
-                           Beta_2 in Adam optimizerscoefficient used for
-                           computing running averages of gradient square (type:
-                           float, default: 0.99)
-     --trainer.optim.rho RHO
-                           Rho in AdaDelta,coefficient used for computing a
-                           running average of squared gradients (type: float,
-                           default: 0.9)
-     --trainer.optim.eps EPS
-                           Epsilon in RMSprop and Adam optimizers term added to
-                           the denominator to improve numerical stability (type:
-                           float, default: 1e-08)
-     --trainer.optim.weight-decay WEIGHT_DECAY
-                           L2 regularization coefficient (type: float, default:
-                           1e-06)
-     --trainer.optim.amsgrad
-                           AMSGrad variant of Adam (default: False)
-     --trainer.optim.nesterov
-                           Use Nesterov momentum in SGD (default: False)
-     --trainer.optim.lambd LAMBD
-                           decay term in ASGD (type: float, default: 0.0001)
-     --trainer.optim.asgd-alpha ASGD_ALPHA
-                           power for eta update in ASGD (type: float, default:
-                           0.75)
-     --trainer.optim.t0 T0
-                           point at which to start averaging in ASGD (type:
-                           float, default: 1000000.0)
-     --trainer.optim.rmsprop-alpha RMSPROP_ALPHA
-                           smoothing constant in RMSprop (type: float, default:
-                           0.99)
-     --trainer.optim.centered
-                           Compute centered RMSprop, gradient normalized by its
-                           variance (default: False)
-     --trainer.optim.lr-decay LR_DECAY
-                           Learning rate decay in AdaGrad optimizer (type: float,
-                           default: 1e-06)
-     --trainer.optim.init-acc-val INIT_ACC_VAL
-                           Init accum value in Adagrad (type: float, default: 0)
-     --trainer.optim.max-iter MAX_ITER
-                           max iterations in LBFGS (type: int, default: 20)
-
-     --trainer.lrsched.lrsch-type {none,exp_lr,invpow_lr,cos_lr,adamcos_lr,red_lr_on_plateau,noam_lr,triangular_lr}
-                           Learning rate scheduler type (e.g., exp_lr, invpow_lr,
-                           cos_lr, adamcos_lr, red_lr_on_plateau, noam_lr,
-                           triangular_lr). (type: <method 'lower' of 'str'
-                           objects>, default: none)
-     --trainer.lrsched.decay-rate DECAY_RATE
-                           Exponential decay factor applied every decay_steps.
-                           (type: float, default: 0.01)
-     --trainer.lrsched.decay-steps DECAY_STEPS
-                           Number of steps between exponential decays. (type:
-                           int, default: 100)
-     --trainer.lrsched.power POWER
-                           Exponent for inverse power decay (lr ~ step^-power).
-                           (type: float, default: 0.5)
-     --trainer.lrsched.hold-steps HOLD_STEPS
-                           Number of steps to hold the initial lr before decay.
-                           (type: int, default: 10)
-     --trainer.lrsched.t T
-                           Cycle length for cosine/triangular schedules (in
-                           steps). (type: int, default: 10)
-     --trainer.lrsched.t-mul T_MUL
-                           Cycle length multiplier after each restart
-                           (cos/triangular). (type: int, default: 1)
-     --trainer.lrsched.gamma GAMMA
-                           Max lr multiplier after each restart (cos/triangular).
-                           (type: float, default: 1.0)
-     --trainer.lrsched.warm-restarts, --no_trainer.lrsched.warm-restarts
-                           Enable warm restarts in cosine schedules. (type: bool,
-                           default: False)
-     --trainer.lrsched.monitor MONITOR
-                           Metric name to monitor for ReduceLROnPlateau.
-                           (default: val_loss)
-     --trainer.lrsched.mode {min,max}
-                           Whether lower or higher metric is better for plateau
-                           reduction. (default: min)
-     --trainer.lrsched.factor FACTOR
-                           Multiply lr by this factor when plateau reduction
-                           triggers. (type: float, default: 0.1)
-     --trainer.lrsched.patience PATIENCE
-                           Epochs with no improvement before reducing lr. (type:
-                           int, default: 10)
-     --trainer.lrsched.threshold THRESHOLD
-                           Minimum change to qualify as an improvement. (type:
-                           float, default: 0.0001)
-     --trainer.lrsched.threshold_mode {rel,abs}
-                           Use relative or absolute threshold for improvements.
-                           (default: rel)
-     --trainer.lrsched.cooldown COOLDOWN
-                           Epochs to wait after a reduction before resuming
-                           checks. (type: int, default: 0)
-     --trainer.lrsched.eps EPS
-                           Minimum lr change; smaller updates are ignored. (type:
-                           float, default: 1e-08)
-     --trainer.lrsched.min-lr MIN_LR
-                           Lower bound for learning rate. (type: float, default:
-                           0)
-     --trainer.lrsched.warmup-steps WARMUP_STEPS
-                           Steps to linearly warm up lr from 0 to the base value.
-                           (type: int, default: null)
-     --trainer.lrsched.d-model D_MODEL
-                           Transformer model dimension for Noam schedule. (type:
-                           int, default: null)
-     --trainer.lrsched.lr-factor LR_FACTOR
-                           Scale factor applied to the Noam learning rate. (type:
-                           float, default: 1)
-     --trainer.lrsched.update-lr-on-opt-step, --no_trainer.lrsched.update-lr-on-opt-step
-                           Update lr per optimizer step instead of per epoch.
-                           (type: bool, default: True)
-
-     --trainer.wdsched.wdsch-type {none,cos_wd}
-                           Weight decay scheduler type: none (no schedule) or
-                           cos_wd (cosine annealing). (type: <method 'lower' of
-                           'str' objects>, default: none)
-     --trainer.wdsched.initial-wd INITIAL_WD
-                           Initial weight decay value; it should be lower than
-                           the final value defined in the optimizer param groups.
-                           (type: float, default: 1e-05)
-     --trainer.wdsched.warmup-steps WARMUP_STEPS
-                           Number of warmup steps to reach the final weight decay
-                           value. (type: int, default: 0)
-     --trainer.wdsched.update-wd-on-opt-step, --no_trainer.wdsched.update-wd-on-opt-step
-                           Update weight decay every optimizer step instead of
-                           once per epoch. (type: bool, default: True)

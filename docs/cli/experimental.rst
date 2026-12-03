@@ -39,6 +39,13 @@ file containing the model, training/validation datasets, and trainer settings:
 
    hyperion-train-xvectorp resnet --cfg xvectorp.yaml
 
+For fine-tuning, the ``model`` section accepts the architecture's checkpoint
+overrides. Set a new ``trainer.exp_path`` to start a fresh run.
+
+.. code-block:: bash
+
+   hyperion-finetune-xvectorp resnet --cfg finetune.yaml --in-model-file model.pth
+
 Inference reads a waveform recording table or a ``HyperDataset`` manifest and
 writes embeddings and, optionally, classifier logits. Supply the checkpoint
 and at least one output path:

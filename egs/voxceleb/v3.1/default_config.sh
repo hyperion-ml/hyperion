@@ -1,0 +1,1 @@
+global_conf/config_fbank80_stmn_fwseresnet34_xvectorp.v3.1.sh

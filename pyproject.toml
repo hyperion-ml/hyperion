@@ -61,6 +61,7 @@ hyperion-eval-xvec-cosine-scoring-from-transfer-adv-test-wav = "hyperion.bin.eva
 hyperion-train-wav2vec2rnn-transducer = "hyperion.bin.train_wav2vec2rnn_transducer:main"
 hyperion-dataset = "hyperion.bin.hyperion_dataset:main"
 hyperion-finetune-vi-anonymizer = "hyperion.bin.finetune_vi_anonymizer:main"
+hyperion-finetune-xvectorp = "hyperion.bin.finetune_xvectorp:main"
 hyperion-train-dino-wav2xvector = "hyperion.bin.train_dino_wav2xvector:main"
 hyperion-infer-xvectorps = "hyperion.bin.infer_xvectorps:main"
 hyperion-train-wav2rnn-transducer = "hyperion.bin.train_wav2rnn_transducer:main"

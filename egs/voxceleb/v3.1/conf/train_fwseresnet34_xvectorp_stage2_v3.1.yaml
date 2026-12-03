@@ -1,0 +1,82 @@
+data:
+  train:
+    dataset:
+      class_names:
+      - speaker
+      aug_cfgs:
+      - conf/reverb_noise_aug.yaml
+      num_augs: 1
+    sampler:
+      sampler_type: class_weighted_random_seg_chunk_sampler
+      min_batch_size: 64
+      max_chunk_length: 4.0
+      min_chunk_length: 4.0
+      num_chunks_per_seg_epoch: 6
+      class_name: speaker
+      seg_weight_mode: data-prior
+      num_hard_prototypes: 8
+      max_batch_size: 64
+    data_loader:
+      num_workers: 8
+  val:
+    dataset:
+      class_names:
+      - speaker
+      aug_cfgs:
+      - conf/reverb_noise_aug.yaml
+      num_augs: 1
+    sampler:
+      sampler_type: class_weighted_random_seg_chunk_sampler
+      min_batch_size: 64
+      max_chunk_length: 4.0
+      min_chunk_length: 4.0
+      num_chunks_per_seg_epoch: 6
+      class_name: speaker
+      seg_weight_mode: data-prior
+      num_hard_prototypes: 8
+      max_batch_size: 64
+    data_loader:
+      num_workers: 8
+trainer:
+  optim:
+    opt_type: sgd
+    lr: 1e-3
+    momentum: 0.9
+    weight_decay: 2e-5
+  lrsched:
+    lrsch_type: exp_lr
+    decay_rate: 0.5
+    decay_steps: 32000
+    hold_steps: 16000
+    min_lr: 1.0e-06
+    warmup_steps: 8000
+    update_lr_on_opt_step: true
+  grad_clip: 250
+  use_amp: true
+  log_interval: 1000
+  eff_batch_size: 256
+  swa_lr: 1e-4
+  target_key: speaker
+  num_epochs: 15
+  input_key: audio_aug
+  prototype_code_rate_weight: 0.0
+  prototype_sig_reg_weight: 0.0
+  xvector_sig_reg_weight: 0.0
+  swa_anneal_steps: 2
+model:
+  encoder_dropout_rate: 0.0
+  override_head: true
+  head:
+    head_type: classif
+    loss_type: subcenter-arc-softmax
+    num_subcenters: 2
+    cos_scale: 30.0
+    enable_loss: true
+    enable_prototype_code_rate: false
+    enable_prototype_sig_reg: false
+    margin: 0.3
+    margin_warmup_steps: 0
+    intertop_margin: 0.1
+  override_sig_reg: true
+  enable_xvector_sig_reg: false
+swa_start_epoch: 10
