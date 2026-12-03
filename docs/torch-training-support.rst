@@ -143,6 +143,26 @@ In distributed training, ``ReduceLROnPlateau`` shares its monitored epoch
 metric from rank 0. Every rank uses that value to update its scheduler and
 optimizer learning rates.
 
+PLDA binary loss
+----------------
+
+With ``binary_loss_weight > 0``, each training and validation batch on
+every rank must contain at least one same-class pair and one different-class
+pair. Self-pairs are excluded. Use a sampler that gives each rank at least
+two examples from one class and one from another. The trainer raises an
+error before scoring if a batch lacks either trial type.
+
+Stochastic weight averaging
+---------------------------
+
+.. note::
+
+   With stochastic weight averaging (SWA) enabled, training with
+   ``DACTrainer``, ``FreeVCTrainer``, or ``VIAnonymizerTrainer`` can fail
+   during the final BatchNorm statistics update if the generator contains
+   BatchNorm layers. Keep ``swa_start=0`` (the default) to disable SWA for
+   these trainers.
+
 Conditional parameters and DDP
 -------------------------------
 
