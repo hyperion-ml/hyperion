@@ -56,6 +56,7 @@ model:
     enable_prototype_code_rate: false
     enable_prototype_sig_reg: false
     margin: 0.2
+    margin_warmup_steps: 75000
 trainer:
   optim:
     opt_type: adam
@@ -82,4 +83,3 @@ trainer:
   prototype_code_rate_weight: 0.0
   prototype_sig_reg_weight: 0.0
   xvector_sig_reg_weight: 0.0
-margin_warmup_epochs: 5

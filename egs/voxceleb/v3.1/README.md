@@ -21,8 +21,9 @@ Training runs the 35-epoch base stage and the 15-epoch large-margin
 fine-tuning stage. Stage 2 uses `hyperion-finetune-xvectorp` to load the
 Stage 1 weights, apply the supported model overrides, and start a new
 optimizer. It selects hard prototypes from the initial classifier and
-averages weights at epoch boundaries starting after epoch 10. Extraction
-defaults to the final Stage 2 SWA checkpoint and uses whole utterances.
+averages weights starting at optimizer step 33,150 and every 3,315 steps
+after that. Extraction defaults to the final Stage 2 SWA checkpoint and
+uses whole utterances.
 
 Use `--stop-stage 1` to train only Stage 1 or `--stage 2` to start at
 fine-tuning. Use `--s1-checkpoint` to select a specific initialization
@@ -33,5 +34,5 @@ embedding and score directories are named for the XVectorP experiment.
 Compare cosine EER and minDCF on VoxCeleb1-O/E/H with the v1.3
 `fwseresnet34` preset. The reference uses four augmented variants in
 Stage 1. XVectorP uses its native bias-free projection followed by batch
-normalization and converts the five-epoch margin warmup to optimizer
+normalization and ramps the Stage 1 margin to `0.2` over 75,000 optimizer
 steps. A modest metric difference is expected for this sanity check.

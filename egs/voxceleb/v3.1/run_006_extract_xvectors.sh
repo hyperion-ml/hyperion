@@ -58,6 +58,7 @@ extract() {
 }
 
 if [[ $stage -le 1 && ( "$do_plda" == true || "$do_snorm" == true || "$do_qmf" == true ) ]]; then
+    echo "[run006][stage1] Extracting training x-vectors for $nnet_data"
     extract "$nnet_data" 100 --random-utt-length --min-utt-length 2 --max-utt-length 30
 fi
 if (( stage <= 2 )); then
@@ -67,6 +68,8 @@ if (( stage <= 2 )); then
     fi
     for dataset in "${datasets[@]}"; do
         num_segs=$(awk 'END { print NR-1 }' "data/$dataset/segments.csv")
-        extract "$dataset" "$((num_segs < 100 ? num_segs : 100))"
+        nj=$((num_segs < 100 ? num_segs : 100))
+        echo "[run006][stage2] Extracting evaluation x-vectors for $dataset (nj=$nj)"
+        extract "$dataset" "$nj"
     done
 fi
