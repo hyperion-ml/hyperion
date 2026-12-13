@@ -53,8 +53,8 @@ model:
     num_subcenters: 2
     cos_scale: 30.0
     enable_loss: true
-    enable_prototype_code_rate: false
-    enable_prototype_sig_reg: false
+    enable_prototype_code_rate: true
+    enable_prototype_sig_reg: true
     margin: 0.2
 trainer:
   optim:
