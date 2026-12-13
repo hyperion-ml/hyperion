@@ -36518,7 +36518,6 @@ hyperion-finetune-xvectorp resnet
                                                 [--data.val.sampler.class-name CLASS_NAME]
                                                 [--data.val.sampler.sort-by-length]
                                                 [--data.val.data_loader.num-workers NUM_WORKERS]
-                                                [--swa-start-epoch SWA_START_EPOCH]
                                                 [--trainer CONFIG]
                                                 [--trainer.exp-path EXP_PATH]
                                                 [--trainer.grad-acc-steps GRAD_ACC_STEPS]
@@ -36680,9 +36679,6 @@ hyperion-finetune-xvectorp resnet
                            comma. The supported flags are: skip_default,
                            skip_unset.
      --data CONFIG         Path to a configuration file.
-     --swa-start-epoch SWA_START_EPOCH
-                           First completed epoch to average for SWA, followed by
-                           one update per epoch. (type: int, default: null)
      --trainer CONFIG      Path to a configuration file.
      --num-gpus NUM_GPUS   number of gpus, if 0 it uses cpu (deprecated) (type:
                            int, default: 1)
@@ -37573,7 +37569,6 @@ hyperion-finetune-xvectorp wav2vec2
                                                   [--data.val.sampler.class-name CLASS_NAME]
                                                   [--data.val.sampler.sort-by-length]
                                                   [--data.val.data_loader.num-workers NUM_WORKERS]
-                                                  [--swa-start-epoch SWA_START_EPOCH]
                                                   [--trainer CONFIG]
                                                   [--trainer.exp-path EXP_PATH]
                                                   [--trainer.grad-acc-steps GRAD_ACC_STEPS]
@@ -37758,9 +37753,6 @@ hyperion-finetune-xvectorp wav2vec2
                            comma. The supported flags are: skip_default,
                            skip_unset.
      --data CONFIG         Path to a configuration file.
-     --swa-start-epoch SWA_START_EPOCH
-                           First completed epoch to average for SWA, followed by
-                           one update per epoch. (type: int, default: null)
      --trainer CONFIG      Path to a configuration file.
      --num-gpus NUM_GPUS   number of gpus, if 0 it uses cpu (deprecated) (type:
                            int, default: 1)
@@ -89101,7 +89093,6 @@ hyperion-train-xvectorp resnet
                                              [--data.val.sampler.class-name CLASS_NAME]
                                              [--data.val.sampler.sort-by-length]
                                              [--data.val.data_loader.num-workers NUM_WORKERS]
-                                             [--swa-start-epoch SWA_START_EPOCH]
                                              [--trainer CONFIG]
                                              [--trainer.exp-path EXP_PATH]
                                              [--trainer.grad-acc-steps GRAD_ACC_STEPS]
@@ -89329,7 +89320,6 @@ hyperion-train-xvectorp resnet
                                              [--model.head.prototype_sig_reg.distributed-mode {local,global_data}]
                                              [--model.head.prototype_sig_reg.reduction {mean,sum,none}]
                                              [--init-from-xvector-model-file INIT_FROM_XVECTOR_MODEL_FILE]
-                                             [--margin-warmup-epochs MARGIN_WARMUP_EPOCHS]
 
    options:
      -h, --help            Show this help message and exit.
@@ -89341,9 +89331,6 @@ hyperion-train-xvectorp resnet
                            comma. The supported flags are: skip_default,
                            skip_unset.
      --data CONFIG         Path to a configuration file.
-     --swa-start-epoch SWA_START_EPOCH
-                           First completed epoch to average for SWA, followed by
-                           one update per epoch. (type: int, default: null)
      --trainer CONFIG      Path to a configuration file.
      --num-gpus NUM_GPUS   number of gpus, if 0 it uses cpu (deprecated) (type:
                            int, default: 1)
@@ -89359,9 +89346,6 @@ hyperion-train-xvectorp resnet
      --init-from-xvector-model-file INIT_FROM_XVECTOR_MODEL_FILE
                            Optional x-vector checkpoint used to initialize the
                            XVectorP backbone. (type: str, default: null)
-     --margin-warmup-epochs MARGIN_WARMUP_EPOCHS
-                           Convert this many epochs to optimizer steps for margin
-                           warmup. (type: int, default: null)
 
    Data configuration block containing train/val settings.:
      --data.train CONFIG   Path to a configuration file.
@@ -90468,7 +90452,6 @@ hyperion-train-xvectorp wav2vec2
                                                [--data.val.sampler.class-name CLASS_NAME]
                                                [--data.val.sampler.sort-by-length]
                                                [--data.val.data_loader.num-workers NUM_WORKERS]
-                                               [--swa-start-epoch SWA_START_EPOCH]
                                                [--trainer CONFIG]
                                                [--trainer.exp-path EXP_PATH]
                                                [--trainer.grad-acc-steps GRAD_ACC_STEPS]
@@ -90715,7 +90698,6 @@ hyperion-train-xvectorp wav2vec2
                                                [--model.head.prototype_sig_reg.distributed-mode {local,global_data}]
                                                [--model.head.prototype_sig_reg.reduction {mean,sum,none}]
                                                [--init-from-xvector-model-file INIT_FROM_XVECTOR_MODEL_FILE]
-                                               [--margin-warmup-epochs MARGIN_WARMUP_EPOCHS]
 
    options:
      -h, --help            Show this help message and exit.
@@ -90727,9 +90709,6 @@ hyperion-train-xvectorp wav2vec2
                            comma. The supported flags are: skip_default,
                            skip_unset.
      --data CONFIG         Path to a configuration file.
-     --swa-start-epoch SWA_START_EPOCH
-                           First completed epoch to average for SWA, followed by
-                           one update per epoch. (type: int, default: null)
      --trainer CONFIG      Path to a configuration file.
      --num-gpus NUM_GPUS   number of gpus, if 0 it uses cpu (deprecated) (type:
                            int, default: 1)
@@ -90745,9 +90724,6 @@ hyperion-train-xvectorp wav2vec2
      --init-from-xvector-model-file INIT_FROM_XVECTOR_MODEL_FILE
                            Optional x-vector checkpoint used to initialize the
                            XVectorP backbone. (type: str, default: null)
-     --margin-warmup-epochs MARGIN_WARMUP_EPOCHS
-                           Convert this many epochs to optimizer steps for margin
-                           warmup. (type: int, default: null)
 
    Data configuration block containing train/val settings.:
      --data.train CONFIG   Path to a configuration file.

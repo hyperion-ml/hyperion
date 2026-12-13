@@ -5,7 +5,6 @@ Apache 2.0  (http://www.apache.org/licenses/LICENSE-2.0)
 """
 
 import logging
-import math
 import multiprocessing
 import os
 from pathlib import Path
@@ -158,25 +157,6 @@ def train_xvectorp(
                 sampler.set_hard_prototypes(affinity)
 
         trn_args = Trainer.filter_args(**kwargs["trainer"])
-        margin_epochs = kwargs.get("margin_warmup_epochs")
-        swa_epoch = kwargs["swa_start_epoch"]
-        if margin_epochs is not None or swa_epoch is not None:
-            accumulation = trn_args.get("grad_acc_steps", 1)
-            if trn_args.get("eff_batch_size") is not None:
-                batch_size = train_loader.batch_sampler.avg_batch_size
-                accumulation = math.ceil(
-                    trn_args["eff_batch_size"] / (batch_size * world_size)
-                )
-            steps_per_epoch = len(train_loader) // accumulation
-            if steps_per_epoch == 0:
-                raise ValueError(
-                    "Epoch-based schedules require an optimizer step per epoch"
-                )
-            if margin_epochs is not None:
-                model.head.set_margin_warmup_steps(margin_epochs * steps_per_epoch)
-            if swa_epoch is not None:
-                trn_args["swa_start"] = swa_epoch * steps_per_epoch
-                trn_args["swa_update_steps"] = steps_per_epoch
         if rank == 0:
             logging.info("trainer args=%s", trn_args)
 
@@ -241,12 +221,6 @@ def make_common_parser() -> ArgumentParser:
         action=ActionParser(parser=data_parser),
         help="Data configuration block containing train/val settings.",
     )
-    parser.add_argument(
-        "--swa-start-epoch",
-        type=int,
-        default=None,
-        help="First completed epoch to average for SWA, followed by one update per epoch.",
-    )
     Trainer.add_class_args(
         parser,
         prefix="trainer",
@@ -284,12 +258,6 @@ def make_parser(xvecp_class: Type[XVectorP]) -> ArgumentParser:
         type=str,
         default=None,
         help="Optional x-vector checkpoint used to initialize the XVectorP backbone.",
-    )
-    parser.add_argument(
-        "--margin-warmup-epochs",
-        type=int,
-        default=None,
-        help="Convert this many epochs to optimizer steps for margin warmup.",
     )
     return parser
 

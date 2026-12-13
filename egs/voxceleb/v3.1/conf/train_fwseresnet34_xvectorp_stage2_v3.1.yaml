@@ -62,6 +62,9 @@ trainer:
   prototype_code_rate_weight: 0.0
   prototype_sig_reg_weight: 0.0
   xvector_sig_reg_weight: 0.0
+  swa_start: 33150
+  swa_update_steps: 3315
+  # The SWA scheduler advances on averaging updates.
   swa_anneal_steps: 2
 model:
   encoder_dropout_rate: 0.0
@@ -79,4 +82,3 @@ model:
     intertop_margin: 0.1
   override_sig_reg: true
   enable_xvector_sig_reg: false
-swa_start_epoch: 10
