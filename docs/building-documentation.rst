@@ -9,11 +9,13 @@ Install documentation dependencies
 ----------------------------------
 
 Use the Python environment in which you work on Hyperion, or create a separate
-virtual environment for documentation work:
+virtual environment for documentation work. Sphinx imports PyTorch to document
+the public API. The documentation builders install CPU-only PyTorch:
 
 .. code-block:: bash
 
    python3 -m pip install -r docs/requirements.txt
+   python3 -m pip install -r docs/requirements-torch.txt
 
 Build HTML
 ----------
@@ -111,6 +113,7 @@ From the repository root, run the lightweight CI job with:
 .. code-block:: bash
 
    python -m pip install -r docs/requirements.txt
+   python -m pip install -r docs/requirements-torch.txt
    python docs/check_api_coverage.py
    python docs/check_namespace_coverage.py
    python docs/check_tutorial_coverage.py
