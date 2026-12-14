@@ -7,6 +7,7 @@ from collections import OrderedDict as ODict
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 import torch
+import torch.distributed as dist
 import torch.nn as nn
 from jsonargparse import ActionParser, ArgumentParser
 
@@ -92,6 +93,7 @@ class PLDATrainer(SingleModelTrainer):
         compile_dynamic: bool = False,
         input_key: str = "x",
         target_key: str = "class_id",
+        cudnn_benchmark: bool = False,
     ) -> None:
         """Initializes the PLDA trainer.
 
@@ -133,7 +135,7 @@ class PLDATrainer(SingleModelTrainer):
             use_tensorboard: Enables TensorBoard logging.
             use_wandb: Enables Weights & Biases logging.
             wandb: Additional W&B configuration.
-            grad_clip: Gradient clipping threshold; non-positive disables clipping.
+            grad_clip: Gradient clipping threshold. Non-positive values use a cap of 30000.
             grad_clip_norm: Norm type used for gradient clipping.
             swa_start: Step at which SWA averaging starts; 0 disables SWA.
             swa_lr: Learning rate used during SWA.
@@ -147,6 +149,7 @@ class PLDATrainer(SingleModelTrainer):
 
         Returns:
             None.
+            cudnn_benchmark: Enable cuDNN convolution algorithm benchmarking.
         """
         if loss is None:
             loss = nn.CrossEntropyLoss()
@@ -198,6 +201,10 @@ class PLDATrainer(SingleModelTrainer):
 
         Returns:
             Tuple[torch.Tensor, Dict[str, Any]]: Scalar loss and model outputs.
+
+        Raises:
+            ValueError: If binary loss is enabled and any rank's batch lacks
+                target or non-target trials.
         """
         return_multi = self.muliclass_loss_weight > 0
         return_bin = self.binary_loss_weight > 0
@@ -210,6 +217,20 @@ class PLDATrainer(SingleModelTrainer):
         mask_bin = None
         if return_bin:
             target_bin, mask_bin = get_selfsim_tarnon(target, return_mask=True)
+            trial_targets = target_bin[mask_bin]
+            num_targets = torch.count_nonzero(trial_targets)
+            has_both_trials = (num_targets > 0) & (num_targets < trial_targets.numel())
+            if self.world_size > 1:
+                # Stop all ranks before any enters a collective in the model.
+                has_both_trials = has_both_trials.to(dtype=torch.int32)
+                dist.all_reduce(has_both_trials, op=dist.ReduceOp.MIN)
+            if not has_both_trials.item():
+                raise ValueError(
+                    "PLDA binary loss requires target and non-target trials in "
+                    "each batch on every rank. Configure training and validation "
+                    "batches with at least two examples from one class and at "
+                    "least one example from another class."
+                )
 
         if self.model.training:
             output = self.model(
@@ -234,8 +255,7 @@ class PLDATrainer(SingleModelTrainer):
             loss = loss + self.muliclass_loss_weight * loss_multi
         if return_bin:
             output_bin = output["bin"][mask_bin]
-            target_bin = target_bin[mask_bin]
-            loss_bin = self.loss_bce(output_bin, target_bin).mean()
+            loss_bin = self.loss_bce(output_bin, trial_targets).mean()
             loss = loss + self.binary_loss_weight * loss_bin
 
         output["_loss_multi"] = loss_multi

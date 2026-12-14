@@ -3,12 +3,12 @@ Copyright 2019 Johns Hopkins University  (Author: Jesus Villalba)
 Apache 2.0  (http://www.apache.org/licenses/LICENSE-2.0)
 """
 
-import glob
 import logging
 import math
 import re
 import time
 from collections import OrderedDict as ODict
+from contextlib import AbstractContextManager, nullcontext
 from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
@@ -28,10 +28,16 @@ from torch.distributed.checkpoint.state_dict import (
 from torch.distributed.elastic.multiprocessing.errors import record
 
 try:
+    from torch.distributed.device_mesh import DeviceMesh
     from torch.distributed.fsdp import CPUOffloadPolicy
     from torch.distributed.fsdp import FSDPModule as FSDP
     from torch.distributed.fsdp import MixedPrecisionPolicy, fully_shard
-    from torch.distributed.fsdp.sharded_grad_scaler import ShardedGradScaler
+
+    from ._fsdp2 import (
+        CPUOffloadGradScaler,
+        clip_cpu_gradient_shards_,
+        load_cpu_offloaded_state,
+    )
 
     FSDP_AVAILABLE = True
 except (ImportError, AttributeError):
@@ -39,11 +45,6 @@ except (ImportError, AttributeError):
     FSDP = None  # type: ignore
     MixedPrecisionPolicy = None  # type: ignore
     fully_shard = None  # type: ignore
-
-    class ShardedGradScaler(amp.GradScaler):  # type: ignore
-        """Fallback so the symbol remains a type and callable."""
-
-        pass
 
     FSDP_AVAILABLE = False
 
@@ -61,6 +62,10 @@ from ..utils import MetricAcc, TorchDDP
 from ..utils.grad_tracker import GradNormTracker
 from ..wd_schedulers import WDScheduler as WDS
 from ..wd_schedulers import WDSchedulerFactory as WDSF
+
+_DEFAULT_GRAD_CLIP = 30000
+_VAL_HOURS_CHECK_STEPS = 1000
+_SAVE_HOURS_CHECK_STEPS = 1000
 
 
 class DDPType(str, Enum):
@@ -191,6 +196,7 @@ class TorchTrainerBase:
         exp_path (Path): Path to save training logs, checkpoints, and logs.
         num_epochs (int): Total number of training epochs.
         cur_epoch (int): Current training epoch.
+        next_batch (int): Number of batches to skip from the start of the current epoch on resume.
         max_steps (int, optional): Maximum number of training steps (overrides num_epochs if set).
         cur_step (int): Current training step (incremented each optimizer update).
         grad_acc_steps (int): Number of batches to accumulate gradients over before optimizer step.
@@ -211,12 +217,13 @@ class TorchTrainerBase:
         use_amp (bool): Enables mixed-precision training using AMP (Automatic Mixed Precision).
         amp_dtype (AMPDType): Data type for AMP (float16 or bfloat16).
         bf16_grad_scaler (bool): Enable GradScaler when using bfloat16.
+        cudnn_benchmark (bool): Enable cuDNN convolution algorithm benchmarking.
         log_interval (int): Number of steps between log output (for loggers).
         log_gpu_usage (bool): Whether to log GPU usage (memory, utilization) during training.
         use_tensorboard (bool): Enables TensorBoard logger.
         use_wandb (bool): Enables Weights & Biases logger.
         wandb (dict): Configuration for W&B logging (project, name, etc.).
-        grad_clip (float): Maximum gradient norm to clip (0 disables clipping).
+        grad_clip (float): Maximum gradient norm. Non-positive values use a cap of 30000.
         grad_clip_norm (str or int): Norm type for gradient clipping (e.g., 1, 2, or 'inf').
         swa_start (int): Step at which to begin Stochastic Weight Averaging (SWA).
         swa_lr (float): Learning rate to use during SWA phase.
@@ -262,6 +269,7 @@ class TorchTrainerBase:
         swa_update_steps: int = 5000,
         swa_anneal_steps: int = 50000,
         bn_update_steps: int = 5000,
+        cudnn_benchmark: bool = False,
     ) -> None:
         """
         Initializes trainer-wide state, logging, distributed context, and optional
@@ -296,20 +304,21 @@ class TorchTrainerBase:
             use_tensorboard: Enable TensorBoard logging backend.
             use_wandb: Enable Weights & Biases logging backend.
             wandb: Extra configuration dict for W&B when enabled.
-            grad_clip: Max gradient norm (<=0 disables clipping).
+            grad_clip: Maximum gradient norm. Non-positive values use a cap of 30000.
             grad_clip_norm: Norm type used when clipping gradients.
             swa_start: Global step at which to begin SWA (0 disables).
             swa_lr: Learning rate to use during SWA averaging.
             swa_anneal_steps: Steps used to anneal LR before SWA updates.
             swa_update_steps: Steps between SWA weight averaging operations.
             bn_update_steps: Max number of batches for BatchNorm stats refresh post-SWA.
+            cudnn_benchmark: Enable cuDNN convolution algorithm benchmarking.
         """
         self.exp_path = Path(exp_path)
         self.num_epochs = num_epochs
         self.cur_epoch = cur_epoch
         self.max_steps = max_steps
         self.cur_step = cur_step
-        self.cur_batch = 0
+        self.next_batch = 0
         self.grad_acc_steps = grad_acc_steps
         self.eff_batch_size = eff_batch_size
         self.save_steps = save_steps
@@ -352,6 +361,7 @@ class TorchTrainerBase:
         self.use_amp = use_amp
         self.amp_dtype = AMPDType.to_dtype(amp_dtype)
         self.bf16_grad_scaler = bf16_grad_scaler
+        self.cudnn_benchmark = cudnn_benchmark
 
         self.grad_clip = grad_clip
         self.grad_clip_norm = grad_clip_norm
@@ -376,7 +386,41 @@ class TorchTrainerBase:
             self.rank = dist.get_rank()
             self.world_size = dist.get_world_size()
 
+        if ddp and ddp_type == DDPType.FSDP:
+            if self.do_swa:
+                raise ValueError("SWA is not supported with FSDP2.")
+            fsdp_bf16 = torch.bfloat16 in (
+                self.fsdp_mp_param_dtype,
+                self.fsdp_mp_reduce_dtype,
+                self.fsdp_mp_output_dtype,
+            )
+            if fsdp_bf16 or (self.use_amp and self.amp_dtype == torch.bfloat16):
+                self._check_fsdp_bf16_support()
+
+        torch.backends.cudnn.benchmark = self.cudnn_benchmark
+        if self.cudnn_benchmark and self.rank == 0:
+            logging.info("cuDNN convolution benchmarking enabled")
+
         self.grad_tracker: Optional[GradNormTracker] = None
+
+    def _check_fsdp_bf16_support(self) -> None:
+        """Require native CUDA BF16 on every FSDP2 rank when configured."""
+        device = torch.device(self.device if self.device is not None else "cuda")
+        cuda_device = torch.cuda.is_available() and device.type == "cuda"
+        supported = False
+        if cuda_device:
+            with torch.cuda.device(device):
+                supported = torch.cuda.is_bf16_supported(including_emulation=False)
+        if self.world_size > 1:
+            reduce_device = device if dist.get_backend() == "nccl" else "cpu"
+            all_supported = torch.tensor(int(supported), device=reduce_device)
+            dist.all_reduce(all_supported, op=dist.ReduceOp.MIN)
+            supported = bool(all_supported.item())
+        if not supported:
+            raise ValueError(
+                "FSDP2 BF16 requires native CUDA BF16 on every rank. "
+                "Configure float16 AMP on GPUs such as V100."
+            )
 
     def _prepare_model_for_training(
         self,
@@ -435,7 +479,8 @@ class TorchTrainerBase:
                 swa_model (Optional[AveragedModel]),
                 swa_scheduler (Optional[SWALR])
         """
-        if device is not None:
+        fsdp = ddp and ddp_type == DDPType.FSDP
+        if device is not None and not fsdp:
             model.to(device)
 
         if ddp:
@@ -471,7 +516,28 @@ class TorchTrainerBase:
                         "enabled" if "mp_policy" in fsdp_kwargs else "disabled",
                         fsdp_cpu_offload,
                     )
-                model = self._wrap_with_fully_shard(model, fsdp_kwargs)
+                device_context = nullcontext()
+                if device is not None:
+                    device_type = torch.device(device).type
+                    fsdp_kwargs["mesh"] = DeviceMesh.from_group(
+                        dist.group.WORLD, device_type
+                    )
+                    if device_type == "cuda":
+                        device_context = torch.cuda.device(device)
+                with device_context:
+                    model = self._wrap_with_fully_shard(model, fsdp_kwargs)
+                if isinstance(optim, torch.optim.Optimizer):
+                    model_params = set(model.parameters())
+                    if any(
+                        param not in model_params
+                        for group in optim.param_groups
+                        for param in group["params"]
+                    ):
+                        raise ValueError(
+                            "FSDP2 replaces model parameters during sharding. "
+                            "Pass an optimizer configuration or an optimizer "
+                            "built from an already sharded model."
+                        )
                 optimizer = self._make_optimizer(optim, model)
             else:
                 raise ValueError(f"Unsupported ddp_type: {ddp_type}")
@@ -517,7 +583,7 @@ class TorchTrainerBase:
 
         Args:
             reshard_after_forward: Reshard policy after forward (None uses FSDP2 defaults).
-            mp_param_dtype: Optional mixed-precision param dtype (None disables mp policy).
+            mp_param_dtype: Optional mixed-precision parameter dtype.
             mp_reduce_dtype: Optional mixed-precision reduce dtype.
             mp_output_dtype: Optional mixed-precision output dtype.
             cpu_offload: Whether to offload parameters to CPU between compute steps.
@@ -532,7 +598,10 @@ class TorchTrainerBase:
         if cpu_offload:
             fsdp_kwargs["offload_policy"] = CPUOffloadPolicy()
 
-        if mp_param_dtype is not None:
+        if any(
+            dtype is not None
+            for dtype in (mp_param_dtype, mp_reduce_dtype, mp_output_dtype)
+        ):
             mixed_precision = MixedPrecisionPolicy(
                 param_dtype=mp_param_dtype,
                 reduce_dtype=mp_reduce_dtype,
@@ -550,23 +619,43 @@ class TorchTrainerBase:
         return isinstance(module, FSDP)
 
     def _wrap_with_fully_shard(
-        self, model: nn.Module, fsdp_kwargs: Dict[str, Any]
+        self, model: HyperTorchModel, fsdp_kwargs: Dict[str, Any]
     ) -> nn.Module:
-        """
-        Recursively applies fully_shard to all submodules and then to the root,
-        matching the FSDP2 tutorial guidance.
-        """
+        """Shard the model-declared compute blocks, then shard the root.
 
-        def _shard_recursive(module: nn.Module):
-            for child in module.children():
-                if not self._is_fsdp_module(child):
-                    _shard_recursive(child)
-                    fully_shard(child, **fsdp_kwargs)
+        Args:
+            model: Model that selects its FSDP2 compute blocks.
+            fsdp_kwargs: Policies for the sharding groups.
 
-        _shard_recursive(model)
-        if not self._is_fsdp_module(model):
-            model = fully_shard(model, **fsdp_kwargs)
-        return model
+        Returns:
+            The model with its FSDP2 hooks installed.
+        """
+        if self._is_fsdp_module(model):
+            return model
+
+        blocks = tuple(model.fsdp_shard_blocks())
+        descendants = set(model.modules()) - {model}
+        selected = set(blocks)
+        if len(selected) != len(blocks):
+            raise ValueError("fsdp_shard_blocks() returned a duplicate block.")
+        for block in blocks:
+            if block not in descendants or isinstance(
+                block, (nn.ModuleList, nn.ModuleDict)
+            ):
+                raise ValueError(
+                    "fsdp_shard_blocks() must return callable model descendants."
+                )
+            if any(
+                child in selected for child in block.modules() if child is not block
+            ):
+                raise ValueError("fsdp_shard_blocks() must return disjoint blocks.")
+
+        if self.rank == 0:
+            logging.info("FSDP2 sharding %d compute blocks plus the root", len(blocks))
+        for block in blocks:
+            if not self._is_fsdp_module(block):
+                fully_shard(block, **fsdp_kwargs)
+        return fully_shard(model, **fsdp_kwargs)
 
     def get_grad_scaler(
         self,
@@ -576,11 +665,12 @@ class TorchTrainerBase:
         amp_dtype: Optional[torch.dtype] = None,
         bf16_grad_scaler: Optional[bool] = None,
         fsdp_mp_param_dtype: Optional[torch.dtype] = None,
-    ) -> Union[amp.GradScaler, ShardedGradScaler]:
+    ) -> amp.GradScaler:
         """
         Initializes the appropriate gradient scaler for AMP (automatic mixed precision).
 
-        Uses the torch FSDP ShardedGradScaler for FSDP sharded/full modes, and native GradScaler otherwise.
+        Uses the native GradScaler for device-resident DTensors and a
+        shard-aware scaler for FSDP2 CPU offload.
 
         Args:
             use_amp (bool): Whether AMP is enabled.
@@ -588,6 +678,7 @@ class TorchTrainerBase:
             ddp_type (DDPType): DDP backend type.
             amp_dtype (torch.dtype): Data type for AMP (float16 or bfloat16).
             bf16_grad_scaler (bool): If True, enables grad scaler for bfloat16 (default is False).
+            fsdp_mp_param_dtype: Optional FSDP2 parameter computation dtype.
 
         Returns:
             GradScaler: AMP gradient scaler (native or sharded).
@@ -605,18 +696,16 @@ class TorchTrainerBase:
             else fsdp_mp_param_dtype
         )
 
-        if ddp and ddp_type == DDPType.FSDP:
-            use_grad_scaler = fsdp_mp_param_dtype == torch.float16 or bf16_grad_scaler
-            if self.rank == 0:
-                if use_grad_scaler:
-                    logging.info(
-                        "using mixed precision training with FSDP sharded-grad-scaler"
-                    )
-                else:
-                    logging.info("not using grad scaler with FSDP")
-            return ShardedGradScaler(enabled=use_grad_scaler)
-
         use_grad_scaler = use_amp and (amp_dtype == torch.float16 or bf16_grad_scaler)
+        scaler_cls = amp.GradScaler
+        if ddp and ddp_type == DDPType.FSDP:
+            active_dtypes = (amp_dtype if use_amp else None, fsdp_mp_param_dtype)
+            use_grad_scaler = torch.float16 in active_dtypes or (
+                bf16_grad_scaler and torch.bfloat16 in active_dtypes
+            )
+            if self.fsdp_cpu_offload:
+                scaler_cls = CPUOffloadGradScaler
+
         if self.rank == 0:
             if use_grad_scaler:
                 logging.info(
@@ -624,7 +713,7 @@ class TorchTrainerBase:
                 )
             else:
                 logging.info("not using grad scaler")
-        return amp.GradScaler(enabled=use_grad_scaler)
+        return scaler_cls(enabled=use_grad_scaler)
 
     def set_data_epoch(
         self, data_loader: DataLoader[Any], cur_epoch: int, cur_batch: int = 0
@@ -637,7 +726,7 @@ class TorchTrainerBase:
         Args:
             data_loader (DataLoader): The data loader to modify.
             cur_epoch (int): The current epoch index.
-            cur_batch (int): Current batch index (for samplers that support batch-wise resumption).
+            cur_batch (int): Number of batches to skip from the start of the epoch.
         """
         try:
             data_loader.dataset.set_epoch(cur_epoch)
@@ -645,9 +734,15 @@ class TorchTrainerBase:
             logging.warning("dataset doesn't have set_epoch member function")
 
         try:
-            data_loader.batch_sampler.set_epoch(cur_epoch, cur_batch)
-        except AttributeError:
+            set_sampler_epoch = data_loader.batch_sampler.set_epoch
+        except AttributeError as error:
+            if cur_batch:
+                raise ValueError(
+                    "Mid-epoch resume requires a batch sampler with set_epoch(epoch, batch)."
+                ) from error
             logging.warning("sampler doesn't have set_epoch member function")
+        else:
+            set_sampler_epoch(cur_epoch, cur_batch)
 
     def on_train_begin(self) -> None:
         """
@@ -906,7 +1001,7 @@ class TorchTrainerBase:
     #     model.train()
     #     checkpoint = {
     #         "epoch": self.cur_epoch,
-    #         "batch": self.cur_batch,
+    #         "next_batch": self.next_batch,
     #         "global_step": self.global_step,
     #         "rng_state": torch.get_rng_state(),
     #         "model_cfg": model.get_config(),
@@ -1102,31 +1197,35 @@ class TorchTrainerBase:
         """
         self.train_data = train_data
         self.val_data = val_data
-        self.last_save_time = time.time()
-        self.last_val_time = time.time()
+        self.last_save_time = time.monotonic()
+        if val_data is not None and self.val_hours is not None and self.rank == 0:
+            self.last_val_time = time.monotonic()
         self.last_save_step = self.cur_step
         self.last_val_step = self.cur_step
         self.on_train_begin()
         final_logs: Dict[str, Any] = {}
         val_logs = {}
-        for epoch in range(self.cur_epoch, self.num_epochs):
-            self.set_data_epoch(train_data, self.cur_epoch, self.cur_batch)
+        while self.cur_epoch < self.num_epochs and not self.finish_now():
+            self.set_data_epoch(train_data, self.cur_epoch, self.next_batch)
             self.on_epoch_begin()
             logs = self.training_loop()
-            self.cur_batch = 0
+            final_logs = logs
+            if self.finish_now():
+                # A step limit can stop the loop before the sampler is exhausted.
+                self.save_checkpoint(logs)
+                break
+
             if val_data is not None:
                 self.set_data_epoch(val_data, self.cur_epoch)
                 val_logs = self.validation_loop()
                 logs.update(val_logs)
 
             self.cur_epoch += 1
+            self.next_batch = 0
             self.on_epoch_end(logs)
             self.save_checkpoint(logs)
-            final_logs = logs
-            if self.finish_now():
-                break
 
-        if self.in_swa:
+        if self.in_swa and not self.finish_now():
             self.on_swa_epoch_begin()
             if self.models_have_bn():
                 logs = self.bn_update_loop()
@@ -1159,7 +1258,7 @@ class TorchTrainerBase:
             self.loggers.on_batch_begin(batch_idx)
 
             batch_size, batch_metrics = self.training_step(batch_idx, batch_data)
-            self.model_update_step(batch_idx)
+            updated = self.model_update_step(batch_idx)
 
             metric_acc.update(batch_metrics, batch_size)
             logs = metric_acc.metrics
@@ -1171,10 +1270,10 @@ class TorchTrainerBase:
             if self.finish_now():
                 break
 
-            if self.save_now():
+            if updated and self.save_now():
                 self.save_checkpoint()
 
-            if self.validate_now():
+            if updated and self.validate_now():
                 logs = self.make_train_logs(metric_acc.metrics)
                 val_logs = self.validation_loop()
                 logs.update(val_logs)
@@ -1210,6 +1309,44 @@ class TorchTrainerBase:
     #     batch_metrics["loss"] = loss.item() * self.grad_acc_steps
     #     return batch_metrics
 
+    def _should_update_models(self, batch_idx: int) -> bool:
+        """Return whether this zero-based batch completes a full accumulation window.
+
+        Only full windows produce optimizer updates by design. The training
+        loop clears any gradients left by a partial window at the start of
+        the next epoch.
+
+        Args:
+            batch_idx: Zero-based index within the current training loop.
+
+        Returns:
+            Whether the configured number of microbatches has accumulated.
+        """
+        return (batch_idx + 1) % self.grad_acc_steps == 0
+
+    @staticmethod
+    def _ddp_sync_context(
+        model: Optional[nn.Module], sync_gradients: bool
+    ) -> AbstractContextManager:
+        """Select a context for a model's forward and backward passes.
+
+        Args:
+            model: Model participating in the pass, if any.
+            sync_gradients: Whether this pass should reduce DDP gradients.
+
+        Returns:
+            A no-sync context for standard DDP when reduction can be skipped.
+        """
+        if not sync_gradients and isinstance(
+            model, nn.parallel.DistributedDataParallel
+        ):
+            return model.no_sync()
+        return nullcontext()
+
+    def _training_step_model(self) -> Optional[nn.Module]:
+        """Return the model managed by the default training step, if provided."""
+        return None
+
     def training_step(
         self, batch_idx: int, batch_data: Dict[str, Any]
     ) -> Tuple[int, Dict[str, Any]]:
@@ -1230,51 +1367,48 @@ class TorchTrainerBase:
         batch_size, batch_data = self.preprocess_train_data(batch_data)
         batch_data = self.send_data_to_device(batch_data)
         device_type = self._get_batch_device_type(batch_data)
-        with amp.autocast(
-            enabled=self.use_amp,
-            dtype=self.amp_dtype,
-            device_type=device_type,
+        with self._ddp_sync_context(
+            self._training_step_model(), self._should_update_models(batch_idx)
         ):
-            loss, batch_output = self.compute_train_forward(batch_data)
+            with amp.autocast(
+                enabled=self.use_amp,
+                dtype=self.amp_dtype,
+                device_type=device_type,
+            ):
+                loss, batch_output = self.compute_train_forward(batch_data)
 
-        loss = loss.float() / self.grad_acc_steps
+            loss = loss.float() / self.grad_acc_steps
+            self.compute_backward(loss)
 
-        self.compute_backward(loss)
         batch_metrics = ODict()
         batch_metrics = self.compute_train_metrics(batch_output, batch_data)
         batch_metrics["loss"] = loss.item() * self.grad_acc_steps
         batch_metrics.move_to_end("loss", last=False)
 
-        # if (batch_idx + 1) % self.grad_acc_steps == 0:
-        #     self.cur_batch = batch_idx
-        #     self.cur_step += 1
-        #     grad_norms = self.update_models()
-        #     self.grad_tracker.update(grad_norms)
-        #     grad_logs = self.grad_tracker.grad_spikes
-        #     self.zero_grad_optimizers()
-        #     self.loggers.on_model_update(self.cur_step, log=grad_logs)
-
         return batch_size, batch_metrics
 
-    def model_update_step(self, batch_idx: int) -> None:
+    def model_update_step(self, batch_idx: int) -> bool:
         """
         Applies optimizer/scheduler updates when gradient accumulation is satisfied.
 
         Args:
-            batch_idx: Zero-based index of the current batch inside the epoch.
+            batch_idx: Zero-based index of the current batch in this training loop.
 
         Returns:
-            None
+            Whether the batch completed an optimizer update window.
         """
-        if (batch_idx + 1) % self.grad_acc_steps == 0:
-            self.cur_batch = batch_idx
-            self.cur_step += 1
-            grad_norms = self.update_models()
-            self.update_swa_model()
-            self.grad_tracker.update(grad_norms)
-            grad_logs = self.grad_tracker.grad_spikes
-            self.zero_grad_optimizers()
-            self.loggers.on_model_update(self.cur_step, logs=grad_logs)
+        if not self._should_update_models(batch_idx):
+            return False
+
+        self.cur_step += 1
+        grad_norms = self.update_models()
+        self.next_batch += self.grad_acc_steps
+        self.update_swa_model()
+        self.grad_tracker.update(grad_norms)
+        grad_logs = self.grad_tracker.grad_spikes
+        self.zero_grad_optimizers()
+        self.loggers.on_model_update(self.cur_step, logs=grad_logs)
+        return True
 
     @torch.no_grad()
     def validation_loop(self) -> Dict[str, Any]:
@@ -1291,6 +1425,8 @@ class TorchTrainerBase:
             metric_acc.update(batch_metrics, batch_size)
 
         logs = self.make_val_logs(metric_acc.metrics)
+        if self.val_hours is not None and self.rank == 0:
+            self.last_val_time = time.monotonic()
         return logs
 
     def validation_step(
@@ -1374,21 +1510,41 @@ class TorchTrainerBase:
         model: nn.Module,
         grad_clip: float,
         grad_clip_norm: Union[int, float, str],
-    ) -> float:
+    ) -> Optional[float]:
         """
         Clips the gradients of the model parameters to prevent exploding gradients.
 
         Args:
             model (nn.Module): The model whose gradients will be clipped.
-            grad_clip (float): Maximum gradient norm. If <= 0, clipping is skipped.
+            grad_clip (float): Maximum gradient norm to apply.
             grad_clip_norm (float or str): Type of norm (e.g., 1, 2, 'inf').
 
         Returns:
-            float: The total norm of the parameters (before clipping).
+            The total gradient norm before clipping, or None on nonzero standard DDP ranks.
         """
-        grad_norm = nn.utils.clip_grad_norm_(
-            model.parameters(), grad_clip, norm_type=grad_clip_norm
-        )
+        if self._is_fsdp_module(model):
+            if self.fsdp_cpu_offload:
+                grad_norm = clip_cpu_gradient_shards_(
+                    model.parameters(),
+                    grad_clip,
+                    float(grad_clip_norm),
+                    torch.device(self.device if self.device is not None else "cuda"),
+                )
+            else:
+                params = [p for p in model.parameters() if p.grad is not None]
+                grad_norm = nn.utils.get_total_norm(
+                    [p.grad for p in params], norm_type=grad_clip_norm
+                )
+                if params:
+                    # A partial DTensor's item() reads only its local contribution.
+                    grad_norm = grad_norm.full_tensor()
+                nn.utils.clip_grads_with_norm_(params, grad_clip, grad_norm)
+        else:
+            grad_norm = nn.utils.clip_grad_norm_(
+                model.parameters(), grad_clip, norm_type=grad_clip_norm
+            )
+        if self.rank != 0 and isinstance(model, nn.parallel.DistributedDataParallel):
+            return None
         return grad_norm.item()
 
     def _update_model_by_optim(
@@ -1398,11 +1554,10 @@ class TorchTrainerBase:
         grad_clip: float,
         grad_clip_norm: Union[int, float, str],
         use_amp: bool,
-        grad_scaler: Union[amp.GradScaler, ShardedGradScaler],
-    ) -> float:
+        grad_scaler: amp.GradScaler,
+    ) -> Optional[float]:
         """
-        Updates the model parameters by stepping the optimizer, with optional
-        gradient clipping and AMP unscaling.
+        Updates the model parameters with gradient clipping and AMP unscaling.
 
         This method:
             - Unscales gradients (if AMP is used)
@@ -1413,16 +1568,16 @@ class TorchTrainerBase:
         Args:
             model (nn.Module): The model being trained.
             optimizer (torch.optim.Optimizer): The optimizer.
-            grad_clip (float): Maximum norm for gradient clipping.
+            grad_clip (float): Maximum gradient norm. Non-positive values use a cap of 30000.
             grad_clip_norm (float or str): Norm type for gradient clipping.
             use_amp (bool): Whether AMP (Automatic Mixed Precision) is enabled.
             grad_scaler (torch.amp.GradScaler): AMP gradient scaler.
 
         Returns:
-            float: The norm of the gradients after clipping.
+            The total gradient norm before clipping, or None on nonzero standard DDP ranks.
         """
         grad_scaler.unscale_(optimizer)
-        grad_clip = 30000 if grad_clip <= 0 else grad_clip
+        grad_clip = _DEFAULT_GRAD_CLIP if grad_clip <= 0 else grad_clip
         grad_norm = self._clip_grad_norm(model, grad_clip, grad_clip_norm)
         grad_scaler.step(optimizer)
         optimizer.zero_grad()
@@ -1616,9 +1771,7 @@ class TorchTrainerBase:
 
         return wds
 
-    def _get_grad_scale(
-        self, grad_scaler: Union[amp.GradScaler, ShardedGradScaler]
-    ) -> Dict[str, float]:
+    def _get_grad_scale(self, grad_scaler: amp.GradScaler) -> Dict[str, float]:
         """
         Extracts the current gradient scaling factor from the AMP GradScaler.
 
@@ -1699,7 +1852,8 @@ class TorchTrainerBase:
             logs (Optional[Dict[str, Any]]): Additional logs to store in checkpoint.
 
         Returns:
-            Dict[str, Any]: The full checkpoint dictionary.
+            The full checkpoint dictionary. Nonzero FSDP2 ranks return an empty
+            dictionary after participating in checkpoint collection.
         """
         model.train()
         if self._is_fsdp_module(model):
@@ -1714,13 +1868,15 @@ class TorchTrainerBase:
             optimizer_state_dict = get_optimizer_state_dict(
                 model=model, optimizers=optimizer, options=dict_options
             )
+            if self.rank != 0:
+                return {}
         else:
             model_state_dict = model.state_dict()
             optimizer_state_dict = optimizer.state_dict()
 
         checkpoint = {
             "epoch": self.cur_epoch,
-            "batch": self.cur_batch,
+            "next_batch": self.next_batch,
             "step": self.cur_step,
             "rng_state": torch.get_rng_state(),
             "model_cfg": model.get_config(),
@@ -1736,6 +1892,9 @@ class TorchTrainerBase:
         if logs is not None:
             checkpoint["logs"] = logs
 
+        if self._is_fsdp_module(model) and self.grad_scaler.is_enabled():
+            checkpoint["grad_scaler_state_dict"] = self.grad_scaler.state_dict()
+
         if self.in_swa:
             checkpoint["swa_model_state_dict"] = swa_model.state_dict()
             checkpoint["swa_scheduler_state_dict"] = swa_scheduler.state_dict()
@@ -1743,57 +1902,81 @@ class TorchTrainerBase:
         return checkpoint
 
     def save_now(self) -> bool:
-        """
-        Determines whether a model checkpoint should be saved based on elapsed time
-        or training step count.
+        """Decide whether to save after an optimizer step.
+
+        Every rank must enter an FSDP2 checkpoint. For timed FSDP2 saves,
+        share rank 0's decision every 1000 optimizer steps.
 
         Returns:
-            bool: True if saving conditions are met, False otherwise.
+            Whether a checkpoint is due.
         """
-        if self.save_hours is not None:
-            t = time.time() / 3600
-            dt = t - self.last_save_time
-            if dt > self.save_hours:
-                self.last_save_time = t
-                self.last_save_step = self.cur_step
-                return True
-
         if self.save_steps is not None:
             dstep = self.cur_step - self.last_save_step
             if self.cur_step > 0 and dstep >= self.save_steps:
-                self.last_save_time = time.time() / 3600
+                self.last_save_time = time.monotonic()
                 self.last_save_step = self.cur_step
                 return True
 
-        return False
+        collective = self.ddp and self.ddp_type == DDPType.FSDP and self.world_size > 1
+        if self.save_hours is None or (
+            collective and self.cur_step % _SAVE_HOURS_CHECK_STEPS != 0
+        ):
+            return False
+
+        now = time.monotonic() if not collective or self.rank == 0 else None
+        should_save = (
+            now is not None and now - self.last_save_time >= self.save_hours * 3600
+        )
+        if collective:
+            should_save = self._broadcast_rank_zero_decision(should_save)
+        if should_save:
+            self.last_save_step = self.cur_step
+            if now is not None:
+                self.last_save_time = now
+        return should_save
+
+    @staticmethod
+    def _broadcast_rank_zero_decision(decision: bool) -> bool:
+        """Share one boolean condition with the default process group."""
+        device = "cuda" if dist.get_backend() == "nccl" else "cpu"
+        value = torch.tensor(decision, dtype=torch.bool, device=device)
+        dist.broadcast(value, src=0)
+        return bool(value.item())
 
     def validate_now(self) -> bool:
-        """
-        Determines whether validation should be run based on elapsed time
-        or training step count.
+        """Decide whether to validate after an optimizer step.
+
+        For timed validation, distributed ranks share rank 0's decision every
+        1000 optimizer steps.
 
         Returns:
-            bool: True if validation conditions are met, False otherwise.
+            Whether validation is due.
         """
         if self.val_data is None:
             return False
-
-        if self.val_hours is not None:
-            t = time.time() / 3600
-            dt = t - self.last_val_time
-            if dt > self.val_hours:
-                self.last_val_time = t
-                self.last_val_step = self.cur_step
-                return True
 
         if self.val_steps is not None:
             dstep = self.cur_step - self.last_val_step
             if self.cur_step > 0 and dstep >= self.val_steps:
                 self.last_val_step = self.cur_step
-                self.last_val_time = time.time() / 3600
                 return True
 
-        return False
+        distributed = self.world_size > 1
+        if self.val_hours is None or (
+            distributed and self.cur_step % _VAL_HOURS_CHECK_STEPS != 0
+        ):
+            return False
+
+        should_validate = (
+            self.rank == 0
+            and time.monotonic() - self.last_val_time >= self.val_hours * 3600
+        )
+        if distributed:
+            should_validate = self._broadcast_rank_zero_decision(should_validate)
+
+        if should_validate:
+            self.last_val_step = self.cur_step
+        return should_validate
 
     def finish_now(self) -> bool:
         """
@@ -1803,6 +1986,9 @@ class TorchTrainerBase:
             bool: True if current step reaches or exceeds max_steps, False otherwise.
         """
         return self.max_steps is not None and self.cur_step >= self.max_steps
+
+    def _model_checkpoint_path(self, model_name: str, epoch: int, step: int) -> Path:
+        return self.exp_path / f"{model_name}_ep{epoch:04d}_step{step:010d}.pth"
 
     def save_model_checkpoint_to_file(
         self,
@@ -1816,11 +2002,10 @@ class TorchTrainerBase:
             model_name (str): Identifier for the model (used in filename).
             checkpoint (Dict[str, Any]): Checkpoint dictionary to save.
         """
-        file_path = "%s/%s_ep%04d_step%010d.pth" % (
-            self.exp_path,
-            model_name,
-            self.cur_epoch,
-            self.cur_step,
+        if self.rank != 0:
+            return
+        file_path = self._model_checkpoint_path(
+            model_name, self.cur_epoch, self.cur_step
         )
 
         logging.info("saving %s to %s", model_name, file_path)
@@ -1852,7 +2037,7 @@ class TorchTrainerBase:
         self, checkpoint: Dict[str, Any]
     ) -> Optional[Dict[str, Any]]:
         """
-        Loads trainer state variables (epoch, step, RNG) from a checkpoint.
+        Loads trainer state variables (epoch, batch position, step, RNG) from a checkpoint.
 
         Args:
             checkpoint (Dict[str, Any]): Loaded checkpoint dictionary.
@@ -1869,12 +2054,10 @@ class TorchTrainerBase:
             del dummy
 
         self.cur_epoch = checkpoint["epoch"]
-        if "batch" in checkpoint:
-            self.cur_batch = checkpoint["batch"]
-        else:
-            self.cur_batch = 0
-
+        self.next_batch = checkpoint["next_batch"]
         self.cur_step = checkpoint["step"]
+        if "grad_scaler_state_dict" in checkpoint:
+            self.grad_scaler.load_state_dict(checkpoint["grad_scaler_state_dict"])
 
         logs = None
         if "logs" in checkpoint:
@@ -1895,6 +2078,8 @@ class TorchTrainerBase:
         """
         Loads the model, optimizer, and scheduler states from a checkpoint dictionary.
 
+        All ranks must participate in an FSDP2 restore.
+
         Args:
             checkpoint (Dict[str, Any]): The checkpoint dictionary.
             model (HyperTorchModel): The model instance to load state into.
@@ -1904,7 +2089,21 @@ class TorchTrainerBase:
             swa_model (Optional[HyperTorchModel]): SWA model instance, if applicable.
             swa_scheduler (Optional[SWALR]): SWA scheduler instance, if applicable.
         """
-        if not self.ddp:
+        fsdp_options = None
+        fsdp = self.ddp and self.ddp_type == DDPType.FSDP
+        if fsdp and self.fsdp_cpu_offload:
+            load_cpu_offloaded_state(model, optimizer, checkpoint)
+        elif fsdp:
+            fsdp_options = StateDictOptions(
+                full_state_dict=True,
+                broadcast_from_rank0=True,
+            )
+            set_model_state_dict(
+                model,
+                model_state_dict=checkpoint["model_state_dict"],
+                options=fsdp_options,
+            )
+        elif not self.ddp:
             try:
                 model.load_state_dict(checkpoint["model_state_dict"])
             except (RuntimeError, AttributeError):
@@ -1913,38 +2112,40 @@ class TorchTrainerBase:
                     for k, v in checkpoint["model_state_dict"].items()
                 }
                 model.load_state_dict(state_dict)
-        elif self.ddp_type == DDPType.DDP:
+        else:
             try:
                 model.load_state_dict(checkpoint["model_state_dict"])
             except (RuntimeError, AttributeError):
                 model.module.load_state_dict(checkpoint["model_state_dict"])
-        else:
-            set_model_state_dict(
-                model,
-                options=StateDictOptions(
-                    full_state_dict=True,
-                    broadcast_from_rank0=True,
-                ),
-            )
 
-        if optimizer is not None:
-            if self.ddp and self.ddp_type == DDPType.FSDP:
+        if optimizer is not None and not (fsdp and self.fsdp_cpu_offload):
+            optimizer_state = checkpoint["optimizer_state_dict"]
+            if fsdp_options is not None:
                 set_optimizer_state_dict(
                     model=model,
                     optimizers=optimizer,
-                    optim_state_dict=checkpoint["optimizer_state_dict"],
-                    options=StateDictOptions(
-                        full_state_dict=True,
-                        broadcast_from_rank0=True,
-                    ),
+                    optim_state_dict=optimizer_state,
+                    # Stateless optimizers have no tensor to broadcast.
+                    options=fsdp_options if optimizer_state["state"] else None,
                 )
-            optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
+            else:
+                optimizer.load_state_dict(optimizer_state)
 
         if lr_scheduler is not None:
             lr_scheduler.load_state_dict(checkpoint["lr_scheduler_state_dict"])
 
         if wd_scheduler is not None:
-            wd_scheduler.load_state_dict(checkpoint["wd_scheduler_state_dict"])
+            wd_state = checkpoint.get("wd_scheduler_state_dict")
+            if wd_state is None:
+                wd_scheduler.restart_at_epoch(checkpoint["epoch"])
+                if self.rank == 0:
+                    logging.info(
+                        "Checkpoint has no weight decay scheduler state. "
+                        "Starting the configured schedule at epoch %d.",
+                        checkpoint["epoch"],
+                    )
+            else:
+                wd_scheduler.load_state_dict(wd_state)
 
         if self.do_swa:
             if "swa_model_state_dict" in checkpoint:
@@ -1961,19 +2162,29 @@ class TorchTrainerBase:
             model_name (str): Name prefix used in checkpoint filenames.
 
         Returns:
-            Tuple[str, int, int]: Path to the checkpoint file, last epoch, and last step.
+            Path to the checkpoint file, epoch, and step. Returns (None, 0, 0)
+            if no matching checkpoint exists.
         """
-        file_path = None
-        last_epoch = 0
-        last_step = 0
-        file_pattern = "%s/%s_ep[0-9]*_step[0-9]*.pth" % (self.exp_path, model_name)
-        file_paths = sorted(glob.glob(file_pattern))
-        if len(file_paths) > 0:
-            file_path = file_paths[-1]
-            last_epoch = int(re.search(r"ep[0-9]*", file_path).group()[2:])
-            last_step = int(re.search(r"step[0-9]*", file_paths[-1]).group()[4:])
+        try:
+            entries = list(self.exp_path.iterdir())
+        except (FileNotFoundError, NotADirectoryError):
+            return None, 0, 0
 
-        return file_path, last_epoch, last_step
+        pattern = re.compile(rf"{re.escape(model_name)}_ep([0-9]+)_step([0-9]+)\.pth")
+        latest_path = None
+        latest_position = (0, 0)
+        for path in entries:
+            match = pattern.fullmatch(path.name)
+            if match is None or not path.is_file():
+                continue
+            epoch, step = int(match[1]), int(match[2])
+            if path != self._model_checkpoint_path(model_name, epoch, step):
+                continue
+            if latest_path is None or (epoch, step) > latest_position:
+                latest_path = str(path)
+                latest_position = (epoch, step)
+
+        return latest_path, *latest_position
 
     def load_last_checkpoint(self) -> Optional[Dict[str, Any]]:
         """
@@ -1982,8 +2193,8 @@ class TorchTrainerBase:
         Returns:
             Optional[Dict[str, Any]]: Logs from the last checkpoint if found, otherwise None.
         """
-        _, last_epoch, last_step = self.find_last_checkpoint(self.ckpt_search_name)
-        if last_epoch > 0 or last_step > 0:
+        path, last_epoch, last_step = self.find_last_checkpoint(self.ckpt_search_name)
+        if path is not None:
             return self.load_checkpoint(last_epoch, last_step)
 
         return None
@@ -2002,12 +2213,7 @@ class TorchTrainerBase:
         Returns:
             Dict[str, Any]: Loaded checkpoint.
         """
-        file_path = "%s/%s_ep%04d_step%010d.pth" % (
-            self.exp_path,
-            model_name,
-            epoch,
-            step,
-        )
+        file_path = self._model_checkpoint_path(model_name, epoch, step)
         logging.info("loading %s from %s", model_name, file_path)
         return torch.load(
             file_path, mmap=True, map_location=torch.device("cpu"), weights_only=False
@@ -2293,10 +2499,16 @@ class TorchTrainerBase:
             help="Enable gradient scaling for bfloat16 (BF16) training.",
         )
         add_argument(
+            "--cudnn-benchmark",
+            action=ActionYesNo,
+            default=False,
+            help="Benchmark cuDNN convolution algorithms.",
+        )
+        add_argument(
             "--grad-clip",
             type=float,
             default=0,
-            help="Maximum norm for gradient clipping. Set to 0 to disable clipping.",
+            help=f"Maximum gradient norm. Non-positive values use a cap of {_DEFAULT_GRAD_CLIP}.",
         )
         add_argument(
             "--grad-clip-norm",

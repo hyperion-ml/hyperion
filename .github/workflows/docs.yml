@@ -16,7 +16,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install documentation dependencies
-        run: python -m pip install -r docs/requirements.txt
+        run: |
+          python -m pip install -r docs/requirements.txt
+          python -m pip install -r docs/requirements-torch.txt
       - name: Check public API documentation coverage
         run: python docs/check_api_coverage.py
       - name: Check public namespace documentation coverage
@@ -42,7 +44,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install documentation dependencies
-        run: python -m pip install -r docs/requirements.txt
+        run: |
+          python -m pip install -r docs/requirements.txt
+          python -m pip install -r docs/requirements-torch.txt
       - name: Run executable documentation examples
         run: HYPERION_PYTHON=python docs/build.sh doctest
 
@@ -54,7 +58,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install documentation dependencies
-        run: python -m pip install -r docs/requirements.txt
+        run: |
+          python -m pip install -r docs/requirements.txt
+          python -m pip install -r docs/requirements-torch.txt
       - name: Check external documentation links with retry
         run: HYPERION_PYTHON=python bash docs/run_linkcheck_with_retry.sh
 

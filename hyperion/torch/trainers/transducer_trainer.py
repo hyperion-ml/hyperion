@@ -83,6 +83,7 @@ class TransducerTrainer(SingleModelTrainer):
         compile_dynamic: bool = False,
         input_key: str = "x",
         target_key: str = "text",
+        cudnn_benchmark: bool = False,
     ) -> None:
         """Initializes the transducer trainer.
 
@@ -121,7 +122,7 @@ class TransducerTrainer(SingleModelTrainer):
             use_tensorboard: Enables TensorBoard logging.
             use_wandb: Enables Weights & Biases logging.
             wandb: Additional W&B configuration.
-            grad_clip: Gradient clipping threshold; non-positive disables clipping.
+            grad_clip: Gradient clipping threshold. Non-positive values use a cap of 30000.
             grad_clip_norm: Norm type used for gradient clipping.
             swa_start: Step at which SWA averaging starts; 0 disables SWA.
             swa_lr: Learning rate used during SWA.
@@ -135,6 +136,7 @@ class TransducerTrainer(SingleModelTrainer):
 
         Returns:
             None.
+            cudnn_benchmark: Enable cuDNN convolution algorithm benchmarking.
         """
         super_args = filter_func_args(super().__init__, locals())
         super().__init__(**super_args)

@@ -90,7 +90,7 @@ fi
 
 if [ $stage -le 4 ] && [ "$do_voxsrc22" == "true" ];then
   echo "[run007][stage4] Evaluating VoxSRC22-dev with cosine scoring"
-  $train_cmd --output-file $score_cosine_dir/log/voxsrc22_dev.log -- \
+  $train_cmd --mem 8G --output-file $score_cosine_dir/log/voxsrc22_dev.log -- \
 	     hyperion-eval-cosine-scoring-backend \
 	     --feats-file csv:$xvector_dir/voxsrc22_dev/xvector.csv \
 	     --ndx-file data/voxsrc22_dev/trials.csv \
