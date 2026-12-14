@@ -1,7 +1,7 @@
 """Sketched isotropic Gaussian regularization from LeJEPA, Algorithm 1."""
 
 import math
-from typing import Callable, Literal
+from typing import Callable, Literal, Optional
 
 import torch
 import torch.distributed as dist
@@ -130,7 +130,9 @@ class SIGReg(nn.Module):
             self._buffers[name] = value.to(device=self.t.device, dtype=torch.float32)
         return self
 
-    def _prepare_views(self, z: Tensor, z_lengths: Tensor | None) -> tuple[Tensor, ...]:
+    def _prepare_views(
+        self, z: Tensor, z_lengths: Optional[Tensor]
+    ) -> tuple[Tensor, ...]:
         """Validate shapes and select valid frames for each view.
 
         Args:
@@ -289,7 +291,7 @@ class SIGReg(nn.Module):
             return view_losses.sum()
         return view_losses
 
-    def forward(self, z: Tensor, z_lengths: Tensor | None = None) -> Tensor:
+    def forward(self, z: Tensor, z_lengths: Optional[Tensor] = None) -> Tensor:
         """Evaluate separate view losses with one shared projection draw.
 
         Args:
