@@ -116,9 +116,7 @@ def test_spoofceleb_standard_outputs_round_trip(
         .all()
     )
     assert (
-        segments.loc[segments.spoof_system == "spoofceleb-a01", "vocoder"]
-        .eq("N/A")
-        .all()
+        segments.loc[segments.spoof_system == "spoofceleb-a01", "vocoder"].isna().all()
     )
 
     dataset = HyperDataset.load(output, lazy=False, sparse_trials=True)
@@ -130,10 +128,7 @@ def test_spoofceleb_standard_outputs_round_trip(
     assert set(segments.spoof_system) == {"spoofceleb-a00", "spoofceleb-a01"}
     assert set(pd.read_csv(output / "spoof_method.csv").id) == {"TTS"}
     assert set(pd.read_csv(output / "acoustic_system.csv").id) == {"VITS"}
-    vocoder_ids = pd.read_csv(
-        output / "vocoder.csv", keep_default_na=False, na_values=[""]
-    ).id
-    assert set(vocoder_ids) == {"N/A"}
+    assert "vocoder" not in dict(dataset.classes())
     expected_speakers = {"id12345", "id54321"} if subset == "train" else {"id12345"}
     assert set(pd.read_csv(output / "speaker.csv").id) == expected_speakers
     if subset != "train":
@@ -163,11 +158,20 @@ def test_spoofceleb_cat_videos_preserves_attack_and_membership(
         output / "segments.csv", keep_default_na=False, na_values=[""]
     )
     assert len(segments) == 3
-    assert set(zip(segments.speaker, segments.video_id, segments.spoof_system)) == {
+    assert set(
+        zip(
+            segments.speaker.fillna(segments.tts_vc_target_speaker),
+            segments.video_id,
+            segments.spoof_system,
+        )
+    ) == {
         ("id12345", "abc-def_123", "spoofceleb-a00"),
         ("id12345", "abc-def_123", "spoofceleb-a01"),
         ("id54321", "abc-def_123", "spoofceleb-a00"),
     }
+    spoof = segments.spoof_det.eq("spoof")
+    assert segments.loc[spoof, "speaker"].isna().all()
+    assert segments.loc[spoof, "tts_vc_target_speaker"].eq("id12345").all()
     membership = pd.read_csv(output / "segment_membership.csv")
     bona_fide = segments.loc[segments.spoof_system == "spoofceleb-a00", "id"].iloc[0]
     rows = membership.loc[membership.id == bona_fide]
@@ -214,32 +218,63 @@ def test_spoofceleb_kaldi_id_order(spoofceleb_corpus: Path, tmp_path: Path) -> N
     assert ids.iloc[0] == "spoofceleb-id12345-a00-abc-def_123-00001-001"
 
 
+@pytest.mark.parametrize("cat_videos", [False, True])
+def test_spoofceleb_valle_codec(
+    spoofceleb_corpus: Path, tmp_path: Path, cat_videos: bool
+) -> None:
+    metadata_path = spoofceleb_corpus / "metadata/train.csv"
+    metadata = pd.read_csv(metadata_path)
+    for attack in ("a03", "a16"):
+        relative = f"{attack}/id12345/abc-def_123-00001-001.flac"
+        path = spoofceleb_corpus / "flac/train" / relative
+        path.parent.mkdir(parents=True)
+        sf.write(path, np.zeros(1600, dtype=np.float32), 16000)
+        metadata.loc[len(metadata)] = [relative, "id12345", attack]
+    metadata.to_csv(metadata_path, index=False)
+    output = tmp_path / "out"
+    SpoofCelebDataPrep(
+        spoofceleb_corpus, "train", output, cat_videos=cat_videos, num_threads=1
+    ).prepare()
+    dataset = HyperDataset.load(output, lazy=False)
+    segments = dataset.segments().df
+    valle = segments.acoustic_system.eq("VALL-E")
+    assert valle.sum() == 2
+    assert segments.loc[valle, "neural_codec_type"].eq("EnCodec").all()
+    assert segments.loc[valle, "vocoder_used"].eq("N").all()
+    assert segments.loc[valle, "neural_codec_used"].eq("Y").all()
+    bona = segments.spoof_det.eq("bonafide")
+    assert segments.loc[bona, ["vocoder_used", "neural_codec_used"]].eq("N").all().all()
+    assert segments.loc[~valle, "neural_codec_type"].isna().all()
+    assert segments.neural_codec_resynth.eq("N").all()
+    assert set(dict(dataset.classes())["neural_codec_type"].df.index) == {"EnCodec"}
+
+
 def test_spoofceleb_vocoder_labels_match_attack_table() -> None:
     assert spoofceleb_vocoder_dict == {
         "a00": None,
-        "a01": "N/A",
-        "a02": "N/A",
-        "a03": "N/A",
-        "a04": "N/A",
+        "a01": None,
+        "a02": None,
+        "a03": None,
+        "a04": None,
         "a05": "DiffWave",
         "a06": "BigVGAN",
         "a07": "WaveGlow",
         "a08": "DiffWave",
         "a09": "BigVGAN",
         "a10": "WaveGlow",
-        "a11": "N/A",
-        "a12": "N/A",
-        "a13": "NSF HiFiGAN",
-        "a14": "HiFiGAN",
-        "a15": "N/A",
-        "a16": "N/A",
-        "a17": "HiFiGAN",
-        "a18": "NSF HiFiGAN",
-        "a19": "N/A",
-        "a20": "N/A",
+        "a11": None,
+        "a12": None,
+        "a13": "NSF-HiFiGAN",
+        "a14": "HiFi-GAN",
+        "a15": None,
+        "a16": None,
+        "a17": "HiFi-GAN",
+        "a18": "NSF-HiFiGAN",
+        "a19": None,
+        "a20": None,
         "a21": "ParallelWaveGAN",
-        "a22": "HiFiGAN",
-        "a23": "NSF HiFiGAN",
+        "a22": "HiFi-GAN",
+        "a23": "NSF-HiFiGAN",
     }
 
 
@@ -250,19 +285,19 @@ def test_spoofceleb_acoustic_system_labels_match_attack_table() -> None:
         "a02": "MQTTS",
         "a03": "VALL-E",
         "a04": "Delay",
-        "a05": "GradTTS",
-        "a06": "GradTTS",
-        "a07": "GradTTS",
+        "a05": "Grad-TTS",
+        "a06": "Grad-TTS",
+        "a07": "Grad-TTS",
         "a08": "MatchaTTS",
         "a09": "MatchaTTS",
         "a10": "MatchaTTS",
         "a11": "MQTTS",
         "a12": "Delay",
-        "a13": "GradTTS",
+        "a13": "Grad-TTS",
         "a14": "MatchaTTS",
         "a15": "MQTTS",
         "a16": "VALL-E",
-        "a17": "GradTTS",
+        "a17": "Grad-TTS",
         "a18": "MatchaTTS",
         "a19": "Multi-scale Transformer",
         "a20": "Multi-scale Transformer",

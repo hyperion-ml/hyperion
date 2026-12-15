@@ -15,7 +15,10 @@ from jsonargparse import ActionYesNo, ArgumentParser
 
 from ..utils import ClassInfo, HyperDataset, RecordingSet, SegmentSet
 from ..utils.misc import PathLike, urlretrieve_progress
+from .asvspoof_acoustic import ACOUSTIC_SYSTEMS
+from .asvspoof_vocoder import ASVSPOOF2019_VOCODERS
 from .data_prep import DataPrep
+from .spoof_components import add_component_usage
 
 spoof_system_dict = {
     "A01": ["TTS", "neural-waveform"],
@@ -108,8 +111,9 @@ class ASVSpoof2019DataPrep(DataPrep):
             self.corpus_dir / f"ASVspoof2019_{self.spoof_access}_VCTK_MetaInfo.tsv"
         )
         if not file_path.is_file():
+            df_meta["speaker"] = pd.NA
             return df_meta
-        df_meta2 = pd.read_csv(file_path, sep="\t")
+        df_meta2 = pd.read_csv(file_path, sep="\t", na_values="-")
         df_meta = pd.merge(
             df_meta, df_meta2, how="left", left_index=True, right_on="ASVspoof_ID"
         )
@@ -117,22 +121,30 @@ class ASVSpoof2019DataPrep(DataPrep):
         rename_cols = {c: c.lower() for c in df_meta2.columns}
         df_meta.rename(columns=rename_cols, inplace=True)
         df_meta.rename(columns={"tts_text": "text"}, inplace=True)
+
+        def vctk_speaker(value):
+            if not isinstance(value, str):
+                return None
+            match = re.match(r"^(p\d+)(?:_|$)", value)
+            return f"vctk-{match.group(1)}" if match else None
+
+        df_meta["speaker"] = None
         if self.spoof_access == "LA":
-            idx = df_meta["spoof_det"] == "spoof"
-            df_meta.loc[idx, "speaker"] = df_meta.loc[
-                idx, "tts_vc_target_speaker"
-            ].apply(lambda x: f"VCTK-{x}")
-            idx = df_meta["spoof_det"] == "bonafide"
-            df_meta.loc[idx, "speaker"] = df_meta.loc[idx, "vctk_id"].apply(
-                lambda x: f"VCTK-{x[:4]}"
+            df_meta["original_tts_vc_target_speaker"] = df_meta["tts_vc_target_speaker"]
+            normalized_target = df_meta["tts_vc_target_speaker"].map(vctk_speaker)
+            df_meta["tts_vc_target_speaker"] = normalized_target.combine_first(
+                df_meta["tts_vc_target_speaker"]
+            )
+            bona = df_meta["spoof_det"] == "bonafide"
+            vc = (df_meta["spoof_det"] == "spoof") & (df_meta["spoof_method"] == "VC")
+            df_meta.loc[bona, "speaker"] = df_meta.loc[bona, "vctk_id"].map(
+                vctk_speaker
+            )
+            df_meta.loc[vc, "speaker"] = df_meta.loc[vc, "vc_source_vctk_id"].map(
+                vctk_speaker
             )
         else:
-            df_meta["speaker"] = df_meta["vctk_id"].apply(
-                lambda x: f"VCTK-{x[:4]}" if isinstance(x, str) else x
-            )
-
-        na_idx = df_meta["speaker"].isnull()
-        df_meta.loc[na_idx, "speaker"] = df_meta.loc[na_idx, "asvspoof_speaker"]
+            df_meta["speaker"] = df_meta["vctk_id"].map(vctk_speaker)
 
         return df_meta
 
@@ -172,15 +184,20 @@ class ASVSpoof2019DataPrep(DataPrep):
         df_meta.loc[:, "spoof_access"] = df_meta["spoof_det"].apply(
             lambda x: None if x == "bonafide" else self.spoof_access
         )
-        df_meta["language"] = "english"
+        df_meta["language"] = "eng"
 
-        def get_voco(x):
-            if x in spoof_system_dict:
-                return spoof_system_dict[x][1]
-            else:
-                return "human"
-
-        df_meta.loc[:, "vocoder"] = df_meta["spoof_system"].apply(get_voco)
+        df_meta["vocoder"] = (
+            df_meta["spoof_system"].map(ASVSPOOF2019_VOCODERS)
+            if self.spoof_access == "LA"
+            else None
+        )
+        df_meta["waveform_generator_type"] = (
+            df_meta["spoof_system"].map(
+                lambda x: spoof_system_dict[x][1] if x in spoof_system_dict else None
+            )
+            if self.spoof_access == "LA"
+            else None
+        )
 
         def get_ttsvc(x):
             if x in spoof_system_dict:
@@ -189,6 +206,18 @@ class ASVSpoof2019DataPrep(DataPrep):
                 return None
 
         df_meta.loc[:, "spoof_method"] = df_meta["spoof_system"].apply(get_ttsvc)
+        spoof = df_meta["spoof_det"] == "spoof"
+        if self.spoof_access == "PA":
+            df_meta.loc[spoof, "spoof_method"] = "replay"
+            attack_prefix = "asvspoof2019-pa-"
+        else:
+            attack_prefix = "asvspoof2019-"
+        known_attack = spoof & df_meta["spoof_system"].notna()
+        df_meta.loc[known_attack, "spoof_system"] = (
+            attack_prefix + df_meta.loc[known_attack, "spoof_system"]
+        )
+        if self.spoof_access == "LA":
+            df_meta["acoustic_system"] = df_meta["spoof_system"].map(ACOUSTIC_SYSTEMS)
         df_meta.set_index(df_meta.file, drop=False, inplace=True)
         df_meta = self._get_vctk_metadata(df_meta)
         return df_meta
@@ -420,6 +449,20 @@ class ASVSpoof2019DataPrep(DataPrep):
         classes = {"asvspoof_speaker": speakers, "spoof_det": spoof_det}
 
         logging.info("making dataset")
+        classes.update(
+            add_component_usage(
+                segments,
+                vocoder_default=(
+                    pd.Series("N", index=segments.index)
+                    if self.spoof_access == "PA" or "enroll" in self.subset
+                    else segments["spoof_system"].map(
+                        {f"asvspoof2019-A{i:02}": "N" for i in (4, 6, 13, 16, 17, 19)}
+                    )
+                ),
+                neural_codec_default="N",
+                known_originals=segments["spoof_det"].eq("bonafide"),
+            )
+        )
         dataset = HyperDataset(
             segments,
             classes=classes,
@@ -492,11 +535,14 @@ class ASVSpoof2019DataPrep(DataPrep):
         df_meta["duration"] = recs.loc[df_meta["id"], "duration"].values
         logging.info("making SegmentsSet")
         segments = df_meta
+        segments["dataset"] = self.dataset_name()
+        segments["corpusid"] = self.dataset_name()
+        segments["original_bandwidth"] = 8000
         segments = SegmentSet(segments)
         segments.sort()
 
         logging.info("making speaker info file")
-        uniq_speakers = np.unique(segments["speaker"])
+        uniq_speakers = np.unique(segments["speaker"].dropna())
         speakers = pd.DataFrame(
             {
                 "id": uniq_speakers,
@@ -516,16 +562,16 @@ class ASVSpoof2019DataPrep(DataPrep):
         spoof_det = ClassInfo(pd.DataFrame({"id": ["bonafide", "spoof"]}))
 
         logging.info("making vocoder info file")
-        vocoder = ClassInfo(pd.DataFrame({"id": segments["vocoder"].unique()}))
+        vocoder_labels = segments["vocoder"].dropna().unique()
 
         logging.info("making spoof_system info file")
         spoof_system = ClassInfo(
-            pd.DataFrame({"id": segments["spoof_system"].unique()})
+            pd.DataFrame({"id": segments["spoof_system"].unique()}).dropna()
         )
 
         logging.info("making spoof_method info file")
         spoof_method = ClassInfo(
-            pd.DataFrame({"id": segments["spoof_method"].unique()})
+            pd.DataFrame({"id": segments["spoof_method"].unique()}).dropna()
         )
 
         logging.info("making spoof access info file")
@@ -538,8 +584,13 @@ class ASVSpoof2019DataPrep(DataPrep):
             "spoof_access": spoof_access,
             "spoof_system": spoof_system,
             "spoof_method": spoof_method,
-            "vocoder": vocoder,
         }
+        if len(vocoder_labels):
+            classes["vocoder"] = ClassInfo(pd.DataFrame({"id": vocoder_labels}))
+        if "acoustic_system" in segments:
+            classes["acoustic_system"] = ClassInfo(
+                pd.DataFrame({"id": segments["acoustic_system"].dropna().unique()})
+            )
         if self.spoof_access == "PA":
             logging.info("making environment info file")
             environment = np.unique(segments["environment"].dropna())
@@ -552,6 +603,20 @@ class ASVSpoof2019DataPrep(DataPrep):
             trials = None
 
         logging.info("making dataset")
+        classes.update(
+            add_component_usage(
+                segments,
+                vocoder_default=(
+                    pd.Series("N", index=segments.index)
+                    if self.spoof_access == "PA" or "enroll" in self.subset
+                    else segments["spoof_system"].map(
+                        {f"asvspoof2019-A{i:02}": "N" for i in (4, 6, 13, 16, 17, 19)}
+                    )
+                ),
+                neural_codec_default="N",
+                known_originals=segments["spoof_det"].eq("bonafide"),
+            )
+        )
         dataset = HyperDataset(
             segments,
             classes=classes,

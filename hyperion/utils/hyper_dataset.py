@@ -729,10 +729,16 @@ class HyperDataset:
         """
         dataset_dir = Path(dataset_dir)
         file_path = Path(file_path)
-        if file_path.is_file():
+        if file_path.is_absolute():
             return file_path
 
-        return dataset_dir / file_path
+        dataset_file_path = dataset_dir / file_path
+        if dataset_file_path.is_file():
+            return dataset_file_path
+        if len(file_path.parts) > 1 and file_path.is_file():
+            return file_path
+
+        return dataset_file_path
 
     def save(
         self,
@@ -2710,6 +2716,21 @@ class HyperDataset:
                     classes.append(classes_key)
 
             classes = ClassInfo.cat(classes)
+            if key == "original_spoof_det" and key in segments:
+                missing = sorted(set(segments[key].dropna()) - set(classes.df.index))
+                if missing:
+                    classes = ClassInfo.cat(
+                        [classes, ClassInfo(pd.DataFrame({"id": missing}))]
+                    )
+            if (
+                key == "spoof_det"
+                and "spoof_det" in segments
+                and "bonafide" in segments["spoof_det"].values
+                and "bonafide" not in classes.df.index
+            ):
+                classes = ClassInfo.cat(
+                    [classes, ClassInfo(pd.DataFrame({"id": ["bonafide"]}))]
+                )
             dataset.add_classes(classes_name=key, classes=classes)
 
         recordings = []

@@ -13,6 +13,7 @@ from jsonargparse import ArgumentParser
 from ..utils import ClassInfo, HyperDataset, RecordingSet, SegmentSet, TrialKey
 from ..utils.misc import PathLike
 from .data_prep import DataPrep
+from .spoof_components import add_component_usage
 
 
 class InTheWildDataPrep(DataPrep):
@@ -34,6 +35,19 @@ class InTheWildDataPrep(DataPrep):
     _SUBSETS = ("eval",)
     _LABELS = {"bona-fide": "bonafide", "bonafide": "bonafide", "spoof": "spoof"}
     _METADATA_FILE = "meta.csv"
+    # Exact-name matches against the released VoxCeleb1/2 speaker metadata.
+    # Unlisted names retain their In-The-Wild-scoped identities.
+    _VOXCELEB_SPEAKERS = {
+        "Adam Driver": "id10012",
+        "Jeff Goldblum": "id10463",
+        "John Cleese": "id10524",
+        "Louis C.K.": "id10710",
+        "Dave Chappelle": "id02005",
+        "Gilbert Gottfried": "id03087",
+        "Kamala Harris": "id04538",
+        "Nick Offerman": "id06484",
+        "Tucker Carlson": "id08714",
+    }
 
     def __init__(
         self,
@@ -175,14 +189,17 @@ class InTheWildDataPrep(DataPrep):
             )
 
         frame["speaker_name"] = frame["speaker"]
-        frame["speaker"] = frame["speaker_name"].map(
+        frame["in_the_wild_speaker"] = frame["speaker_name"].map(
             lambda name: f"in_the_wild-{self._encode(name)}"
         )
+        frame["in_the_wild_speaker_name"] = frame["speaker_name"]
+        frame["speaker"] = frame["speaker_name"].map(self._VOXCELEB_SPEAKERS)
+        frame["speaker"] = frame["speaker"].fillna(frame["in_the_wild_speaker"])
         frame["id"] = frame["file"].map(
             lambda name: f"in_the_wild-{self._encode(Path(name).stem)}"
         )
         if self.use_kaldi_ids:
-            frame["id"] = frame["speaker"] + "-" + frame["id"]
+            frame["id"] = frame["in_the_wild_speaker"] + "-" + frame["id"]
         duplicate_ids = frame.loc[frame["id"].duplicated(keep=False), "id"]
         if not duplicate_ids.empty:
             raise ValueError(
@@ -274,21 +291,23 @@ class InTheWildDataPrep(DataPrep):
         ordered["spoof_system"] = pd.NA
         ordered.loc[is_spoof, "spoof_system"] = "in_the_wild-unknown"
         ordered["spoof_method"] = pd.NA
-        ordered.loc[is_spoof, "spoof_method"] = "unknown"
         ordered["spoof_access"] = pd.NA
         ordered.loc[is_spoof, "spoof_access"] = "LA"
         ordered["acoustic_system"] = pd.NA
-        ordered.loc[is_spoof, "acoustic_system"] = "unknown"
         ordered["vocoder"] = pd.NA
-        ordered.loc[is_spoof, "vocoder"] = "unknown"
         ordered["language"] = "eng"
         ordered["source_type"] = pd.NA
         ordered["neural_codec_resynth"] = "N"
         ordered["neural_codec_type"] = pd.NA
+        ordered["tts_vc_target_speaker"] = ordered["speaker"].where(is_spoof)
+        ordered.loc[is_spoof, "speaker"] = pd.NA
 
         segment_columns = [
             "id",
             "speaker",
+            "tts_vc_target_speaker",
+            "in_the_wild_speaker",
+            "in_the_wild_speaker_name",
             "duration",
             "subset",
             "dataset",
@@ -312,12 +331,12 @@ class InTheWildDataPrep(DataPrep):
             "speaker": ClassInfo(
                 pd.DataFrame(
                     {
-                        "id": sorted(ordered["speaker"].unique()),
+                        "id": sorted(ordered["speaker"].dropna().unique()),
                         "name": [
                             ordered.loc[
                                 ordered.speaker.eq(speaker), "speaker_name"
                             ].iloc[0]
-                            for speaker in sorted(ordered["speaker"].unique())
+                            for speaker in sorted(ordered["speaker"].dropna().unique())
                         ],
                     }
                 )
@@ -338,6 +357,7 @@ class InTheWildDataPrep(DataPrep):
                 classes[column] = self._class_info(values)
 
         trials = {"trials_spoof_det_eval": self._make_key(segments.df)}
+        classes.update(add_component_usage(segments))
         HyperDataset(
             segments=segments,
             recordings=recordings,

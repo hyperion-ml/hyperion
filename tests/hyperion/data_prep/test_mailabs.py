@@ -39,15 +39,6 @@ def _write_book(
 @pytest.fixture
 def mailabs_corpus(tmp_path: Path) -> Path:
     root = tmp_path / "M-AILABS"
-    (
-        root
-        / "en_US"
-        / "by_book"
-        / "female"
-        / "judy_bieber"
-        / "ozma_of_oz"
-        / "metadata.csv"
-    ).write_text("", encoding="utf-8")
     _write_book(
         root,
         "en_US/by_book/female/judy_bieber/ozma_of_oz",

@@ -8,6 +8,8 @@ Use this file together with the repository-level `AGENTS.md`. The most relevant 
 - `docs/info_tables.rst`
 - `docs/data_prep.rst`
 
+Keep general preparation contracts here. Keep dataset-specific layouts, attack/model mappings, exceptions, and paper references in `docs/data_prep.rst` and the corresponding dataset module. Student scripts and previously prepared tables are useful evidence, but must be checked against the actual release and its documentation.
+
 ## Purpose
 
 Each data prep class should:
@@ -68,7 +70,7 @@ Only `segments` is conceptually required by `HyperDataset`. In data prep classes
 
 ## Core Table Semantics
 
-All metadata tables are `InfoTable` subclasses backed by pandas `DataFrame`s. Every table has an `id` column and uses `id` as the index.
+`InfoTable` subclasses are backed by pandas `DataFrame`s with an `id` column used as the index. Segment and recording IDs must be unique. Enrollment maps may repeat model IDs to map one model to several segments; trial containers represent model/segment pairs and follow their own schemas.
 
 ### `SegmentSet`
 
@@ -83,14 +85,14 @@ Common columns:
 - `recording`: id of the source recording when a segment is a slice of a longer recording.
 - `start`: segment start time in seconds within `recording`.
 - `duration`: segment duration in seconds.
-- `speaker`: speaker class id.
+- `speaker`: compatible real speaker identity; see the speaker semantics below.
 - `gender`: gender class id.
 - `language`: language class id, preferably ISO 639-3 alpha-3 such as `eng`.
 - `transcript`: original transcript text when available.
 - `corpusid`: broad corpus/source identifier.
 - `dataset`: dataset prep identifier, usually `self.dataset_name()`.
 - `source_type`: modality/source code such as `cts`, `afv`, or `intv`.
-- `original_bandwidth`: original audio bandwidth when known.
+- `original_bandwidth`: original audio bandwidth in Hz; required for audio modalities, with unknown values empty.
 
 Two valid patterns are common:
 
@@ -116,6 +118,10 @@ If each segment is stored as one audio file, `recordings.id` usually matches `se
 
 Use `RecordingSet(...).sort()` and compute durations with either `recs.get_durations(self.num_threads)` or `self.get_recording_duration(recs)`, depending on the local pattern.
 
+Inspect native audio headers for duration and sampling frequency when reliable metadata is unavailable or copied source metadata may describe different audio. Prefer concurrent inspection for large corpora. Exclude documented corrupt/empty files before inspection, and log the exclusions. Missing-file behavior must follow the dataset's documented policy; do not silently drop unexpected failures. Errors should identify the affected file and recording ID.
+
+For audio segments, prefer a documented source/channel/codec bandwidth over the stored file's Nyquist frequency: upsampling telephone audio does not restore lost bandwidth. Use native `sample_freq / 2` as the nominal bandwidth when no narrower source bandwidth is established. `target_sample_freq` must not change `original_bandwidth`. Do not add an audio bandwidth column to image-only or other non-audio modalities.
+
 ### `ClassInfo`
 
 `ClassInfo` stores class vocabularies. A `ClassInfo` table row is a class label, not a segment.
@@ -137,6 +143,8 @@ Common columns:
 - dataset-specific metadata such as speaker gender, nationality, book title, or accent.
 
 Create `ClassInfo` only for labels that are useful downstream. Do not create class tables for every incidental provenance column.
+
+Class labels must be valid, nonempty IDs consistent with the segment column. Omit missing labels and do not create an empty class table for an entirely unknown field. Fixed protocol vocabularies are appropriate when intentional and documented. Entirely empty optional segment columns can generally be removed before saving; merging tables restores missing columns as needed. Preserve columns explicitly required by the output contract, including both component-use flags described below, even when all their values are unknown.
 
 ### `EnrollmentMap`
 
@@ -163,6 +171,8 @@ For CSV-style trial files, common columns are:
 
 For spoofing or one-vs-many tasks, some prep scripts create `TrialKey` directly and save it.
 
+Preserve exactly the official listed pairs and labels: unlisted pairs are not automatically nontargets. Validate enrollment membership and trial references after final ID conversion, including `use_kaldi_ids`. When enrollment audio is in a separate output bundle, document which bundle supplies it and ensure its model IDs match the trial keys. Keep official verification protocols separate from additional spoof-detection keys or keys based on reinterpreted labels.
+
 ### Other Table Families
 
 The `HyperDataset` format also supports:
@@ -182,7 +192,9 @@ Required methods:
 
 - `dataset_name() -> str`: returns the subcommand name used by `hyperion-prepare-data`.
 - `add_class_args(parser: ArgumentParser) -> None`: adds common and dataset-specific CLI arguments.
-- `prepare(self) -> None`: runs the conversion and saves the dataset.
+- `_prepare(self) -> None`: implements the conversion and saves the dataset.
+
+Inherit `prepare()` from `DataPrep`. It removes a stale `output_dir/.done` marker, calls `_prepare()`, and creates the marker only after success. Do not override it or manage the marker independently in new dataset classes. Calling `prepare()` reruns preparation; recipe-level `.done` checks may skip that call.
 
 Constructor pattern:
 
@@ -205,6 +217,10 @@ class MyCorpusDataPrep(DataPrep):
             num_threads,
         )
         self.subset = subset
+
+    def _prepare(self) -> None:
+        # Parse this corpus, build its tables, and save a HyperDataset here.
+        ...
 ```
 
 Argument pattern:
@@ -224,21 +240,21 @@ Registration requirements:
 
 ## Implementation Workflow
 
-A typical `prepare()` implementation should follow this order:
+A typical `_prepare()` implementation should follow this order:
 
 1. Resolve corpus paths and subset-specific directories.
 2. Load source metadata with pandas or source-specific parsers.
 3. Discover audio files using `Path.glob`, `Path.rglob`, or `glob.iglob` fallback for symlink-heavy corpora.
-4. Assert that audio files exist and match the metadata.
+4. Apply documented exclusions and validate audio membership against the metadata.
 5. Build stable recording/segment ids.
 6. Build a `RecordingSet` with `id` and `storage_path`.
 7. Sort recordings and compute `duration`/`sample_freq`.
 8. Add `target_sample_freq` when requested.
-9. Build a `SegmentSet` with `id`, labels, provenance, and duration.
+9. Build a `SegmentSet` with `id`, normalized labels, provenance, duration, and audio bandwidth.
 10. Build relevant `ClassInfo` tables from segment labels and metadata.
 11. Build `EnrollmentMap`, `TrialKey`, or `TrialNdx` for evaluation subsets.
 12. Construct `HyperDataset` and call `dataset.save(self.output_dir)`.
-13. Log useful counts such as number of segments, recordings, speakers, and trials.
+13. Log useful counts such as number of segments, recordings, speakers, trials, and excluded files. Return normally so inherited `prepare()` can mark completion.
 
 ## ID Conventions
 
@@ -247,8 +263,11 @@ IDs must be stable, unique, and reproducible from source metadata.
 Use prefixes when needed to avoid collisions across corpora:
 
 - LibriSpeech uses ids such as `librispeech-...`.
-- Libri-derived speaker ids often use `libri-...`.
-- ASVspoof prep may prefix speaker or segment ids with `ASVSpoof2024-...`.
+- Libri-derived speaker IDs use compatible identities such as `libri-123`.
+- VCTK speaker IDs use `vctk-p225`, preserving the `p`.
+- Use existing VoxCeleb speaker conventions when identities are verified to match that corpus.
+
+Qualify dataset-specific attack, codec, codec-configuration, and generation-condition IDs to prevent collisions when merging corpora. For example, identical raw attack codes from different challenges do not establish identical attacks. Reuse an originating dataset's qualified ID across releases only when the attack/configuration definitions are verified to be compatible. Keep segment IDs stable across overlapping subset/condition selections; a different trial list must not rename the same recording.
 
 When `use_kaldi_ids` is enabled, segment ids often include the speaker id prefix:
 
@@ -265,20 +284,49 @@ Use consistent normalized labels:
 - Languages should usually be ISO 639-3 alpha-3 codes such as `eng`. Use `DataPrep._language_to_alpha3(...)` when converting language names.
 - Gender labels are usually lowercase `m` and `f` when the source supports binary labels.
 - Spoof labels commonly use `bonafide` and `spoof`.
-- Missing unknown labels should be handled deliberately. Avoid silently creating confusing class ids such as `"N/A"` unless existing downstream code expects them.
+- Store unknown/inapplicable categorical values as missing values, not literal strings such as `"None"`, `"N/A"`, or `"unknown"` that would become classifier classes. Preserve a released raw label separately when needed for provenance.
 
 For ARTS-style age buckets, use `DataPrep._age_to_arts_age_group(...)`.
+
+### Speaker and target identity semantics
+
+- `speaker` refers to a real identity compatible with other preparations of the same source corpus. For original speech, use the real speaker. For VC, use the known input/source speaker; leave it empty when the source identity is unknown.
+- For TTS, leave `speaker` empty. A compatible intended output identity belongs in `tts_vc_target_speaker`. For VC, that column identifies the compatible output/target speaker, separately from the source.
+- Do not copy an opaque challenge speaker ID into either shared identity column. Retain challenge-specific columns such as `asvspoof_speaker`; populate shared columns only through verified mappings. Likewise, preserve dataset-specific names when mapping them to a compatible identity.
+- Do not invent target IDs for artificial or randomly assigned pseudo-speakers when the release does not identify them. For mixed pipelines with unknown per-recording branches, leave ambiguous shared speaker fields empty and preserve known source identity separately.
+- A source speaker's gender does not necessarily describe a synthesized/converted output voice. Preserve source gender separately, for example as `source_gender`, when output gender cannot be established.
+
+### Spoofing and deepfake detection semantics
+
+- `spoof_det` follows the Hyperion interpretation, using `bonafide` and `spoof`. Confirmed pure vocoder or neural-codec reconstruction without TTS or VC is `bonafide`; identity-changing synthesis/conversion remains `spoof`. Do not infer pure reconstruction merely from the presence of a vocoder or codec.
+- Preserve released detection labels in `original_spoof_det` when they exist, normalized to the same label vocabulary. Do not invent dataset-authored spoof labels for corpora that do not supply them. Retain other useful released labels in a clearly named provenance column.
+- When generation details cannot establish whether a released spoof is pure reconstruction, retain the released detection label provisionally and document that uncertainty. Unknown is not evidence for relabeling it as bonafide.
+- `spoof_method` identifies the established method, such as `TTS`, `VC`, `TTS_VC`, `replay`, or `TTA`. Replay must be labeled `replay`. `TTS_VC` denotes a combined TTS/VC pipeline, not an unknown choice between alternative methods. Leave unknown methods empty.
+- `acoustic_system` identifies the normalized architecture/model family (or an established provider label when architecture is undisclosed). `deepfake_model` identifies a specific released model/checkpoint when established. `spoof_system` identifies the dataset-qualified attack/generation condition. Do not substitute these columns for one another.
+- `vocoder` and `neural_codec_type` identify established component models/families. Unknown or inapplicable values are empty; human/bona-fide speech is not a vocoder class. Keep signal-processing codecs such as MP3 in `codec`, distinct from `neural_codec_type`.
+- Reuse existing normalized labels before introducing new ones. Preserve raw distinctions separately when useful. Cite metadata, papers, or official implementations for inferred mappings, and distinguish confirmed facts from documented assumptions. Per-recording/attack evidence takes precedence over a generic architecture default.
+
+### Vocoder and neural-codec usage
+
+All spoofing/deepfake preparations must produce `vocoder_used` and `neural_codec_used` in `SegmentSet`. Use `Y` for established use, `N` for established absence, and missing values for unknown. Both columns remain present even when entirely unknown; class tables contain only known labels.
+
+- Scope these flags to each recording's generation and subsequent processing, including integrated vocoders and later codec processing. Do not assign solely by `acoustic_system` when recordings can follow different paths.
+- A known component name establishes corresponding use. `vocoder_resynth=Y` implies `vocoder_used=Y`; `neural_codec_resynth=Y` implies `neural_codec_used=Y`.
+- Negative resynthesis flags do not imply absence: a TTS/VC pipeline can use a component without being pure reconstruction. A bonafide label alone also does not imply absence. Verified unprocessed original recordings have `N/N`.
+- Both use flags can be `Y`. Conversely, codec presence alone does not establish an additional vocoder: GAN losses or semantic/ASR vector quantization alone do not prove a separate vocoder or neural audio codec.
+- Use `spoof_components.add_component_usage(...)` for normalization, evidence precedence, conflict checks, and usage class tables. Pass source-specific original masks and justified recording/attack defaults; do not blanket-fill unknowns with `N`. Contradictions must identify affected recordings rather than being silently overwritten.
 
 ## Style and Quality Rules
 
 - Keep source-specific parsing in private helpers such as `_get_metadata`, `_get_transcripts`, or `_get_spks_metadata`.
-- Keep `prepare()` readable by using helpers for metadata parsing, enrollment creation, and trial creation.
+- Keep `_prepare()` readable by using helpers for metadata parsing, enrollment creation, and trial creation.
 - Prefer `Path` operations over string path concatenation.
 - Prefer `logging` over `print`.
 - Use `assert` or explicit exceptions for required source files and empty audio matches.
 - Sort output tables before saving when stable ordering matters.
 - Do not download remote resources unless that pattern already exists for the dataset family or is explicitly needed.
 - Preserve original source metadata columns when they are useful downstream, but keep the core Hyperion columns clear and consistently named.
+- Preserve source utterance names/IDs when needed to match originating corpora. Avoid duplicating storage paths in `segments.csv` when `recordings.csv` already provides them.
 - Do not mutate unrelated files outside `output_dir`.
 
 ## Adding a New Data Prep Script
@@ -287,10 +335,17 @@ Checklist:
 
 1. Create `hyperion/data_prep/<dataset_name>.py`.
 2. Define `<DatasetName>DataPrep(DataPrep)`.
-3. Implement `dataset_name()`, `add_class_args(...)`, and `prepare()`.
+3. Implement `dataset_name()`, `add_class_args(...)`, and `_prepare()`; inherit `prepare()`.
 4. Import the new class in `hyperion/data_prep/__init__.py`.
 5. Run `hyperion-prepare-data <dataset-name> --help` or `python -m hyperion.bin.prepare_data <dataset-name> --help` after installation/import setup.
-6. Run a small real or synthetic preparation and verify that `dataset.yaml`, `segments.csv`, and expected auxiliary tables load with `HyperDataset.load(output_dir)`.
+6. Add and run targeted synthetic preparation tests, including saving and reloading with `HyperDataset.load(output_dir, lazy=False)`. Follow the repository's Python environment and formatting instructions.
+7. Document public selections, metadata semantics, evidence sources, and any overlap between alternative conditions in `docs/data_prep.rst`.
+
+### Validation scope
+
+Test the saved outputs, not only private row parsers. Cover applicable subset/system selections, stable IDs across overlapping selections, unique IDs within unions, recording/segment alignment, class vocabularies, and enrollment/trial references. For spoofing datasets, also check source/target speaker semantics, missing component names, component-use/resynthesis implications, and preservation of source detection labels. Include meaningful missing/corrupt-input and protocol-consistency cases, and verify that failed preparation does not leave a success marker.
+
+Use small fixtures and honor `num_threads` for audio inspection. Read-only checks of actual release metadata can verify layouts and published counts without preparing the corpus. Full corpus preparation, extraction, or corpus-wide audio inspection is a separate action: do not run it implicitly as a test of an implementation. Honor any user instruction to leave that execution to them.
 
 Useful validation snippet:
 

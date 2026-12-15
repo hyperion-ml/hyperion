@@ -13,6 +13,7 @@ from jsonargparse import ArgumentParser
 from ..utils import ClassInfo, HyperDataset, RecordingSet, SegmentSet, TrialKey
 from ..utils.misc import PathLike
 from .data_prep import DataPrep
+from .spoof_components import add_component_usage
 
 
 class FakeOrRealDataPrep(DataPrep):
@@ -273,6 +274,11 @@ class FakeOrRealDataPrep(DataPrep):
             if len(subset_segments):
                 trials[f"trials_{subset}"] = self._make_trials(subset_segments)
 
+        classes.update(
+            add_component_usage(
+                segments, known_originals=segments["spoof_det"].eq("bonafide")
+            )
+        )
         dataset = HyperDataset(
             segments,
             classes=classes,

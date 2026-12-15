@@ -38209,7 +38209,8 @@ hyperion-prepare-data asvspoof2024
                                                  [--target-sample-freq TARGET_SAMPLE_FREQ]
                                                  [--num-threads NUM_THREADS]
                                                  --subset
-                                                 {train,dev,progress,eval,dev_enroll,progress_enroll,eval_enroll}
+                                                 {train,dev,eval,dev_enroll,eval_enroll}
+                                                 [--protocol-dir PROTOCOL_DIR]
 
    options:
      -h, --help            Show this help message and exit.
@@ -38227,10 +38228,12 @@ hyperion-prepare-data asvspoof2024
      --num-threads NUM_THREADS
                            Number of parallel threads to use for audio
                            processing. (type: int, default: 10)
-     --subset {train,dev,progress,eval,dev_enroll,progress_enroll,eval_enroll}
-                           if we prepare the data for ["train", "dev", "eval",
-                           "dev_enroll", "eval_enroll", "progress",
-                           "progress_enroll"] (required)
+     --subset {train,dev,eval,dev_enroll,eval_enroll}
+                           (required)
+     --protocol-dir PROTOCOL_DIR
+                           Public protocols; defaults to corpus-
+                           dir/ASVspoof5_protocols. (type: <class 'Path'>,
+                           default: null)
 
 hyperion-prepare-data hf_dataset
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

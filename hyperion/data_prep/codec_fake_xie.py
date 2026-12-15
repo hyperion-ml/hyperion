@@ -15,6 +15,7 @@ from jsonargparse import ActionYesNo, ArgumentParser
 from ..utils import ClassInfo, HyperDataset, RecordingSet, SegmentSet, TrialKey
 from ..utils.misc import PathLike
 from .data_prep import DataPrep
+from .spoof_components import CODEC_VOCODER_USAGE, add_component_usage
 
 
 class CodecFakeXieDataPrep(DataPrep):
@@ -52,7 +53,9 @@ class CodecFakeXieDataPrep(DataPrep):
         "F03": "FunCodec",
         "F04": "EnCodec",
         "F05": "AudioDec",
-        "F06": "AcademiCodec",
+        # F06 is described as AcademiCodec with group-residual VQ and cites
+        # the HiFi-Codec paper; the exact checkpoint is not specified.
+        "F06": "HiFi-Codec",
         "F07": "DAC",
     }
     _CONDITIONS = tuple([f"C{i}" for i in range(1, 8)] + ["A1", "A2"])
@@ -236,7 +239,7 @@ class CodecFakeXieDataPrep(DataPrep):
         source_stem = re.sub(r"^(?:F0[1-7]|L[1-3])_", "", stem)
         vctk = re.fullmatch(r"p(\d+)_\d+", source_stem)
         if vctk:
-            return "vctk", source_stem, f"vctk-{vctk.group(1)}"
+            return "vctk", source_stem, f"vctk-p{vctk.group(1)}"
         if re.fullmatch(r"SSB\d{8}", source_stem):
             return "aishell3", source_stem, f"aishell3-{source_stem[:7]}"
         return None, source_stem, None
@@ -377,6 +380,7 @@ class CodecFakeXieDataPrep(DataPrep):
             "corpusid": corpusid,
             "source_utterance_id": source_utt,
             "original_label": original_label,
+            "original_spoof_det": "spoof" if generated else "bonafide",
             "spoof_det": spoof_det,
             "neural_codec_resynth": resynth,
             "neural_codec_type": codec,
@@ -632,6 +636,7 @@ class CodecFakeXieDataPrep(DataPrep):
             "corpusid",
             "source_utterance_id",
             "original_label",
+            "original_spoof_det",
             "spoof_det",
             "neural_codec_resynth",
             "neural_codec_type",
@@ -656,11 +661,22 @@ class CodecFakeXieDataPrep(DataPrep):
             "spoof_access",
             "acoustic_system",
             "original_label",
+            "original_spoof_det",
             "spoof_system",
         ):
             class_info = self._class_info(frame, column)
             if class_info is not None:
                 classes[column] = class_info
+        classes.update(
+            add_component_usage(
+                segments,
+                vocoder_default=segments["neural_codec_type"]
+                .map(CODEC_VOCODER_USAGE)
+                .where(segments["neural_codec_resynth"].eq("Y")),
+                known_originals=segments["original_spoof_det"].eq("bonafide")
+                & segments["neural_codec_resynth"].eq("N"),
+            )
+        )
         dataset = HyperDataset(
             segments=segments,
             recordings=recordings,

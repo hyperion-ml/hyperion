@@ -21,6 +21,7 @@ from ._mailabs_utils import (
     split_mailabs_source,
 )
 from .data_prep import DataPrep
+from .spoof_components import add_component_usage
 
 
 class MLAADDataPrep(DataPrep):
@@ -67,6 +68,51 @@ class MLAADDataPrep(DataPrep):
         "zh": "zho",
     }
     _NULL_STRINGS = {"", "-", "n/a", "na"}
+    # Architecture-family labels; exact source checkpoints stay in deepfake_model.
+    _ACOUSTIC_SYSTEMS = {
+        "gradtts": "Grad-TTS",
+        "grad-tts": "Grad-TTS",
+        "fastpitch": "FastPitch",
+        "fast_pitch": "FastPitch",
+        "glow-tts": "Glow-TTS",
+        "tacotron2": "Tacotron2",
+        "tacotron2-dca": "Tacotron2",
+        "tacotron2-ddc": "Tacotron2",
+        "tacotron2-ddc-gst": "Tacotron2",
+        "tacotron2-ddc_ph": "Tacotron2",
+        "tacotron-ddc": "Tacotron",
+        "vits": "VITS",
+        "vits-female": "VITS",
+        "vits-male": "VITS",
+        "vits-neon": "VITS",
+        "vits--neon": "VITS",
+        "bark": "Bark",
+        "suno/bark": "Bark",
+        "suno/bark-small": "Bark",
+        "microsoft/speecht5_tts": "SpeechT5",
+        "e2-tts": "E2-TTS",
+        "f5-tts": "F5-TTS",
+        "neural_hmm": "NeuralHMM",
+        "speedy-speech": "SpeedySpeech",
+        "optispeech": "OptiSpeech",
+        "overflow": "Overflow",
+        "kokoro": "Kokoro",
+        "jenny": "Jenny",
+        "parler_tts_large_v1": "Parler-TTS",
+        "parler_tts_mini_v0.1": "Parler-TTS",
+        "parler_tts_mini_v1": "Parler-TTS",
+        "llasa-1b": "Llasa",
+        "llasa-1b-multilingual": "Llasa",
+        "llasa-3b": "Llasa",
+        "llasa-8b": "Llasa",
+        "spark-tts-0.5b": "Spark-TTS",
+        "tortoise-v2": "Tortoise",
+        "zonostts-v0.1": "ZonosTTS",
+        "orpheus-tts-0.1-finetune": "Orpheus-TTS",
+        "capacitron-t2-c50": "Capacitron",
+        "xtts_v1.1": "XTTS-v1",
+        "xtts_v2": "XTTS-v2",
+    }
     _FLAG_VALUES = {
         "true": True,
         "false": False,
@@ -75,6 +121,21 @@ class MLAADDataPrep(DataPrep):
         "yes": True,
         "no": False,
     }
+
+    @classmethod
+    def _normalize_acoustic_system(cls, architecture: str) -> str:
+        """Normalize known MLAAD architectures while preserving unknown names.
+
+        Args:
+            architecture: Architecture label from released metadata.
+
+        Returns:
+            Normalized model-family label.
+        """
+        key = architecture.strip().lower()
+        if key.startswith("facebook/mms-tts-"):
+            return "MMS-TTS"
+        return cls._ACOUSTIC_SYSTEMS.get(key, architecture)
 
     def __init__(
         self,
@@ -433,7 +494,11 @@ class MLAADDataPrep(DataPrep):
                         ),
                         "training_data": self._clean_optional(row["training_data"]),
                         "model_name": model_name,
-                        "acoustic_system": architecture,
+                        "acoustic_system": (
+                            None
+                            if component == "griffin_lim"
+                            else self._normalize_acoustic_system(architecture)
+                        ),
                         "transcript": row["transcript"],
                         "speaker": speaker,
                         "gender": gender,
@@ -675,7 +740,7 @@ class MLAADDataPrep(DataPrep):
         )
         tts_mask = selected["component"].eq("tts")
         selected["spoof_det"] = np.where(tts_mask, "spoof", "bonafide")
-        selected["dataset_spoof_det"] = "spoof"
+        selected["original_spoof_det"] = "spoof"
         selected["spoof_method"] = pd.Series(
             np.where(tts_mask, "TTS", None), dtype="string"
         )
@@ -687,12 +752,15 @@ class MLAADDataPrep(DataPrep):
         )
         selected["vocoder"] = np.where(
             selected["component"].eq("griffin_lim"),
-            "griffin_lim",
-            "unknown",
+            "Griffin-Lim",
+            None,
         )
         selected["vocoder_resynth"] = np.where(tts_mask, "N", "Y")
+        selected["deepfake_model"] = selected["model_name"].where(tts_mask)
         selected["dataset"] = self.dataset_name()
         selected["corpusid"] = self.dataset_name()
+        selected["tts_vc_target_speaker"] = selected["speaker"].where(tts_mask)
+        selected.loc[tts_mask, "speaker"] = pd.NA
 
         segment_columns = [
             "id",
@@ -703,17 +771,18 @@ class MLAADDataPrep(DataPrep):
             "language",
             "transcript",
             "speaker",
+            "tts_vc_target_speaker",
             "gender",
             "component",
             "spoof_det",
-            "dataset_spoof_det",
+            "original_spoof_det",
             "spoof_method",
             "spoof_access",
             "spoof_system",
             "acoustic_system",
             "vocoder",
             "vocoder_resynth",
-            "model_name",
+            "deepfake_model",
             "training_data",
             "source_utterance_id",
             "is_original_language",
@@ -725,7 +794,7 @@ class MLAADDataPrep(DataPrep):
         classes: Dict[str, ClassInfo] = {}
         for column in (
             "spoof_det",
-            "dataset_spoof_det",
+            "original_spoof_det",
             "language",
             "speaker",
             "gender",
@@ -741,6 +810,14 @@ class MLAADDataPrep(DataPrep):
             if class_info is not None:
                 classes[column] = class_info
 
+        classes.update(
+            add_component_usage(
+                segments,
+                neural_codec_default=pd.Series("N", index=segments.index).where(
+                    segments["component"].eq("griffin_lim")
+                ),
+            )
+        )
         dataset = HyperDataset(
             segments,
             classes=classes,

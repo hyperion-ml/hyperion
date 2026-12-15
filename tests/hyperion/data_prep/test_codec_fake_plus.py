@@ -87,16 +87,23 @@ def test_labels_splits_aliases_and_native_bandwidth(
     segments = dataset.segments().df
     recordings = dataset.recordings().df
     assert (tmp_path / "prepared" / ".done").is_file()
-    assert segments.loc["codec_fake_plus-vctk-p225_001", "speaker"] == "vctk-225"
+    assert segments.loc["codec_fake_plus-vctk-p225_001", "speaker"] == "vctk-p225"
     assert segments.loc["codec_fake_plus-vctk-p225_001", "subset"] == "train"
     assert segments.loc["codec_fake_plus-vctk-p226_002", "subset"] == "dev"
-    assert segments.loc["codec_fake_plus-vctk-s5_004", "speaker"] == "vctk-5"
+    assert segments.loc["codec_fake_plus-vctk-s5_004", "speaker"] == "vctk-s5"
     assert segments.loc["codec_fake_plus-vctk-s5_004", "subset"] == "train"
     assert segments.loc["codec_fake_plus-vctk-p227_003", "subset"] == "eval"
     assert "codec_fake_plus-cors-p226_002_xcodec_hubert_librispeech" in segments.index
     assert "codec_fake_plus-cors-p226_002_xcodec_hubert_general_audio" in segments.index
     assert (
         segments.loc["codec_fake_plus-cors-p225_001_DAC24", "spoof_det"] == "bonafide"
+    )
+    assert (
+        segments.loc["codec_fake_plus-cors-p225_001_DAC24", "original_spoof_det"]
+        == "spoof"
+    )
+    assert pd.isna(
+        segments.loc["codec_fake_plus-cors-p225_001_encodec_mel", "original_spoof_det"]
     )
     assert (
         segments.loc["codec_fake_plus-cors-p225_001_DAC24", "neural_codec_resynth"]
@@ -115,6 +122,15 @@ def test_labels_splits_aliases_and_native_bandwidth(
     assert (
         segments.loc["codec_fake_plus-maskgct_vctk-p225_001_maskgct", "spoof_method"]
         == "TTS"
+    )
+    assert pd.isna(
+        segments.loc["codec_fake_plus-maskgct_vctk-p225_001_maskgct", "speaker"]
+    )
+    assert (
+        segments.loc[
+            "codec_fake_plus-maskgct_vctk-p225_001_maskgct", "tts_vc_target_speaker"
+        ]
+        == "vctk-p225"
     )
     assert (
         segments.loc[
@@ -187,11 +203,55 @@ def test_cosg_ids_trials_and_taxonomy_none(corpus: Path, tmp_path: Path) -> None
         "codec_fake_plus-cosg-VALLE_2",
     }
     assert pd.isna(segments.loc["codec_fake_plus-cosg-VALLE_1", "neural_codec_type"])
+    assert pd.isna(segments.loc["codec_fake_plus-cosg-VALLE_2", "spoof_method"])
+    assert "spoof_method" not in dict(dataset.classes())
     assert (
         segments.loc["codec_fake_plus-cosg-VALLE_2", "neural_codec_auxiliary_objective"]
         == "none"
     )
     assert "trials_spoof_det_cosg_eval_VALLE" in dict(dataset.trials())
+
+
+def test_clamtts_vocoder_and_hybrid_codec_classes(corpus: Path, tmp_path: Path) -> None:
+    for name in ("CLAMTTS_1.wav", "CLAMTTS_2.wav"):
+        _write_wav(corpus / "CoSG" / name)
+    with (corpus / "CoSG_labels.txt").open("a", encoding="utf-8") as stream:
+        stream.write("CLAMTTS CLAMTTS_1 Real Real Real bonafide\n")
+        stream.write("CLAMTTS CLAMTTS_2 Mvq None Freq Spoof\n")
+    _write_wav(corpus / "CoRS" / "p225_001_vocos_encodec_6.wav")
+    with (corpus / "CoRS_labels.txt").open("a", encoding="utf-8") as stream:
+        stream.write("p225 p225_001_vocos_encodec_6.wav spoof\n")
+
+    dataset = _prepare(corpus, tmp_path / "out")
+    segments = dataset.segments().df
+    bona = segments.loc["codec_fake_plus-cosg-CLAMTTS_1"]
+    spoof = segments.loc["codec_fake_plus-cosg-CLAMTTS_2"]
+    assert bona.spoof_det == "bonafide"
+    assert pd.isna(bona.neural_codec_type)
+    assert pd.isna(bona.vocoder)
+    assert pd.isna(bona.vocoder_resynth)
+    assert spoof.spoof_det == "spoof"
+    assert spoof.neural_codec_type == "Mel-VAE"
+    assert spoof.vocoder == "BigVGAN"
+    assert spoof.vocoder_resynth == "N"
+    assert spoof.vocoder_used == "Y" and spoof.neural_codec_used == "Y"
+    assert bona.vocoder_used == "N" and bona.neural_codec_used == "N"
+    hybrid = segments.loc["codec_fake_plus-cors-p225_001_vocos_encodec_6"]
+    assert hybrid.neural_codec_type == "Vocos"
+    assert hybrid.codec == "vocos_encodec_6"
+    assert hybrid.vocoder == "Vocos"
+    mask = segments.loc["codec_fake_plus-maskgct_vctk-p225_001_maskgct"]
+    assert mask.neural_codec_type == "DAC-Vocos"
+    assert mask.vocoder_used == "Y" and mask.neural_codec_used == "Y"
+    assert {"Vocos", "DAC-Vocos", "Mel-VAE"}.issubset(
+        set(dict(dataset.classes())["neural_codec_type"].df.index)
+    )
+    assert set(dict(dataset.classes())["vocoder_resynth"].df.index) == {"N"}
+    trial = dict(dataset.trials())["trials_spoof_det_cosg_eval_CLAMTTS"]
+    assert dict(zip(trial.seg_set, trial.tar[0])) == {
+        "codec_fake_plus-cosg-CLAMTTS_1": True,
+        "codec_fake_plus-cosg-CLAMTTS_2": False,
+    }
 
 
 def test_missing_audio_is_filtered_before_inspection(

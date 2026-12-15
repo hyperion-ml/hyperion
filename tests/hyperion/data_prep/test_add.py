@@ -185,6 +185,8 @@ def test_add2022_round_ids_protocol_groups_bandwidth_and_trials(
     fake = "add2022-eval_t3r2-ADD_E3_00000001"
     assert segments.loc[fake, "original_spoof_det"] == "spoof"
     assert segments.loc[fake, "spoof_det"] == "spoof"
+    assert pd.isna(segments.loc[fake, "vocoder"])
+    assert "vocoder" not in dict(dataset.classes())
     assert pd.isna(segments.loc[fake, "vocoder_resynth"])
     assert segments.loc[r1_id, "vocoder_resynth"] == "N"
     assert segments.loc[r1_id, "original_bandwidth"] == 11025
@@ -269,7 +271,10 @@ def test_add2023_source_mapping_and_unresolved_attack_semantics(
     assert segments.loc[wavernn_id, "source_utterance"] == "source_gen_wavernn.wav"
     assert segments.loc[wavernn_id, "vocoder"] == "WaveRNN"
     assert segments.loc[lpcnet_id, "vocoder"] == "LPCNet"
-    assert segments.loc[wavernn_id, "spoof_method"] == "unknown"
+    assert pd.isna(segments.loc[wavernn_id, "spoof_method"])
+    assert pd.isna(segments.loc[wavernn_id, "acoustic_system"])
+    assert "spoof_method" not in dict(dataset.classes())
+    assert "acoustic_system" not in dict(dataset.classes())
     assert segments.loc[wavernn_id, "spoof_det"] == "spoof"
     assert pd.isna(segments.loc[wavernn_id, "vocoder_resynth"])
     assert segments.loc[wavernn_id, "neural_codec_resynth"] == "N"

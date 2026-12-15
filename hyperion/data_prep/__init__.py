@@ -47,6 +47,7 @@ from .sre21 import SRE21DataPrep
 from .sre24 import SRE24DataPrep
 from .sre_cts_superset import SRECTSSupersetDataPrep
 from .vctk import VCTKDataPrep
+from .voice_privacy_attacker_challenge import VoicePrivacyAttackerChallengeDataPrep
 from .voxceleb1 import VoxCeleb1DataPrep
 from .voxceleb2 import VoxCeleb2DataPrep
 from .voxsrc22 import VoxSRC22DataPrep

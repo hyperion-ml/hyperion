@@ -13,6 +13,7 @@ from jsonargparse import ArgumentParser
 from ..utils import ClassInfo, HyperDataset, RecordingSet, SegmentSet, TrialKey
 from ..utils.misc import PathLike
 from .data_prep import DataPrep
+from .spoof_components import CODEC_VOCODER_USAGE, add_component_usage
 
 
 class CodecFakePlusDataPrep(DataPrep):
@@ -235,7 +236,7 @@ class CodecFakePlusDataPrep(DataPrep):
             return None
         if not re.fullmatch(r"[ps]\d+", speaker):
             raise ValueError(f"Invalid VCTK speaker identifier: {speaker!r}")
-        return f"vctk-{speaker[1:]}"
+        return f"vctk-{speaker}"
 
     @classmethod
     def _read_cors(cls, path: Path) -> List[Dict[str, str]]:
@@ -631,7 +632,7 @@ class CodecFakePlusDataPrep(DataPrep):
                     "label_source": "protocol",
                     "acoustic_system": None if bona else system,
                     "spoof_system": None if bona else f"codec_fake_plus-{system}",
-                    "spoof_method": None if bona else method,
+                    "spoof_method": None if bona or method == "unknown" else method,
                     "spoof_access": None if bona else access,
                     "corpusid": "E2TTS" if model == "MASKGCT" else None,
                 }
@@ -647,6 +648,9 @@ class CodecFakePlusDataPrep(DataPrep):
                 )
             if model == "MASKGCT" and not bona:
                 row["vocoder"] = "Vocos"
+            if model == "CLAMTTS" and not bona:
+                row["vocoder"] = "BigVGAN"
+                row["vocoder_resynth"] = "N"
             cosg_rows.append(row)
 
         rows = cors_rows + cosg_rows
@@ -685,6 +689,12 @@ class CodecFakePlusDataPrep(DataPrep):
         frame["sample_freq"] = [inspected[key][0] for key in frame.id]
         frame["duration"] = [inspected[key][1] for key in frame.id]
         frame["original_bandwidth"] = frame.sample_freq / 2
+        frame["original_spoof_det"] = (
+            frame["original_label"].astype("string").str.strip().str.lower()
+        )
+        tts = frame["spoof_method"].eq("TTS")
+        frame["tts_vc_target_speaker"] = frame["speaker"].where(tts)
+        frame.loc[tts, "speaker"] = pd.NA
         if self.target_sample_freq is not None:
             frame["target_sample_freq"] = self.target_sample_freq
         seg_columns = [
@@ -697,9 +707,11 @@ class CodecFakePlusDataPrep(DataPrep):
             "corpusid",
             "language",
             "speaker",
+            "tts_vc_target_speaker",
             "original_segment",
             "source_utterance_id",
             "original_label",
+            "original_spoof_det",
             "label_source",
             "spoof_det",
             "spoof_system",
@@ -707,6 +719,7 @@ class CodecFakePlusDataPrep(DataPrep):
             "spoof_access",
             "acoustic_system",
             "vocoder",
+            "vocoder_resynth",
             "original_bandwidth",
             "neural_codec_resynth",
             "neural_codec_type",
@@ -716,7 +729,7 @@ class CodecFakePlusDataPrep(DataPrep):
             "neural_codec_decoder_domain",
         ]
         segments = SegmentSet(
-            frame[[column for column in seg_columns if column in frame]]
+            frame[[column for column in seg_columns if column in frame]].copy()
         )
         rec_columns = ["id", "storage_path", "duration", "sample_freq"] + (
             ["target_sample_freq"] if self.target_sample_freq is not None else []
@@ -724,6 +737,16 @@ class CodecFakePlusDataPrep(DataPrep):
         recordings = RecordingSet(frame[rec_columns].copy())
         classes = self._make_classes(frame)
         trials = self._make_trials(frame)
+        classes.update(
+            add_component_usage(
+                segments,
+                vocoder_default=segments["neural_codec_type"]
+                .map(CODEC_VOCODER_USAGE)
+                .where(segments["neural_codec_resynth"].eq("Y")),
+                known_originals=segments["original_spoof_det"].eq("bonafide")
+                & segments["neural_codec_resynth"].eq("N"),
+            )
+        )
         HyperDataset(
             segments=segments,
             recordings=recordings,
@@ -780,6 +803,7 @@ class CodecFakePlusDataPrep(DataPrep):
             "spoof_access": None,
             "acoustic_system": None,
             "vocoder": None,
+            "vocoder_resynth": None,
             "original_bandwidth": None,
             "neural_codec_resynth": resynth,
             "neural_codec_type": codec_type,
@@ -806,6 +830,7 @@ class CodecFakePlusDataPrep(DataPrep):
     def _make_classes(frame: pd.DataFrame) -> Dict[str, ClassInfo]:
         columns = (
             "spoof_det",
+            "original_spoof_det",
             "neural_codec_resynth",
             "neural_codec_type",
             "speaker",
@@ -815,6 +840,7 @@ class CodecFakePlusDataPrep(DataPrep):
             "spoof_access",
             "acoustic_system",
             "vocoder",
+            "vocoder_resynth",
             "neural_codec_quantizer",
             "neural_codec_auxiliary_objective",
             "neural_codec_decoder_domain",

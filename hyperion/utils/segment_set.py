@@ -32,6 +32,42 @@ class SegmentSet(InfoTable):
         ['recording', 'start', 'duration']
     """
 
+    @classmethod
+    def cat(cls, tables: List["SegmentSet"]) -> "SegmentSet":
+        """Concatenate segment tables, treating unlabeled datasets as bona fide.
+
+        If any input has a ``spoof_det`` column, inputs without that column
+        receive the standard non-attack label ``bonafide``. Existing missing
+        values in a present column remain unknown. If any input has an
+        ``original_spoof_det`` column, inputs without it inherit their own
+        ``spoof_det`` values when available. Inputs are not modified.
+
+        Args:
+            tables: Segment tables to concatenate.
+
+        Returns:
+            Concatenated segment table.
+        """
+        if any("spoof_det" in table.df for table in tables):
+            tables = [
+                (
+                    table
+                    if "spoof_det" in table.df
+                    else cls(table.df.assign(spoof_det="bonafide"))
+                )
+                for table in tables
+            ]
+        if any("original_spoof_det" in table.df for table in tables):
+            tables = [
+                (
+                    cls(table.df.assign(original_spoof_det=table.df["spoof_det"]))
+                    if "original_spoof_det" not in table.df and "spoof_det" in table.df
+                    else table
+                )
+                for table in tables
+            ]
+        return super().cat(tables)
+
     def __init__(self, df: Union[pd.DataFrame, "SegmentSet"]) -> None:
         """
         Initialize a segment set and normalize basic timing columns.

@@ -11,6 +11,7 @@ from jsonargparse import ArgumentParser
 from ..utils import ClassInfo, HyperDataset, RecordingSet, SegmentSet, TrialKey
 from ..utils.misc import PathLike
 from .data_prep import DataPrep
+from .spoof_components import add_component_usage
 
 
 class ADD2022DataPrep(DataPrep):
@@ -235,9 +236,6 @@ class ADD2022DataPrep(DataPrep):
         ):
             metadata[column] = pd.NA
         metadata.loc[is_spoof, "spoof_system"] = "add2022-unknown"
-        metadata.loc[is_spoof, "spoof_method"] = "unknown"
-        metadata.loc[is_spoof, "acoustic_system"] = "unknown"
-        metadata.loc[is_spoof, "vocoder"] = "unknown"
         metadata.loc[~is_spoof, "vocoder_resynth"] = "N"
         metadata["neural_codec_resynth"] = "N"
         metadata["language"] = "cmn"
@@ -345,6 +343,11 @@ class ADD2022DataPrep(DataPrep):
                 trials[f"trials_{label_column}_{condition}"] = self._make_key(
                     part, label_column
                 )
+        classes.update(
+            add_component_usage(
+                segments, known_originals=segments["spoof_det"].eq("bonafide")
+            )
+        )
         HyperDataset(
             segments=segments,
             recordings=recordings,

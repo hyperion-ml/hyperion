@@ -11,6 +11,7 @@ from jsonargparse import ArgumentParser
 from ..utils import ClassInfo, HyperDataset, RecordingSet, SegmentSet, TrialKey
 from ..utils.misc import PathLike
 from .data_prep import DataPrep
+from .spoof_components import add_component_usage
 
 
 class ADD2023DataPrep(DataPrep):
@@ -296,9 +297,6 @@ class ADD2023DataPrep(DataPrep):
             frame[column] = pd.NA
         is_spoof = frame.spoof_det.eq("spoof")
         frame.loc[is_spoof, "spoof_system"] = "add2023-unknown"
-        frame.loc[is_spoof, "spoof_method"] = "unknown"
-        frame.loc[is_spoof, "acoustic_system"] = "unknown"
-        frame.loc[is_spoof, "vocoder"] = "unknown"
         frame.loc[~is_spoof, "vocoder_resynth"] = "N"
         frame["neural_codec_resynth"] = "N"
 
@@ -315,10 +313,13 @@ class ADD2023DataPrep(DataPrep):
                     None,
                 )
                 if vocoder is not None:
-                    frame.at[index, "vocoder"] = vocoder
                     frame.at[index, "spoof_system"] = (
                         f"add2023-{vocoder.lower().replace(' ', '_').replace('-', '_')}"
                     )
+                    frame.at[index, "vocoder"] = {
+                        "Parallel WaveGAN": "ParallelWaveGAN",
+                        "Multiband MelGAN": "MultibandMelGAN",
+                    }.get(vocoder, vocoder)
 
         frame["language"] = "cmn"
         frame["dataset"] = cls.dataset_name()
@@ -435,6 +436,11 @@ class ADD2023DataPrep(DataPrep):
                 trials[f"trials_{label_column}_{condition}"] = self._make_key(
                     part, label_column
                 )
+        classes.update(
+            add_component_usage(
+                segments, known_originals=segments["spoof_det"].eq("bonafide")
+            )
+        )
         HyperDataset(
             segments=segments,
             recordings=recordings,

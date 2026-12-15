@@ -14,6 +14,7 @@ from jsonargparse import ArgumentParser
 from ..utils import ClassInfo, HyperDataset, RecordingSet, SegmentSet, TrialKey
 from ..utils.misc import PathLike
 from .data_prep import DataPrep
+from .spoof_components import add_component_usage
 
 
 class SONARDataPrep(DataPrep):
@@ -37,11 +38,11 @@ class SONARDataPrep(DataPrep):
         "AudioGen": {"acoustic_system": "AudioGen"},
         "FlashSpeech": {"acoustic_system": "FlashSpeech"},
         "NaturalSpeech3": {"acoustic_system": "NaturalSpeech3"},
-        "OpenAI": {"acoustic_system": "OpenAI"},
+        "OpenAI": {"acoustic_system": "OpenAI-TTS-2024"},
         "PromptTTS2": {"acoustic_system": "PromptTTS2"},
         "VALLE": {"acoustic_system": "VALL-E"},
         "VoiceBox": {"acoustic_system": "VoiceBox"},
-        "xTTS": {"acoustic_system": "xTTS"},
+        "xTTS": {"acoustic_system": "XTTS-v2"},
         "real_samples": {"acoustic_system": None},
     }
     _OPENAI_VOICES = {"alloy", "echo", "fable", "onyx", "nova", "shimmer"}
@@ -134,7 +135,7 @@ class SONARDataPrep(DataPrep):
         if system == "VALLE":
             match = cls._VCTK_RE.search(stem)
             if match:
-                return f"vctk-{match.group('speaker')}", stem
+                return f"vctk-p{match.group('speaker')}", stem
             match = cls._LIBRISPEECH_RE.match(stem)
             if match:
                 return f"libri-{match.group('speaker')}", stem
@@ -212,12 +213,12 @@ class SONARDataPrep(DataPrep):
                     spoof_det = "spoof"
                     spoof_system = f"sonar-{system}"
                     spoof_method = (
-                        "unknown"
+                        None
                         if system in {"FlashSpeech", "NaturalSpeech3", "VoiceBox"}
                         else "TTS"
                     )
                     spoof_access = "LA"
-                    vocoder = "Vocos" if "vocos" in path.name.lower() else "unknown"
+                    vocoder = "Vocos" if "vocos" in path.name.lower() else None
                     language = (
                         "eng" if system in {"OpenAI", "PromptTTS2", "xTTS"} else None
                     )
@@ -244,7 +245,13 @@ class SONARDataPrep(DataPrep):
                         "original_bandwidth": None,
                         "source_type": source_type,
                         "neural_codec_resynth": "N",
-                        "neural_codec_type": None,
+                        "neural_codec_type": {
+                            "AudioGen": "EnCodec",
+                            "FlashSpeech": "EnCodec",
+                            "NaturalSpeech3": "FACodec",
+                            "VALL-E": "EnCodec",
+                            "VALL-E 2": "EnCodec",
+                        }.get(acoustic_system),
                         "source_utterance_id": source_utterance_id,
                     }
                 )
@@ -337,6 +344,9 @@ class SONARDataPrep(DataPrep):
         rates = recordings["sample_freq"].astype(float).to_numpy()
         ordered["duration"] = recordings["duration"].to_numpy()
         ordered["original_bandwidth"] = rates / 2
+        generated_speech = ordered["source_type"].eq("tts")
+        ordered["tts_vc_target_speaker"] = ordered["speaker"].where(generated_speech)
+        ordered.loc[generated_speech, "speaker"] = pd.NA
         segment_columns = [
             "id",
             "duration",
@@ -351,6 +361,7 @@ class SONARDataPrep(DataPrep):
             "vocoder",
             "language",
             "speaker",
+            "tts_vc_target_speaker",
             "original_bandwidth",
             "source_type",
             "neural_codec_resynth",
@@ -393,6 +404,11 @@ class SONARDataPrep(DataPrep):
                 self._make_key(system_segments)
             )
 
+        classes.update(
+            add_component_usage(
+                segments, known_originals=segments["spoof_det"].eq("bonafide")
+            )
+        )
         HyperDataset(
             segments=segments,
             recordings=recordings,

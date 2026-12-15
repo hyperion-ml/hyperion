@@ -13,6 +13,7 @@ from jsonargparse import ArgumentParser
 from ..utils import ClassInfo, HyperDataset, RecordingSet, SegmentSet, TrialKey
 from ..utils.misc import PathLike
 from .data_prep import DataPrep
+from .spoof_components import add_component_usage
 
 
 class LibriSeVocDataPrep(DataPrep):
@@ -50,7 +51,7 @@ class LibriSeVocDataPrep(DataPrep):
         "wavegrad": "WaveGrad",
         "diffwave": "DiffWave",
         "melgan": "MelGAN",
-        "parallel_wave_gan": "Parallel WaveGAN",
+        "parallel_wave_gan": "ParallelWaveGAN",
     }
     _ORIGINAL_FILE_RE = re.compile(r"(?P<id>\d+_\d+_\d+_\d+)\.wav\Z")
     _RECON_FILE_RE = re.compile(r"(?P<id>\d+_\d+_\d+_\d+)_gen\.wav\Z")
@@ -274,7 +275,7 @@ class LibriSeVocDataPrep(DataPrep):
                         "language": "eng",
                         "source_type": "read_speech",
                         "spoof_det": "bonafide",
-                        "dataset_spoof_det": "bonafide" if is_original else "spoof",
+                        "original_spoof_det": "bonafide" if is_original else "spoof",
                         "spoof_system": None,
                         "spoof_method": None,
                         "spoof_access": None,
@@ -457,7 +458,7 @@ class LibriSeVocDataPrep(DataPrep):
             "language",
             "source_type",
             "spoof_det",
-            "dataset_spoof_det",
+            "original_spoof_det",
             "spoof_system",
             "spoof_method",
             "spoof_access",
@@ -479,7 +480,7 @@ class LibriSeVocDataPrep(DataPrep):
                 "source_type",
                 "condition",
                 "spoof_det",
-                "dataset_spoof_det",
+                "original_spoof_det",
                 "vocoder",
                 "vocoder_resynth",
                 "neural_codec_resynth",
@@ -487,6 +488,13 @@ class LibriSeVocDataPrep(DataPrep):
             if segments[column].notna().any()
         }
         trials = self._make_trials(segments)
+        classes.update(
+            add_component_usage(
+                segments,
+                neural_codec_default="N",
+                known_originals=segments["vocoder_resynth"].eq("N"),
+            )
+        )
         HyperDataset(
             segments=segments,
             recordings=recordings,
@@ -503,6 +511,6 @@ class LibriSeVocDataPrep(DataPrep):
             segments.df.speaker.nunique(),
             segments.df.duration.sum() / 3600,
             sorted(recordings.df.sample_freq.unique().tolist()),
-            segments.df.dataset_spoof_det.value_counts().to_dict(),
+            segments.df.original_spoof_det.value_counts().to_dict(),
             sorted(trials),
         )

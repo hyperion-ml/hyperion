@@ -61,18 +61,30 @@ def test_in_the_wild_metadata_and_trial_round_trip(
     ).all()
     bona_id = segments.index[segments.spoof_det.eq("bonafide")][0]
     spoof_id = segments.index[segments.spoof_det.eq("spoof")][0]
-    assert segments.loc[bona_id, "speaker"] == segments.loc[spoof_id, "speaker"]
+    assert pd.isna(segments.loc[spoof_id, "speaker"])
+    assert set(segments.in_the_wild_speaker_name) == {"Alec Guinness"}
+    assert set(segments.in_the_wild_speaker) == {"in_the_wild-Alec%20Guinness"}
+    assert (
+        segments.loc[bona_id, "speaker"]
+        == segments.loc[spoof_id, "tts_vc_target_speaker"]
+    )
     assert segments.loc[bona_id, "spoof_det"] == "bonafide"
     assert segments.loc[spoof_id, "spoof_det"] == "spoof"
     assert pd.isna(segments.loc[bona_id, "spoof_system"])
     assert segments.loc[spoof_id, "spoof_system"] == "in_the_wild-unknown"
     assert segments.loc[spoof_id, "spoof_access"] == "LA"
-    assert segments.loc[spoof_id, "spoof_method"] == "unknown"
-    assert segments.loc[spoof_id, "acoustic_system"] == "unknown"
-    assert segments.loc[spoof_id, "vocoder"] == "unknown"
+    assert pd.isna(segments.loc[spoof_id, "spoof_method"])
+    assert pd.isna(segments.loc[spoof_id, "acoustic_system"])
+    assert "spoof_method" not in dict(dataset.classes())
+    assert "acoustic_system" not in dict(dataset.classes())
+    assert pd.isna(segments.loc[spoof_id, "vocoder"])
+    assert "vocoder" not in dict(dataset.classes())
     assert segments.source_type.isna().all()
     assert segments.neural_codec_type.isna().all()
     assert set(segments.neural_codec_resynth) == {"N"}
+    assert segments[["vocoder_used", "neural_codec_used"]].isna().all().all()
+    assert "vocoder_used" not in dataset.classes_keys()
+    assert "neural_codec_used" not in dataset.classes_keys()
     assert "content_type" not in segments
     assert recordings.loc[spoof_id, "sample_freq"] == 24000
     assert recordings.loc[spoof_id, "target_sample_freq"] == 8000
@@ -89,6 +101,29 @@ def test_in_the_wild_metadata_and_trial_round_trip(
     np.testing.assert_array_equal(trials.tar[0], expected)
     np.testing.assert_array_equal(trials.non[0], ~expected)
     assert (output / ".done").is_file()
+
+
+@pytest.mark.parametrize(
+    "name,vox_id", [("Adam Driver", "id10012"), ("Dave Chappelle", "id02005")]
+)
+def test_in_the_wild_voxceleb_speaker_mapping(
+    in_the_wild_corpus: Path, tmp_path: Path, name: str, vox_id: str
+) -> None:
+    metadata_path = in_the_wild_corpus / "meta.csv"
+    metadata = pd.read_csv(metadata_path)
+    metadata["speaker"] = name
+    metadata.to_csv(metadata_path, index=False)
+    segments = (
+        _prepare(in_the_wild_corpus, tmp_path / "out", use_kaldi_ids=True).segments().df
+    )
+    bona = segments.loc[segments.spoof_det.eq("bonafide")].iloc[0]
+    spoof = segments.loc[segments.spoof_det.eq("spoof")].iloc[0]
+    assert bona.speaker == vox_id
+    assert pd.isna(spoof.speaker)
+    assert spoof.tts_vc_target_speaker == vox_id
+    assert bona.in_the_wild_speaker_name == spoof.in_the_wild_speaker_name == name
+    assert bona.in_the_wild_speaker == spoof.in_the_wild_speaker
+    assert bona.name.startswith(bona.in_the_wild_speaker + "-")
 
 
 def test_in_the_wild_missing_and_unlisted_audio_are_skipped(

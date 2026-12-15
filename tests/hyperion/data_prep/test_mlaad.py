@@ -123,7 +123,9 @@ def test_mlaad_saves_labels_metadata_and_native_bandwidth(
 
     assert len(segments) == len(recordings) == 2
     assert set(segments.dataset) == set(segments.corpusid) == {"mlaad"}
-    assert set(segments.dataset_spoof_det) == {"spoof"}
+    assert set(segments.original_spoof_det) == {"spoof"}
+    assert "dataset_spoof_det" not in segments
+    assert "model_name" not in segments
     assert set(segments.subset) == {"unsplit"}
     assert (tmp_path / "prepared" / ".done").is_file()
 
@@ -132,19 +134,26 @@ def test_mlaad_saves_labels_metadata_and_native_bandwidth(
     assert tts.spoof_det == "spoof"
     assert tts.spoof_method == "TTS"
     assert tts.spoof_access == "LA"
+    assert tts.deepfake_model == "example/tts"
     assert tts.speaker is pd.NA or pd.isna(tts.speaker)
     assert tts.language == "por"
     assert tts.is_original_language == False  # noqa: E712
     assert tts.transcript == 'Olá, "mundo"!'
     assert tts.source_utterance_id == SOURCE_UTTERANCE
     assert tts.vocoder_resynth == "N"
-    assert tts.vocoder == "unknown"
+    assert pd.isna(tts.vocoder)
+    assert tts.vocoder_used == "Y"
+    assert tts.neural_codec_used == "N"
 
     assert reconstruction.spoof_det == "bonafide"
     assert pd.isna(reconstruction.spoof_method)
     assert pd.isna(reconstruction.spoof_access)
     assert reconstruction.vocoder_resynth == "Y"
-    assert reconstruction.vocoder == "griffin_lim"
+    assert reconstruction.vocoder == "Griffin-Lim"
+    assert reconstruction.vocoder_used == "Y"
+    assert reconstruction.neural_codec_used == "N"
+    assert pd.isna(reconstruction.acoustic_system)
+    assert pd.isna(reconstruction.deepfake_model)
     assert reconstruction.speaker == "mailabs-en_us-f-sample_speaker"
     assert reconstruction.gender == "f"
 
@@ -156,7 +165,7 @@ def test_mlaad_saves_labels_metadata_and_native_bandwidth(
     assert dict(dataset.trials()) == {}
     assert set(dataset.classes_keys()) >= {
         "spoof_det",
-        "dataset_spoof_det",
+        "original_spoof_det",
         "language",
         "vocoder_resynth",
     }
@@ -175,6 +184,75 @@ def test_mlaad_filters_keep_stable_ids(mlaad_corpus: Path, tmp_path: Path) -> No
     tts_segments = tts_data.segments().df
     expected_id = all_segments.index[all_segments.component == "tts"].item()
     assert tts_segments.index.tolist() == [expected_id]
+
+
+@pytest.mark.parametrize(
+    "source, expected",
+    [
+        ("GradTTS", "Grad-TTS"),
+        ("Grad-TTS", "Grad-TTS"),
+        ("fast_pitch", "FastPitch"),
+        ("glow-tts", "Glow-TTS"),
+        ("tacotron2-DCA", "Tacotron2"),
+        ("tacotron2-DDC", "Tacotron2"),
+        ("tacotron2-DDC-GST", "Tacotron2"),
+        ("tacotron2-DDC_ph", "Tacotron2"),
+        ("tacotron-DDC", "Tacotron"),
+        ("vits", "VITS"),
+        ("vits-female", "VITS"),
+        ("vits-male", "VITS"),
+        ("vits-neon", "VITS"),
+        ("vits--neon", "VITS"),
+        ("bark", "Bark"),
+        ("suno/bark", "Bark"),
+        ("suno/bark-small", "Bark"),
+        ("facebook/mms-tts-deu", "MMS-TTS"),
+        ("facebook/mms-tts-eng", "MMS-TTS"),
+        ("microsoft/speecht5_tts", "SpeechT5"),
+        ("e2-tts", "E2-TTS"),
+        ("f5-tts", "F5-TTS"),
+        ("neural_hmm", "NeuralHMM"),
+        ("speedy-speech", "SpeedySpeech"),
+        ("optispeech", "OptiSpeech"),
+        ("overflow", "Overflow"),
+        ("kokoro", "Kokoro"),
+        ("jenny", "Jenny"),
+        ("parler_tts_large_v1", "Parler-TTS"),
+        ("parler_tts_mini_v0.1", "Parler-TTS"),
+        ("parler_tts_mini_v1", "Parler-TTS"),
+        ("Llasa-1B", "Llasa"),
+        ("Llasa-1B-Multilingual", "Llasa"),
+        ("Llasa-3B", "Llasa"),
+        ("Llasa-8B", "Llasa"),
+        ("Spark-TTS-0.5B", "Spark-TTS"),
+        ("tortoise-v2", "Tortoise"),
+        ("zonosTTS-v0.1", "ZonosTTS"),
+        ("orpheus-tts-0.1-finetune", "Orpheus-TTS"),
+        ("capacitron-t2-c50", "Capacitron"),
+        ("xtts_v1.1", "XTTS-v1"),
+        ("xtts_v2", "XTTS-v2"),
+        ("Resemble.ai (April 12th, 2025)", "Resemble.ai (April 12th, 2025)"),
+        ("unrecognized system", "unrecognized system"),
+    ],
+)
+def test_mlaad_acoustic_system_families(source: str, expected: str) -> None:
+    assert MLAADDataPrep._normalize_acoustic_system(source) == expected
+
+
+def test_mlaad_preserves_specific_model_across_family_normalization(
+    mlaad_corpus: Path, tmp_path: Path
+) -> None:
+    path = mlaad_corpus / "fake" / "pt" / "example_tts" / "meta.csv"
+    metadata = pd.read_csv(path, sep="|")
+    metadata["architecture"] = "facebook/mms-tts-eng"
+    metadata["model_name"] = "facebook/mms-tts-eng"
+    metadata.to_csv(path, sep="|", index=False)
+    dataset = _prepare(mlaad_corpus, tmp_path / "out")
+    segments = dataset.segments().df
+    tts = segments.loc[segments.component.eq("tts")].iloc[0]
+    assert tts.acoustic_system == "MMS-TTS"
+    assert tts.deepfake_model == "facebook/mms-tts-eng"
+    assert set(dict(dataset.classes())["acoustic_system"].df.index) == {"MMS-TTS"}
 
 
 def test_mlaad_custom_partition_groups_source_utterance(

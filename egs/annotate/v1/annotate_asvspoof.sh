@@ -69,8 +69,6 @@ job_specs="
 5 asvspoof2024 train
 5 asvspoof2024 dev
 5 asvspoof2024 dev_enroll
-5 asvspoof2024 progress
-5 asvspoof2024 progress_enroll
 5 asvspoof2024 eval
 5 asvspoof2024 eval_enroll"
 

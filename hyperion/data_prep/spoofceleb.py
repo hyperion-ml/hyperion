@@ -12,6 +12,7 @@ from jsonargparse import ActionYesNo, ArgumentParser
 from ..utils import ClassInfo, EnrollmentMap, HyperDataset, RecordingSet, SegmentSet
 from ..utils.misc import PathLike
 from .data_prep import DataPrep
+from .spoof_components import add_component_usage
 
 spoofceleb_acoustic_system_dict = {
     "a00": None,
@@ -19,19 +20,19 @@ spoofceleb_acoustic_system_dict = {
     "a02": "MQTTS",
     "a03": "VALL-E",
     "a04": "Delay",
-    "a05": "GradTTS",
-    "a06": "GradTTS",
-    "a07": "GradTTS",
+    "a05": "Grad-TTS",
+    "a06": "Grad-TTS",
+    "a07": "Grad-TTS",
     "a08": "MatchaTTS",
     "a09": "MatchaTTS",
     "a10": "MatchaTTS",
     "a11": "MQTTS",
     "a12": "Delay",
-    "a13": "GradTTS",
+    "a13": "Grad-TTS",
     "a14": "MatchaTTS",
     "a15": "MQTTS",
     "a16": "VALL-E",
-    "a17": "GradTTS",
+    "a17": "Grad-TTS",
     "a18": "MatchaTTS",
     "a19": "Multi-scale Transformer",
     "a20": "Multi-scale Transformer",
@@ -42,29 +43,29 @@ spoofceleb_acoustic_system_dict = {
 
 spoofceleb_vocoder_dict = {
     "a00": None,
-    "a01": "N/A",
-    "a02": "N/A",
-    "a03": "N/A",
-    "a04": "N/A",
+    "a01": None,
+    "a02": None,
+    "a03": None,
+    "a04": None,
     "a05": "DiffWave",
     "a06": "BigVGAN",
     "a07": "WaveGlow",
     "a08": "DiffWave",
     "a09": "BigVGAN",
     "a10": "WaveGlow",
-    "a11": "N/A",
-    "a12": "N/A",
-    "a13": "NSF HiFiGAN",
-    "a14": "HiFiGAN",
-    "a15": "N/A",
-    "a16": "N/A",
-    "a17": "HiFiGAN",
-    "a18": "NSF HiFiGAN",
-    "a19": "N/A",
-    "a20": "N/A",
+    "a11": None,
+    "a12": None,
+    "a13": "NSF-HiFiGAN",
+    "a14": "HiFi-GAN",
+    "a15": None,
+    "a16": None,
+    "a17": "HiFi-GAN",
+    "a18": "NSF-HiFiGAN",
+    "a19": None,
+    "a20": None,
     "a21": "ParallelWaveGAN",
-    "a22": "HiFiGAN",
-    "a23": "NSF HiFiGAN",
+    "a22": "HiFi-GAN",
+    "a23": "NSF-HiFiGAN",
 }
 
 
@@ -176,6 +177,8 @@ class SpoofCelebDataPrep(DataPrep):
                 f"No SpoofCeleb attack mapping for {sorted(unknown_attacks)}"
             )
         df["acoustic_system"] = df["attack"].map(spoofceleb_acoustic_system_dict)
+        df["neural_codec_type"] = df["acoustic_system"].map({"VALL-E": "EnCodec"})
+        df["neural_codec_resynth"] = "N"
         df["vocoder"] = df["attack"].map(spoofceleb_vocoder_dict)
         df["spoof_method"] = np.where(df["spoof_det"] == "spoof", "TTS", pd.NA)
         df["source_path"] = [
@@ -254,6 +257,8 @@ class SpoofCelebDataPrep(DataPrep):
                         "spoof_det": first["spoof_det"],
                         "spoof_system": spoof_system,
                         "acoustic_system": first["acoustic_system"],
+                        "neural_codec_type": first["neural_codec_type"],
+                        "neural_codec_resynth": first["neural_codec_resynth"],
                         "vocoder": first["vocoder"],
                         "spoof_method": first["spoof_method"],
                         "voxceleb_segment_id": "",
@@ -305,17 +310,23 @@ class SpoofCelebDataPrep(DataPrep):
         if self.target_sample_freq is not None:
             recordings["target_sample_freq"] = self.target_sample_freq
         seg_df["duration"] = seg_df["id"].map(recordings.df["duration"])
+        tts = seg_df["spoof_method"].eq("TTS")
+        seg_df["tts_vc_target_speaker"] = seg_df["speaker"].where(tts)
+        seg_df.loc[tts, "speaker"] = pd.NA
         segments = SegmentSet(
             seg_df[
                 [
                     "id",
                     "duration",
                     "speaker",
+                    "tts_vc_target_speaker",
                     "video_id",
                     "voxceleb_segment_id",
                     "spoof_det",
                     "spoof_system",
                     "acoustic_system",
+                    "neural_codec_type",
+                    "neural_codec_resynth",
                     "spoof_method",
                     "vocoder",
                     "original_bandwidth",
@@ -465,9 +476,24 @@ class SpoofCelebDataPrep(DataPrep):
                 "spoof_system",
                 "acoustic_system",
                 "spoof_method",
-                "vocoder",
             )
         }
+        if segments["vocoder"].notna().any():
+            classes["vocoder"] = ClassInfo(
+                pd.DataFrame({"id": sorted(segments["vocoder"].dropna().unique())})
+            )
+        if segments["neural_codec_type"].notna().any():
+            classes["neural_codec_type"] = ClassInfo(
+                pd.DataFrame(
+                    {"id": sorted(segments["neural_codec_type"].dropna().unique())}
+                )
+            )
+        classes["neural_codec_resynth"] = ClassInfo(pd.DataFrame({"id": ["N"]}))
+        classes.update(
+            add_component_usage(
+                segments, known_originals=segments["spoof_det"].eq("bonafide")
+            )
+        )
         dataset = HyperDataset(
             segments,
             classes=classes,

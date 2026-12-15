@@ -89,11 +89,15 @@ def test_dfadd_all_deduplicates_bonafide_and_writes_trials(
     assert segments.index.str.startswith("dfadd-").all()
     assert "original_speaker" not in segments
     assert set(segments.loc[segments.spoof_det == "bonafide", "speaker"]) == {
-        "vctk-5",
-        "vctk-226",
-        "vctk-227",
+        "vctk-s5",
+        "vctk-p226",
+        "vctk-p227",
     }
     bona = segments.loc[segments.spoof_det == "bonafide"]
+    spoof = segments.loc[segments.spoof_det == "spoof"]
+    assert spoof.speaker.isna().all()
+    assert set(spoof.tts_vc_target_speaker) == {"vctk-s5", "vctk-p226", "vctk-p227"}
+    assert bona.tts_vc_target_speaker.isna().all()
     assert bona.vctk_segment.notna().all()
     assert set(bona.original_segment) == {"s5_001", "p226_001", "p227_001"}
     assert set(segments.loc[segments.spoof_det == "spoof", "original_segment"]) == {
@@ -115,15 +119,31 @@ def test_dfadd_all_deduplicates_bonafide_and_writes_trials(
     }
     assert segments.loc[segments.spoof_det == "spoof", "vctk_segment"].isna().all()
     assert segments.loc[segments.spoof_det == "spoof", "spoof_method"].eq("TTS").all()
+    assert (
+        segments.loc[segments.spoof_system == "dfadd-GradTTS", "acoustic_system"]
+        .eq("Grad-TTS")
+        .all()
+    )
     assert segments.loc[segments.spoof_det == "bonafide", "spoof_method"].isna().all()
     assert segments.loc[segments.spoof_det == "spoof", "spoof_access"].eq("LA").all()
+    natural = segments.acoustic_system.eq("NaturalSpeech2").fillna(False)
+    assert segments.loc[natural, "neural_codec_type"].eq("HiFi-Codec").all()
+    assert segments.loc[~natural, "neural_codec_type"].isna().all()
+    assert segments.neural_codec_resynth.eq("N").all()
+    assert bona[["vocoder_used", "neural_codec_used"]].eq("N").all().all()
+    assert segments.loc[natural, "neural_codec_used"].eq("Y").all()
+    assert segments.loc[natural, "vocoder_used"].isna().all()
+    noncodec_tts = segments.spoof_det.eq("spoof") & ~natural
+    assert segments.loc[noncodec_tts, "vocoder_used"].eq("Y").all()
+    assert segments.loc[noncodec_tts, "neural_codec_used"].eq("N").all()
+    assert set(dict(dataset.classes())["neural_codec_type"].df.index) == {"HiFi-Codec"}
     assert set(segments.loc[segments.spoof_det == "spoof", "spoof_system"]) == {
         f"dfadd-{model}" for model in MODELS
     }
-    assert set(segments.loc[segments.spoof_det == "spoof", "vocoder"]) == {
-        "HiFi-GAN",
-        "unknown",
-    }
+    spoof_vocoders = segments.loc[segments.spoof_det == "spoof", "vocoder"]
+    assert set(spoof_vocoders.dropna()) == {"HiFi-GAN"}
+    assert spoof_vocoders.isna().any()
+    assert set(dict(dataset.classes())["vocoder"].df.index) == {"HiFi-GAN"}
     assert (
         segments.loc[segments.spoof_det == "bonafide", "original_bandwidth"]
         .eq(12000)
@@ -197,8 +217,8 @@ def test_dfadd_selected_model_has_stable_ids_and_model_trial(
         use_kaldi_ids=True,
     )
     assert set(kaldi.segments().df.index) == {
-        "vctk-226-dfadd-p226_001",
-        "vctk-226-dfadd-p226_002_GradTTS",
+        "vctk-p226-dfadd-p226_001",
+        "vctk-p226-dfadd-p226_002_GradTTS",
     }
 
 

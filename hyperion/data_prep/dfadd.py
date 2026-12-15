@@ -14,6 +14,7 @@ from jsonargparse import ArgumentParser
 from ..utils import ClassInfo, HyperDataset, RecordingSet, SegmentSet, TrialKey
 from ..utils.misc import PathLike
 from .data_prep import DataPrep
+from .spoof_components import add_component_usage
 
 
 class DFADDDataPrep(DataPrep):
@@ -34,16 +35,16 @@ class DFADDDataPrep(DataPrep):
     """
 
     _MODELS = {
-        "GradTTS": ("DATASET_GradTTS", "_GradTTS", "GradTTS", "HiFi-GAN"),
-        "MatchaTTS": ("DATASET_MatchaTTS", "_matcha", "MatchaTTS", "unknown"),
+        "GradTTS": ("DATASET_GradTTS", "_GradTTS", "Grad-TTS", "HiFi-GAN"),
+        "MatchaTTS": ("DATASET_MatchaTTS", "_matcha", "MatchaTTS", None),
         "NaturalSpeech2": (
             "DATASET_NaturalSpeech2",
             "_NaturalSpeech2",
             "NaturalSpeech2",
-            "unknown",
+            None,
         ),
         "PflowTTS": ("DATASET_PflowTTS", "_pflow", "PFlowTTS", "HiFi-GAN"),
-        "StyleTTS2": ("DATASET_StyleTTS2", "_StyleTTS2", "StyleTTS2", "unknown"),
+        "StyleTTS2": ("DATASET_StyleTTS2", "_StyleTTS2", "StyleTTS2", None),
     }
     _SPLITS = {"train": "train", "dev": "valid", "eval": "test"}
     _SUBSETS = ("train", "dev", "eval", "all")
@@ -112,7 +113,7 @@ class DFADDDataPrep(DataPrep):
         """Map VCTK speaker directory names to the current Hyperion VCTK IDs."""
         if not re.fullmatch(r"[ps]\d+", source_speaker):
             raise ValueError(f"Invalid VCTK speaker identifier: {source_speaker!r}")
-        return f"vctk-{source_speaker[1:]}"
+        return f"vctk-{source_speaker}"
 
     def _segment_id(self, stem: str, source_speaker: str) -> str:
         """Construct the corpus-prefixed, optionally Kaldi-style segment ID."""
@@ -271,6 +272,12 @@ class DFADDDataPrep(DataPrep):
                             if label == "bonafide"
                             else self._MODELS[attack_model][3]
                         ),
+                        "neural_codec_type": (
+                            "HiFi-Codec"
+                            if label != "bonafide" and attack_model == "NaturalSpeech2"
+                            else pd.NA
+                        ),
+                        "neural_codec_resynth": "N",
                         "_model": attack_model,
                     }
                     previous = rows.get(segment_id)
@@ -372,6 +379,9 @@ class DFADDDataPrep(DataPrep):
         )
         segment_data["duration"] = recordings["duration"].to_numpy()
         segment_data["original_bandwidth"] = rates / 2
+        tts = segment_data["spoof_method"].eq("TTS")
+        segment_data["tts_vc_target_speaker"] = segment_data["speaker"].where(tts)
+        segment_data.loc[tts, "speaker"] = pd.NA
         segments = SegmentSet(segment_data)
         segments.sort()
 
@@ -386,6 +396,8 @@ class DFADDDataPrep(DataPrep):
             "spoof_method",
             "spoof_access",
             "vocoder",
+            "neural_codec_type",
+            "neural_codec_resynth",
         ):
             values = segments[column].dropna().astype(str).tolist()
             if values:
@@ -414,6 +426,11 @@ class DFADDDataPrep(DataPrep):
                     trials[f"trials_spoof_det_{subset}_{model}"] = self._make_key(
                         key_frame
                     )
+        classes.update(
+            add_component_usage(
+                segments, known_originals=segments["spoof_det"].eq("bonafide")
+            )
+        )
         dataset = HyperDataset(
             segments,
             classes=classes,

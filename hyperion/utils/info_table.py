@@ -680,13 +680,18 @@ class InfoTable:
         ext = file_path.suffix
         if ext in ["", ".scp"]:
             # if no extension we load as kaldi utt2spk file
-            df = pd.read_csv(
-                file_path,
-                sep=" ",
-                header=None,
-                names=["id", name],
-                dtype={"id": str, name: str},
-            )
+            try:
+                df = pd.read_csv(
+                    file_path,
+                    sep=" ",
+                    header=None,
+                    names=["id", name],
+                    dtype={"id": str, name: str},
+                )
+            except (pd.errors.ParserError, pd.errors.EmptyDataError) as error:
+                raise type(error)(
+                    f"Failed to parse {file_path.absolute()}: {error}"
+                ) from error
         else:
             if sep is None:
                 sep = "\t" if ".tsv" in ext else ","
@@ -724,7 +729,12 @@ class InfoTable:
                 "voxprofile_fluency": "string",
                 "voxprofile_narrow_accent": "string",
             }
-            df = pd.read_csv(file_path, sep=sep, dtype=fixed_dtypes)
+            try:
+                df = pd.read_csv(file_path, sep=sep, dtype=fixed_dtypes)
+            except (pd.errors.ParserError, pd.errors.EmptyDataError) as error:
+                raise type(error)(
+                    f"Failed to parse {file_path.absolute()}: {error}"
+                ) from error
 
         return cls(df)
 

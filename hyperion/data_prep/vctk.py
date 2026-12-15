@@ -189,7 +189,9 @@ class VCTKDataPrep(DataPrep):
             },
             inplace=True,
         )
-        df["id"] = df["id"].apply(lambda x: f"vctk-{x}")
+        df["id"] = df["id"].apply(
+            lambda x: f"vctk-{x if x.startswith('p') else 'p' + x}"
+        )
         df["language"] = "eng"
         region_keys = df["region"].map(_normalize_region)
         df["accent"] = df["accent"].apply(lambda x: x.lower())
@@ -285,7 +287,7 @@ class VCTKDataPrep(DataPrep):
 
         df_trans = self._get_transcripts()
 
-        speakers = ["vctk-" + f.parent.name[1:] for f in rec_files]
+        speakers = ["vctk-" + f.parent.name for f in rec_files]
         rec_ids = ["vctk-" + f.with_suffix("").name for f in rec_files]
 
         file_paths = [str(r) for r in rec_files]

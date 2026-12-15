@@ -106,7 +106,7 @@ def test_codec_fake_wu_saves_canonical_subset_without_hf_split_column(
     prep._prepare_from_meta(metadata)
 
     segments = pd.read_csv(tmp_path / "dev" / "segments.csv")
-    assert set(segments.speaker) == {"p226", "p229"}
+    assert set(segments.speaker) == {"vctk-p226", "vctk-p229"}
     assert set(segments.subset) == {"dev"}
     assert "split" not in segments.columns
 
@@ -115,7 +115,10 @@ def test_codec_fake_wu_saves_canonical_subset_without_hf_split_column(
     "codec,expected_type",
     [
         ("SpeechTokenizer", "SpeechTokenizer"),
-        ("academicodec_hifi_16k_320d", "AcademiCodec"),
+        ("academicodec_hifi_16k_320d", "HiFi-Codec"),
+        ("academicodec_hifi_16k_320d_large_uni", "HiFi-Codec"),
+        ("academicodec_hifi_24k_320d", "HiFi-Codec"),
+        ("academicodec_unrecognized", "unknown_codec"),
         ("audiodec_24k_320d", "AudioDec"),
         ("descript-audio-codec-16khz", "DAC"),
         ("encodec_24khz", "EnCodec"),
@@ -172,6 +175,16 @@ def test_codec_fake_wu_normalizes_fresh_source_label_and_is_idempotent() -> None
     assert second.neural_codec_type.tolist() == ["FunCodec"]
 
 
+def test_codec_fake_wu_does_not_invent_missing_source_labels() -> None:
+    metadata = pd.DataFrame({"codec": ["encodec_24khz"]})
+    first = CodecFakeWuDataPrep._normalize_metadata(metadata)
+    second = CodecFakeWuDataPrep._normalize_metadata(first)
+    assert pd.isna(first.original_spoof_det.iloc[0])
+    assert pd.isna(second.original_spoof_det.iloc[0])
+    assert pd.isna(second.original_label.iloc[0])
+    assert second.spoof_det.iloc[0] == "bonafide"
+
+
 @pytest.mark.parametrize("codec", ["unlisted-codec", None])
 def test_codec_fake_wu_uses_unknown_codec_for_unavailable_reconstruction(
     codec: str | None,
@@ -208,7 +221,7 @@ def test_codec_fake_wu_saves_normalized_columns_and_class_tables(
             "speaker": ["p225", "p225"],
             "storage_path": ["original.flac", "resynth.flac"],
             "duration": [1.0, 1.0],
-            "sample_freq": [16000, 16000],
+            "sample_freq": [16000, 24000],
             "codec": ["genuine", "encodec_24khz"],
             "spoof_det": ["bonafide", "spoof"],
             "spoof_access": [None, "LA"],
@@ -226,19 +239,30 @@ def test_codec_fake_wu_saves_normalized_columns_and_class_tables(
     segments = dataset.segments().df
 
     assert segments.spoof_det.tolist() == ["bonafide", "bonafide"]
+    assert segments.original_spoof_det.tolist() == ["bonafide", "spoof"]
     assert segments.neural_codec_resynth.tolist() == ["N", "Y"]
+    assert segments.neural_codec_used.tolist() == ["N", "Y"]
+    assert segments.vocoder_used.tolist() == ["N", "N"]
     assert pd.isna(segments.neural_codec_type.iloc[0])
     assert segments.neural_codec_type.iloc[1] == "EnCodec"
     assert segments.codec.tolist() == ["genuine", "encodec_24khz"]
+    assert segments.original_bandwidth.tolist() == [8000, 12000]
+    assert segments.language.tolist() == ["eng", "eng"]
+    assert segments.speaker.tolist() == ["vctk-p225", "vctk-p225"]
     classes = dict(dataset.classes())
     assert set(classes) == {
         "speaker",
         "language",
         "spoof_det",
+        "original_spoof_det",
         "codec",
         "neural_codec_resynth",
         "neural_codec_type",
+        "vocoder_used",
+        "neural_codec_used",
     }
     assert classes["spoof_det"].df.id.tolist() == ["bonafide", "spoof"]
+    assert classes["language"].df.id.tolist() == ["eng"]
+    assert classes["speaker"].df.id.tolist() == ["vctk-p225"]
     assert classes["neural_codec_resynth"].df.id.tolist() == ["N", "Y"]
     assert classes["neural_codec_type"].df.id.tolist() == ["EnCodec"]

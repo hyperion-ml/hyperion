@@ -17,6 +17,7 @@ from jsonargparse import ActionYesNo, ArgumentParser
 from ..utils import ClassInfo, HyperDataset, RecordingSet, SegmentSet
 from ..utils.misc import PathLike
 from .hf_dataset import HFDatasetDataPrep
+from .spoof_components import CODEC_VOCODER_USAGE, add_component_usage
 
 
 class CodecFakeWuDataPrep(HFDatasetDataPrep):
@@ -37,7 +38,7 @@ class CodecFakeWuDataPrep(HFDatasetDataPrep):
     _EVAL_SPEAKERS = {"p227", "p228"}
     _SUBSETS = {"all", "train", "dev", "eval"}
     _CODEC_FAMILIES = (
-        ("academicodec_", "AcademiCodec"),
+        ("academicodec_hifi_", "HiFi-Codec"),
         ("audiodec_", "AudioDec"),
         ("descript-audio-codec-", "DAC"),
         ("encodec_", "EnCodec"),
@@ -169,7 +170,7 @@ class CodecFakeWuDataPrep(HFDatasetDataPrep):
             "sample_freq": fs,
             "spoof_det": item["label"],
             "original_label": item["label"],
-            "language": "english",
+            "language": "eng",
             "spoof_access": None,
             "duration": duration,
         }
@@ -214,6 +215,7 @@ class CodecFakeWuDataPrep(HFDatasetDataPrep):
         resynth_flags = []
         codec_types = []
         source_labels = []
+        original_spoof_labels = []
 
         codec_values = normalized["codec"] if "codec" in normalized else repeat(None)
         source_values = (
@@ -236,7 +238,7 @@ class CodecFakeWuDataPrep(HFDatasetDataPrep):
             has_codec = not cls._is_null(codec) and bool(str(codec).strip())
             codec_name = str(codec).strip() if has_codec else None
             label = source_label
-            if cls._is_null(label):
+            if cls._is_null(label) and "original_spoof_det" not in normalized:
                 label = spoof_label
             if cls._is_null(label) or not str(label).strip():
                 label = None
@@ -248,6 +250,12 @@ class CodecFakeWuDataPrep(HFDatasetDataPrep):
                 cls._ORIGINAL_LABELS | cls._RECONSTRUCTION_LABELS | {None}
             ):
                 raise ValueError(f"Unsupported CodecFake source label {label!r}")
+
+            original_spoof_labels.append(
+                "bonafide"
+                if label_lower in cls._ORIGINAL_LABELS
+                else "spoof" if label_lower in cls._RECONSTRUCTION_LABELS else None
+            )
 
             codec_says_original = codec_name == "genuine"
             codec_says_reconstruction = has_codec and not codec_says_original
@@ -295,9 +303,6 @@ class CodecFakeWuDataPrep(HFDatasetDataPrep):
                     f"Contradictory CodecFake metadata: source label {label!r} "
                     "indicates reconstruction but codec is genuine"
                 )
-            if label is None:
-                label = "spoof" if is_resynth else "bonafide"
-
             codec_type = cls._codec_type(codec)
             if is_resynth and codec_type is None:
                 codec_type = "unknown_codec"
@@ -316,6 +321,7 @@ class CodecFakeWuDataPrep(HFDatasetDataPrep):
             codec_types.append(codec_type)
 
         normalized["original_label"] = source_labels
+        normalized["original_spoof_det"] = original_spoof_labels
         normalized["spoof_det"] = labels
         normalized["neural_codec_resynth"] = resynth_flags
         normalized["neural_codec_type"] = codec_types
@@ -340,6 +346,14 @@ class CodecFakeWuDataPrep(HFDatasetDataPrep):
         """
         df_meta = self._normalize_metadata(df_meta)
         df_meta = self._select_subset(df_meta)
+        df_meta["speaker"] = "vctk-" + df_meta["speaker"].astype("string")
+        df_meta["language"] = (
+            df_meta["language"]
+            .astype("string")
+            .str.strip()
+            .str.lower()
+            .replace({"english": "eng"})
+        )
         logging.info("making SegmentsSet")
         df_segs = df_meta.drop(
             columns=["storage_path", "sample_freq", "config", "split"],
@@ -348,6 +362,9 @@ class CodecFakeWuDataPrep(HFDatasetDataPrep):
         df_segs["subset"] = self.subset
         df_segs["dataset"] = self.dataset_name()
         df_segs["corpusid"] = self.dataset_name()
+        df_segs["original_bandwidth"] = (
+            pd.to_numeric(df_meta["sample_freq"], errors="raise") / 2
+        )
         segments = SegmentSet(df_segs)
 
         logging.info("making RecordingSet")
@@ -375,8 +392,21 @@ class CodecFakeWuDataPrep(HFDatasetDataPrep):
             "neural_codec_resynth": codec_resynth,
             "neural_codec_type": codec_types,
         }
+        if df_meta["original_spoof_det"].notna().any():
+            classes["original_spoof_det"] = self._class_info(
+                df_meta["original_spoof_det"]
+            )
 
         logging.info("making dataset")
+        classes.update(
+            add_component_usage(
+                segments,
+                vocoder_default=segments["neural_codec_type"]
+                .map(CODEC_VOCODER_USAGE)
+                .where(segments["neural_codec_resynth"].eq("Y")),
+                known_originals=segments["neural_codec_resynth"].eq("N"),
+            )
+        )
         dataset = HyperDataset(
             segments,
             classes=classes,

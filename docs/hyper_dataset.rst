@@ -849,6 +849,12 @@ Current behavior:
 
 * segments, classes, recordings, images, videos, features, VADs, and
   diarizations are merged when present
+* when some segment tables contain ``spoof_det``, tables without that column
+  are assumed to contain non-attack audio and receive ``spoof_det=bonafide``;
+  missing values in an existing column remain unknown
+* when some segment tables contain ``original_spoof_det``, tables without it
+  inherit their ``spoof_det`` values, including any default assigned above;
+  existing original labels and missing values are preserved
 * enrollments and trials are not merged by the current implementation
 
 Best Practices

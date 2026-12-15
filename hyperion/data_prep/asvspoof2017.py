@@ -15,6 +15,7 @@ from jsonargparse import ActionYesNo, ArgumentParser
 from ..utils import ClassInfo, HyperDataset, RecordingSet, SegmentSet
 from ..utils.misc import PathLike, urlretrieve_progress
 from .data_prep import DataPrep
+from .spoof_components import add_component_usage
 
 sentence_dict = {
     "S01": "My voice is my password",
@@ -206,11 +207,12 @@ class ASVSpoof2017DataPrep(DataPrep):
         df_meta.loc[:, "spoof_det"] = df_meta["spoof_det"].apply(
             lambda x: "bonafide" if x == "genuine" else x
         )
+        df_meta["spoof_method"] = df_meta["spoof_det"].map({"spoof": "replay"})
         df_meta.loc[:, "text"] = df_meta["reddots_sentence"].apply(
             lambda x: sentence_dict[x]
         )
-        df_meta["language"] = "english"
-        df_meta["vocoder"] = "human"
+        df_meta["language"] = "eng"
+        df_meta["vocoder"] = None
         df_meta.set_index(df_meta.file, drop=False, inplace=True)
         return df_meta
 
@@ -289,6 +291,9 @@ class ASVSpoof2017DataPrep(DataPrep):
 
         logging.info("making spoofing/bonafide info file")
         spoof_det = ClassInfo(pd.DataFrame({"id": ["bonafide", "spoof"]}))
+        spoof_method = ClassInfo(
+            pd.DataFrame({"id": segments["spoof_method"].dropna().unique()})
+        )
 
         logging.info("making reddots sentence file")
         sentence = np.unique(segments["reddots_sentence"])
@@ -326,23 +331,24 @@ class ASVSpoof2017DataPrep(DataPrep):
             )
         )
 
-        logging.info("making vocoder info file")
-        vocoder = ClassInfo(pd.DataFrame({"id": ["human"]}))
-
         # if self.task == "test":
         #     enrollments, trials = self.make_trials()
 
         logging.info("making dataset")
+        usage_classes = add_component_usage(
+            segments, vocoder_default="N", neural_codec_default="N"
+        )
         dataset = HyperDataset(
             segments,
             classes={
+                **usage_classes,
                 "speaker": speakers,
                 "spoof_det": spoof_det,
+                "spoof_method": spoof_method,
                 "reddots_sentence": sentence,
                 "environment": environment,
                 "playback_device": playback_dev,
                 "recording_device": recording_dev,
-                "vocoder": vocoder,
             },
             recordings=recs,
             # enrollments=enrollments,

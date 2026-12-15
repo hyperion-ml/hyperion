@@ -120,7 +120,7 @@ def test_librisevoc_all_metadata_trials_and_split_id_stability(
         "eval": 7,
     }
     assert set(segments.spoof_det) == {"bonafide"}
-    assert segments.dataset_spoof_det.value_counts().to_dict() == {
+    assert segments.original_spoof_det.value_counts().to_dict() == {
         "spoof": 24,
         "bonafide": 4,
     }
@@ -143,8 +143,11 @@ def test_librisevoc_all_metadata_trials_and_split_id_stability(
     assert segments.loc[original_id, "vocoder_resynth"] == "N"
     assert segments.loc[resynth_id, "vocoder_resynth"] == "Y"
     assert segments.loc[resynth_id, "vocoder"] == "DiffWave"
-    assert segments.loc[original_id, "dataset_spoof_det"] == "bonafide"
-    assert segments.loc[resynth_id, "dataset_spoof_det"] == "spoof"
+    assert segments.loc[resynth_id, "vocoder_used"] == "Y"
+    assert segments.loc[original_id, "vocoder_used"] == "N"
+    assert segments.neural_codec_used.eq("N").all()
+    assert segments.loc[original_id, "original_spoof_det"] == "bonafide"
+    assert segments.loc[resynth_id, "original_spoof_det"] == "spoof"
     assert segments.loc[original_id, "duration"] == pytest.approx(0.2, abs=1 / 22050)
     assert segments.loc[resynth_id, "duration"] == pytest.approx(0.25, abs=1 / 24000)
     assert segments.loc[original_id, "original_bandwidth"] == 11025

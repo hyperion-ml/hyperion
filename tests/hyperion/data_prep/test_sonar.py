@@ -21,6 +21,7 @@ def sonar_corpus(tmp_path: Path) -> Path:
     root = tmp_path / "SONAR"
     _write_wav(root / "AudioGen" / "0.wav")
     _write_wav(root / "FlashSpeech" / "0.wav", 22050)
+    _write_wav(root / "NaturalSpeech3" / "0.wav", 22050)
     _write_wav(root / "OpenAI" / "alloy_0.wav", 24000)
     _write_wav(root / "VALLE" / "vctk_p233_ours.wav", 24000)
     _write_wav(root / "VALLE" / "librispeech_1089-134686-0004_ours.wav", 24000)
@@ -62,12 +63,18 @@ def test_sonar_eval_metadata_trials_and_round_trip(
     dataset = _prepare(sonar_corpus, tmp_path / "prepared", target_sample_freq=8000)
     segments = dataset.segments().df
     recordings = dataset.recordings().df
-    assert len(segments) == len(recordings) == 9
+    assert len(segments) == len(recordings) == 10
     assert segments.index.is_unique
     assert segments.index.str.startswith("sonar-").all()
     assert "sonar-AudioGen-0" in segments.index
     assert "sonar-FlashSpeech-0" in segments.index
     assert segments.loc["sonar-AudioGen-0", "spoof_det"] == "spoof"
+    assert segments.loc["sonar-AudioGen-0", "neural_codec_used"] == "Y"
+    assert segments.loc["sonar-AudioGen-0", "vocoder_used"] == "N"
+    valle2 = segments.loc[segments.acoustic_system.eq("VALL-E 2")].iloc[0]
+    assert valle2.vocoder_used == "Y" and valle2.neural_codec_used == "Y"
+    cloud = segments.loc[segments.acoustic_system.eq("OpenAI-TTS-2024")].iloc[0]
+    assert pd.isna(cloud.vocoder_used) and pd.isna(cloud.neural_codec_used)
     assert "content_type" not in segments
     assert not (tmp_path / "prepared" / "content_type.csv").exists()
     assert segments.loc["sonar-AudioGen-0", "source_type"] == "synth_enviromental_sound"
@@ -90,8 +97,12 @@ def test_sonar_eval_metadata_trials_and_round_trip(
         "synth_enviromental_sound",
     }
     assert segments.loc["sonar-AudioGen-0", "spoof_method"] == "TTA"
+    assert segments.loc["sonar-AudioGen-0", "neural_codec_type"] == "EnCodec"
     assert pd.isna(segments.loc["sonar-AudioGen-0", "language"])
-    assert segments.loc["sonar-FlashSpeech-0", "spoof_method"] == "unknown"
+    assert pd.isna(segments.loc["sonar-FlashSpeech-0", "spoof_method"])
+    assert pd.isna(segments.loc["sonar-FlashSpeech-0", "vocoder"])
+    assert segments.loc["sonar-FlashSpeech-0", "neural_codec_type"] == "EnCodec"
+    assert segments.loc["sonar-NaturalSpeech3-0", "neural_codec_type"] == "FACodec"
     assert (
         segments.loc["sonar-real_samples-1089_134686_000002_000001", "spoof_det"]
         == "bonafide"
@@ -100,15 +111,30 @@ def test_sonar_eval_metadata_trials_and_round_trip(
         segments.loc["sonar-real_samples-1089_134686_000002_000001", "speaker"]
         == "libri-1089"
     )
-    assert segments.loc["sonar-xTTS-1963_0", "speaker"] == "libri-1963"
-    assert segments.loc["sonar-VALLE-vctk_p233_ours", "speaker"] == "vctk-233"
+    assert pd.isna(segments.loc["sonar-xTTS-1963_0", "speaker"])
+    assert segments.loc["sonar-xTTS-1963_0", "acoustic_system"] == "XTTS-v2"
+    assert segments.loc["sonar-OpenAI-alloy_0", "acoustic_system"] == "OpenAI-TTS-2024"
+    assert segments.loc["sonar-xTTS-1963_0", "tts_vc_target_speaker"] == "libri-1963"
+    assert pd.isna(segments.loc["sonar-VALLE-vctk_p233_ours", "speaker"])
     assert (
-        segments.loc["sonar-VALLE-librispeech_1089-134686-0004_ours", "speaker"]
+        segments.loc["sonar-VALLE-vctk_p233_ours", "tts_vc_target_speaker"]
+        == "vctk-p233"
+    )
+    assert segments.loc["sonar-VALLE-vctk_p233_ours", "neural_codec_type"] == "EnCodec"
+    assert segments.loc["sonar-VALLE-vctk_p233_ours", "neural_codec_resynth"] == "N"
+    assert (
+        segments.loc[
+            "sonar-VALLE-librispeech_1089-134686-0004_ours", "tts_vc_target_speaker"
+        ]
         == "libri-1089"
     )
     assert (
         segments.loc["sonar-VALLE-valle2_hard_samples_0_valle.0", "acoustic_system"]
         == "VALL-E 2"
+    )
+    assert (
+        segments.loc["sonar-VALLE-valle2_hard_samples_0_valle.0", "neural_codec_type"]
+        == "EnCodec"
     )
     assert pd.isna(segments.loc["sonar-VALLE-mystery_10", "speaker"])
     assert set(segments.neural_codec_resynth) == {"N"}
@@ -128,6 +154,7 @@ def test_sonar_eval_metadata_trials_and_round_trip(
         "trials_spoof_det_eval",
         "trials_spoof_det_eval_AudioGen",
         "trials_spoof_det_eval_FlashSpeech",
+        "trials_spoof_det_eval_NaturalSpeech3",
         "trials_spoof_det_eval_OpenAI",
         "trials_spoof_det_eval_VALLE",
         "trials_spoof_det_eval_xTTS",

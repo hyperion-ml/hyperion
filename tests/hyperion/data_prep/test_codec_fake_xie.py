@@ -1,9 +1,14 @@
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
+import pytest
+import soundfile as sf
 from jsonargparse import ArgumentParser
 
 from hyperion.bin.prepare_data import DataPrep
 from hyperion.data_prep import CodecFakeXieDataPrep
+from hyperion.utils import HyperDataset, RecordingSet
 
 
 def _prep(tmp_path: Path, **kwargs) -> CodecFakeXieDataPrep:
@@ -83,7 +88,23 @@ def test_reconstruction_and_tts_have_distinct_task_labels(tmp_path: Path) -> Non
     assert reconstruction["spoof_det"] == "bonafide"
     assert reconstruction["neural_codec_resynth"] == "Y"
     assert reconstruction["neural_codec_type"] == "SoundStream"
-    assert reconstruction["speaker"] == "vctk-276"
+    assert reconstruction["speaker"] == "vctk-p276"
+
+    hifi = prep._row_metadata(
+        "C6",
+        {
+            "filename": "F06_p276_290.wav",
+            "original_label": "fake",
+            "system_code": "6",
+            "protocol": "C6",
+        },
+        tmp_path / "F06_p276_290.wav",
+        "eval",
+        "hifi-id",
+    )
+    assert hifi["neural_codec_type"] == "HiFi-Codec"
+    assert hifi["source_system_code"] == "6"
+    assert hifi["spoof_det"] == "bonafide"
 
     tts = prep._row_metadata(
         "A1",
@@ -150,15 +171,15 @@ def test_original_codec_type_is_null_and_train_reconstruction_is_bonafide(
         "reconstruction-id",
     )
     assert original["neural_codec_type"] is None
+    assert original["original_spoof_det"] == "bonafide"
     assert original["neural_codec_resynth"] == "N"
     assert reconstructed["spoof_det"] == "bonafide"
+    assert reconstructed["original_spoof_det"] == "spoof"
     assert reconstructed["neural_codec_resynth"] == "Y"
     assert reconstructed["language"] == "cmn"
 
 
 def test_speech_detection_and_resynthesis_keys_use_separate_labels() -> None:
-    import pandas as pd
-
     frame = pd.DataFrame(
         {
             "id": ["original", "reconstruction", "tts"],
@@ -170,3 +191,64 @@ def test_speech_detection_and_resynthesis_keys_use_separate_labels() -> None:
     resynth_key = CodecFakeXieDataPrep._make_key(frame.iloc[:2], "resynth")
     assert spoof_key.tar.tolist() == [[True, True, False]]
     assert resynth_key.tar.tolist() == [[True, False]]
+
+
+@pytest.mark.parametrize(
+    "subset", ["train", "dev", "eval", "eval_resynth", "eval_tts", "all", "a3"]
+)
+def test_component_usage_survives_preparation_and_reload(
+    tmp_path: Path, monkeypatch, subset: str
+) -> None:
+    root = tmp_path / "corpus"
+    (root / "label").mkdir(parents=True)
+    protocols = ["train", "dev", "A1", "A2", "A3"] + [f"C{i}" for i in range(1, 8)]
+    for protocol in protocols:
+        if protocol.startswith("A"):
+            code = f"L{protocol[1:]}"
+            filename = f"{code}_p276_290.wav"
+            original_code = code
+        else:
+            code = protocol[1:] if protocol.startswith("C") else "4"
+            filename = f"F0{code}_p276_290.wav"
+            original_code = "0"
+        (root / "label" / f"{protocol}.txt").write_text(
+            f"p276_290.wav real {original_code}\n{filename} fake {code}\n"
+        )
+        audio_dir = root / ("A3_fake" if protocol == "A3" else protocol)
+        audio_dir.mkdir()
+        for name in ("p276_290.wav", filename):
+            sf.write(audio_dir / name, np.zeros(160, dtype=np.float32), 16000)
+
+    def inspect_audio(recordings, num_threads):
+        # Read actual fixture audio without the multiprocessing progress manager.
+        infos = [sf.info(path) for path in recordings["storage_path"]]
+        recordings["sample_freq"] = [info.samplerate for info in infos]
+        recordings["duration"] = [info.duration for info in infos]
+
+    monkeypatch.setattr(RecordingSet, "get_durations", inspect_audio)
+    output = tmp_path / "prepared"
+    CodecFakeXieDataPrep(root, output, subset=subset, num_threads=1).prepare()
+    dataset = HyperDataset.load(output, lazy=False)
+    segments = dataset.segments().df
+    originals = segments.original_spoof_det.eq("bonafide")
+    reconstructed = segments.neural_codec_resynth.eq("Y")
+    generated = segments.spoof_det.eq("spoof")
+    assert originals.any()
+    assert (
+        segments.loc[originals, ["vocoder_used", "neural_codec_used"]]
+        .eq("N")
+        .all()
+        .all()
+    )
+    assert segments.loc[~originals, "neural_codec_used"].eq("Y").all()
+    # EnCodec/SoundStream reconstructions and canonical VALL-E/AudioGen have
+    # direct waveform decoders; an unidentified decoder stays unknown.
+    direct = segments.neural_codec_type.isin(["EnCodec", "SoundStream"])
+    direct &= ~segments.acoustic_system.eq("VALL-E X").fillna(False)
+    assert segments.loc[direct, "vocoder_used"].eq("N").all()
+    unknown_decoder = reconstructed & segments.neural_codec_type.isin(
+        ["SpeechTokenizer", "FunCodec", "AudioDec", "HiFi-Codec"]
+    )
+    assert segments.loc[unknown_decoder, "vocoder_used"].isna().all()
+    assert not (reconstructed & generated).any()
+    assert not segments.empty

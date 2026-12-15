@@ -20,6 +20,7 @@ from ._mailabs_utils import (
     split_mailabs_source,
 )
 from .data_prep import DataPrep
+from .spoof_components import add_component_usage
 
 
 class MAILabsDataPrep(DataPrep):
@@ -502,6 +503,9 @@ class MAILabsDataPrep(DataPrep):
             class_info = self._class_info(segments[column].tolist())
             if class_info is not None:
                 classes[column] = class_info
+        classes.update(
+            add_component_usage(segments, vocoder_default="N", neural_codec_default="N")
+        )
         dataset = HyperDataset(
             segments,
             classes=classes,

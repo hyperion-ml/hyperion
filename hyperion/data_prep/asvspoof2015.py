@@ -14,7 +14,9 @@ from jsonargparse import ActionYesNo, ArgumentParser
 
 from ..utils import ClassInfo, HyperDataset, RecordingSet, SegmentSet
 from ..utils.misc import PathLike, urlretrieve_progress
+from .asvspoof_acoustic import ACOUSTIC_SYSTEMS
 from .data_prep import DataPrep
+from .spoof_components import add_component_usage
 
 spoof_system_dict = {
     "bonafide": "non spoof",
@@ -28,6 +30,12 @@ spoof_system_dict = {
     "S8": "a tensor-based approach to VC [27] for which a Japanese dataset was used to construct the speaker space",
     "S9": "a VC algorithm which uses kernel-based partial least square (KPLS) to implement a non-linear transformation function [28] (without dynamic information, for simplification)",
     "S10": "an SS algorithm implemented with the open-source MARY Text-To-Speech system (MaryTTS)",
+}
+
+# ASVspoof 2015 challenge paper, Table 2: speech synthesis (SS) is TTS.
+spoof_method_dict = {
+    **{system: "VC" for system in ("S1", "S2", "S5", "S6", "S7", "S8", "S9")},
+    **{system: "TTS" for system in ("S3", "S4", "S10")},
 }
 
 
@@ -120,17 +128,23 @@ class ASVSpoof2015DataPrep(DataPrep):
 
         def get_voco(x):
             if x == "bonafide":
-                return "human"
+                return None
             elif x == "S5":
                 return "MLSA"
             elif x == "S10":
-                return "waveform-concatenation"
+                return None
             else:
-                return "straight"
+                return "STRAIGHT"
 
         df_meta.loc[:, "vocoder"] = df_meta["spoof_system"].apply(get_voco)
+        df_meta["spoof_method"] = df_meta["spoof_system"].map(spoof_method_dict)
+        spoof = df_meta["spoof_det"] == "spoof"
+        df_meta.loc[spoof, "spoof_system"] = (
+            "asvspoof2015-" + df_meta.loc[spoof, "spoof_system"]
+        )
+        df_meta["acoustic_system"] = df_meta["spoof_system"].map(ACOUSTIC_SYSTEMS)
         # df_meta = df_meta[["id", "speaker", "spoof_det", "spoof_system"]]
-        df_meta["language"] = "english"
+        df_meta["language"] = "eng"
         df_meta.set_index(df_meta.file, drop=False, inplace=True)
         return df_meta
 
@@ -192,7 +206,6 @@ class ASVSpoof2015DataPrep(DataPrep):
         segments["original_bandwidth"] = 8000
         segments["dataset"] = self.dataset_name()
         segments["corpusid"] = self.dataset_name()
-
         segments = SegmentSet(segments)
         segments.sort()
 
@@ -214,23 +227,44 @@ class ASVSpoof2015DataPrep(DataPrep):
             pd.DataFrame(
                 {
                     "id": spoof_system,
-                    "description": [spoof_system_dict[i] for i in spoof_system],
+                    "description": [
+                        spoof_system_dict[i.removeprefix("asvspoof2015-")]
+                        for i in spoof_system
+                    ],
                 }
             )
         )
 
-        logging.info("making vocoder info file")
-        vocoder = ClassInfo(pd.DataFrame({"id": segments["vocoder"].unique()}))
+        vocoder_labels = segments["vocoder"].dropna().unique()
+        acoustic_system = ClassInfo(
+            pd.DataFrame({"id": segments["acoustic_system"].dropna().unique()})
+        )
+        spoof_method = ClassInfo(
+            pd.DataFrame({"id": segments["spoof_method"].dropna().unique()})
+        )
+
+        classes = {
+            "asvspoof_speaker": speakers,
+            "spoof_det": spoof_det,
+            "spoof_system": spoof_system,
+            "spoof_method": spoof_method,
+            "acoustic_system": acoustic_system,
+        }
+        if len(vocoder_labels):
+            classes["vocoder"] = ClassInfo(pd.DataFrame({"id": vocoder_labels}))
 
         logging.info("making dataset")
+        classes.update(
+            add_component_usage(
+                segments,
+                vocoder_default=segments["spoof_system"].map({"asvspoof2015-S10": "N"}),
+                neural_codec_default="N",
+                known_originals=segments["spoof_det"].eq("bonafide"),
+            )
+        )
         dataset = HyperDataset(
             segments,
-            classes={
-                "asvspoof_speaker": speakers,
-                "spoof_det": spoof_det,
-                "spoof_system": spoof_system,
-                "vocoder": vocoder,
-            },
+            classes=classes,
             recordings=recs,
             # enrollments=enrollments,
             # trials=trials,
