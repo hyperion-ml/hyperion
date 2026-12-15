@@ -10,7 +10,7 @@ stage=1
 stop_stage=1
 mailabs_corpus_dir=${mailabs_root:-}
 mlaad_corpus_dir=${mlaad_root:-}
-data_dir=data
+data_dir=data/mailabs
 log_dir=exp/mailabs/log
 num_threads=10
 mem=16G
@@ -22,7 +22,7 @@ Options:
   --stage N --stop-stage N    Stage range (default: 1..1)
   --mailabs-corpus-dir DIR    M-AILABS root (default: ${mailabs_root:-unset})
   --mlaad-corpus-dir DIR      MLAAD root (default: ${mlaad_root:-unset})
-  --data-dir DIR              Output root (default: data; outputs: mailabs, mlaad)
+  --data-dir DIR              Output root (default: data/mailabs; outputs: mailabs, mlaad)
   --log-dir DIR               Log root (default: exp/mailabs/log)
   --num-threads N             CPUs/preparation threads (default: 10)
   --mem SIZE                  Memory per preparation job (default: 16G)

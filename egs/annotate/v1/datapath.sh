@@ -31,6 +31,7 @@ export in_the_wild_root=/export/fs05/corpora7/in_the_wild
 export librisevoc_root=/export/fs05/corpora7/LibriSeVoc
 export add2022_root=/export/fs05/corpora7/ADD_2022
 export add2023_root=/export/fs05/corpora7/ADD_2023
+export vpc_root=/export/fs07/corpora9/voice-privacy-attacker-challenge-2024
 export sre16_root=/export/corpora5/LDC/LDC2019S20
 export sre18_dev_root=/export/corpora5/LDC/LDC2018E46
 export sre18_eval_root=/export/corpora3/LDC/LDC2018E51
