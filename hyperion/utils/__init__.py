@@ -14,6 +14,7 @@ from .info_table import InfoTable
 from .kaldi_matrix import KaldiCompressedMatrix, KaldiMatrix
 from .misc import PathLike
 from .parallel_file_finder import ParallelFileFinder
+from .probe_key import ProbeKey
 from .recording_set import RecordingSet
 from .rttm import RTTM
 from .scp_list import SCPList

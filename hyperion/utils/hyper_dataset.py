@@ -21,6 +21,7 @@ from .feature_set import FeatureSet
 from .image_set import ImageSet
 from .info_table import InfoTable
 from .misc import PathLike
+from .probe_key import ProbeKey
 from .recording_set import RecordingSet
 from .segment_set import SegmentSet
 from .sparse_trial_key import SparseTrialKey
@@ -39,6 +40,7 @@ ManifestObj = Union[
     VADSet,
     DiarizationSet,
     EnrollmentMap,
+    ProbeKey,
     TrialKey,
     TrialNdx,
     SparseTrialKey,
@@ -64,6 +66,7 @@ class HyperDataset:
       diarizations: Mapping from diarization name to DiarizationSet object or path.
       enrollments: Mapping from enrollment name to EnrollmentMap object or path.
       trials: Mapping from trial name to TrialKey/TrialNdx/SparseTrialKey object or path.
+      probes: Mapping from probe name to ProbeKey object or path.
       sparse_trials: If True, load trials using SparseTrialKey to save memory.
       table_sep: Default column separator when reading/writing tables.
       trials_sep: Separator for trial manifests; falls back to ``table_sep`` when None.
@@ -116,6 +119,7 @@ class HyperDataset:
         sparse_trials: bool = False,
         table_sep: Optional[str] = None,
         trials_sep: Optional[str] = None,
+        probes: Optional[Dict[str, Union[ProbeKey, PathLike]]] = None,
     ) -> None:
         """Initialize the dataset wrapper and optionally register auxiliary tables.
 
@@ -133,6 +137,7 @@ class HyperDataset:
             sparse_trials: If True, load trial files using SparseTrialKey for memory efficiency.
             table_sep: Column separator used when reading or writing tabular manifests.
             trials_sep: Optional separator for trial manifests; defaults to ``table_sep`` when None.
+            probes: Optional mapping from probe name to ProbeKey object or path.
         """
         if isinstance(segments, SegmentSet):
             self._segments = segments
@@ -185,6 +190,7 @@ class HyperDataset:
             trials,
             (TrialKey, TrialNdx, SparseTrialKey),
         )
+        self._probes, self._probes_paths = self._parse_dict_args(probes, ProbeKey)
 
         self.sparse_trials = sparse_trials
         self.table_sep = table_sep
@@ -248,6 +254,7 @@ class HyperDataset:
             self._diarizations_paths,
             self._enrollments_paths,
             self._trials_paths,
+            self._probes_paths,
         ]:
             if path_dict is None:
                 continue
@@ -548,6 +555,25 @@ class HyperDataset:
 
         return self._enrollments[key]
 
+    def probes_value(self, key: str, keep_loaded: bool = True) -> ProbeKey:
+        """Return a named probe key, loading it from disk when needed.
+
+        Args:
+            key: Registered probe key name.
+            keep_loaded: Whether to cache a newly loaded key.
+
+        Returns:
+            The probe key identified by ``key``.
+        """
+        if self._probes is None or key not in self._probes:
+            raise KeyError(key)
+        probes = self._probes[key]
+        if probes is None:
+            probes = ProbeKey.load(self._probes_paths[key], sep=self.table_sep)
+            if keep_loaded:
+                self._probes[key] = probes
+        return probes
+
     def trials_value(self, key: str, keep_loaded: bool = True) -> TrialObj:
         """Access a trials object by name, loading lazily from disk.
 
@@ -680,6 +706,22 @@ class HyperDataset:
             for key in self._enrollments.keys():
                 yield key, self.enrollments_value(key, keep_loaded)
 
+    def probes_keys(self) -> Iterable[str]:
+        """Return the names of the registered probe keys."""
+        return self._probes.keys() if self._probes is not None else ()
+
+    def probes(self, keep_loaded: bool = True) -> Iterator[Tuple[str, ProbeKey]]:
+        """Iterate over the registered probe keys.
+
+        Args:
+            keep_loaded: Whether to cache newly loaded keys.
+
+        Returns:
+            An iterator over pairs of probe name and probe key.
+        """
+        for key in self.probes_keys():
+            yield key, self.probes_value(key, keep_loaded)
+
     def trials(self, keep_loaded: bool = True) -> Iterator[Tuple[str, TrialObj]]:
         """Iterate over all trials, loading lazily if necessary.
 
@@ -784,12 +826,9 @@ class HyperDataset:
         """
         table_sep = self.table_sep if table_sep is None else table_sep
         trials_sep = self.trials_sep if trials_sep is None else trials_sep
-        if update_paths:
-            self.table_sep = table_sep
-            self.trials_sep = trials_sep
-
         table_ext = ".tsv" if table_sep == "\t" else ".csv"
         trials_ext = ".tsv" if trials_sep == "\t" else ".csv"
+        self._check_probe_file_names(table_ext, trials_ext)
 
         dataset_dir, dataset_file = HyperDataset.resolve_dataset_path(dataset_path)
         dataset = {}
@@ -958,9 +997,16 @@ class HyperDataset:
             if file_names:
                 dataset["trials"] = file_names
 
+        probe_files = self._save_probes(dataset_dir, table_ext, table_sep, update_paths)
+        if probe_files:
+            dataset["probes"] = probe_files
+
         with open(dataset_file, "w") as f:
             yaml.dump(dataset, f)
 
+        if update_paths:
+            self.table_sep = table_sep
+            self.trials_sep = trials_sep
         self._delete_files(dataset_dir)
 
     def save_all(
@@ -983,12 +1029,9 @@ class HyperDataset:
         """
         table_sep = self.table_sep if table_sep is None else table_sep
         trials_sep = self.trials_sep if trials_sep is None else trials_sep
-        if update_paths:
-            self.table_sep = table_sep
-            self.trials_sep = trials_sep
-
         table_ext = ".tsv" if table_sep == "\t" else ".csv"
         trials_ext = ".tsv" if trials_sep == "\t" else ".csv"
+        self._check_probe_file_names(table_ext, trials_ext)
 
         dataset_dir, dataset_file = HyperDataset.resolve_dataset_path(dataset_path)
         dataset = {}
@@ -1095,10 +1138,72 @@ class HyperDataset:
         if file_names:
             dataset["trials"] = file_names
 
+        probe_files = self._save_probes(
+            dataset_dir, table_ext, table_sep, update_paths, force=True
+        )
+        if probe_files:
+            dataset["probes"] = probe_files
+
         with open(dataset_file, "w") as f:
             yaml.dump(dataset, f)
 
+        if update_paths:
+            self.table_sep = table_sep
+            self.trials_sep = trials_sep
         self._delete_files(dataset_dir)
+
+    def _check_probe_file_names(self, table_ext: str, trials_ext: str) -> None:
+        """Prevent probe keys from overwriting other manifests during save."""
+        if not self._probes:
+            return
+        names = {"segments"}
+        for name, present in (
+            ("recordings", self.has_recordings),
+            ("images", self.has_images),
+            ("videos", self.has_videos),
+        ):
+            if present:
+                names.add(name)
+        for tables in (
+            self._classes,
+            self._features,
+            self._vads,
+            self._diarizations,
+            self._enrollments,
+        ):
+            names.update(tables or ())
+        if table_ext == trials_ext:
+            names.update(self._trials or ())
+        conflicts = sorted(names.intersection(self._probes))
+        if conflicts:
+            raise ValueError(
+                f"Probe manifest names conflict with other tables: {conflicts}"
+            )
+
+    def _save_probes(
+        self,
+        dataset_dir: Path,
+        table_ext: str,
+        table_sep: Optional[str],
+        update_paths: bool,
+        force: bool = False,
+    ) -> Dict[str, str]:
+        """Write changed or requested probe manifests and return their file names."""
+        file_names = {}
+        for key in self.probes_keys():
+            file_name = key + table_ext
+            file_path = dataset_dir / file_name
+            if (
+                force
+                or self._probes[key] is not None
+                or file_path != self._probes_paths[key]
+                or not file_path.exists()
+            ):
+                self.probes_value(key, keep_loaded=False).save(file_path, sep=table_sep)
+                if update_paths:
+                    self._probes_paths[key] = file_path
+            file_names[key] = file_name
+        return file_names
 
     def update_from_disk(self) -> None:
         """Eagerly load every registered manifest into memory."""
@@ -1130,6 +1235,9 @@ class HyperDataset:
         for k, v in self.trials():
             pass
 
+        for k, v in self.probes():
+            pass
+
     @classmethod
     def load(
         cls, dataset_path: PathLike, lazy: bool = True, sparse_trials: bool = False
@@ -1159,6 +1267,7 @@ class HyperDataset:
         diarizations = None
         enrollments = None
         trials = None
+        probes = None
         if "classes" in dataset:
             classes = {}
             for k, v in dataset["classes"].items():
@@ -1203,6 +1312,12 @@ class HyperDataset:
             for k, v in dataset["trials"].items():
                 trials[k] = HyperDataset.resolve_file_path(dataset_dir, v)
 
+        if "probes" in dataset:
+            probes = {
+                k: HyperDataset.resolve_file_path(dataset_dir, v)
+                for k, v in dataset["probes"].items()
+            }
+
         dataset = cls(
             segments,
             classes,
@@ -1215,6 +1330,7 @@ class HyperDataset:
             enrollments,
             trials,
             sparse_trials=sparse_trials,
+            probes=probes,
         )
         if not lazy:
             dataset.update_from_disk()
@@ -1445,6 +1561,26 @@ class HyperDataset:
             self._enrollments_paths[enrollments_name] = None
         else:
             raise ValueError()
+
+    def add_probes(self, probes_name: str, probes: Union[PathLike, ProbeKey]) -> None:
+        """Register a probe key or its manifest path.
+
+        Args:
+            probes_name: Identifier for the probe key.
+            probes: ProbeKey object or path to its CSV or TSV file.
+        """
+        if not isinstance(probes, (str, Path, ProbeKey)):
+            raise TypeError("probes must be a ProbeKey object or path")
+        if self._probes is None:
+            self._probes = {}
+            self._probes_paths = {}
+
+        if isinstance(probes, ProbeKey):
+            self._probes[probes_name] = probes
+            self._probes_paths[probes_name] = None
+        else:
+            self._probes[probes_name] = None
+            self._probes_paths[probes_name] = Path(probes)
 
     def add_trials(
         self,
@@ -1677,6 +1813,28 @@ class HyperDataset:
             self._enrollments = None
             self._enrollments_paths = None
 
+    def remove_probes(self, probes_name: Optional[str] = None) -> None:
+        """Remove one probe key or clear the collection.
+
+        Args:
+            probes_name: Identifier of the key to remove, or None for all keys.
+        """
+        if probes_name is None:
+            for key in list(self.probes_keys()):
+                self.remove_probes(key)
+            return
+
+        if self._probes is None or probes_name not in self._probes:
+            logging.warning("Probes %s not found in dataset", probes_name)
+            return
+        path = self._probes_paths.pop(probes_name)
+        if path is not None:
+            self._files_to_delete.append(path)
+        del self._probes[probes_name]
+        if not self._probes:
+            self._probes = None
+            self._probes_paths = None
+
     def remove_trials(
         self,
         trials_name: Optional[str] = None,
@@ -1841,6 +1999,17 @@ class HyperDataset:
 
         for k in remove_keys:
             self.remove_trials(k)
+
+        remove_keys = []
+        for k, table in self.probes():
+            table = table.filter(lambda df: df["id"].isin(ids))
+            if len(table) > 0:
+                self._probes[k] = table
+            else:
+                remove_keys.append(k)
+
+        for k in remove_keys:
+            self.remove_probes(k)
 
     def _split_into_trials_and_cohort(
         self,
@@ -2811,8 +2980,7 @@ class HyperDataset:
             diarizations = DiarizationSet.cat(diarizations)
             dataset.add_diarizations(diarizations_name=key, diarizations=diarizations)
 
-        # TODO: merge enrollments and trials
-        # Usually you don't need that
+        # Evaluation protocols are specific to their original datasets.
         return dataset
 
     def add_classes_from_segments(
@@ -3498,6 +3666,7 @@ class HyperDataset:
             trial_keys = list(dataset._trials_paths.keys())
         for key in trial_keys:
             dataset.remove_trials(key)
+        dataset.remove_probes()
 
         # Remove class tables if their corresponding segment columns disappeared.
         removed_class_cols = set(drop_seg_cols)
@@ -3564,6 +3733,7 @@ class HyperDataset:
         if seg_suffix is not None or subsegments_per_segment > 1:
             new_dataset.remove_enrollments()
             new_dataset.remove_trials()
+            new_dataset.remove_probes()
 
         return new_dataset
 

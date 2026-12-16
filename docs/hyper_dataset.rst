@@ -44,7 +44,7 @@ orchestration layer above them.
 
 * one required anchor table: ``segments``
 * optional registration of recordings, images, videos, features, VADs,
-  diarizations, classes, enrollments, and trials
+  diarizations, classes, enrollments, trials, and probes
 * lazy loading from file paths or from a dataset YAML manifest
 * consistency cleanup across related tables with :meth:`HyperDataset.clean`
 * higher-level operations such as train/validation splitting, fold creation,
@@ -116,18 +116,35 @@ The segment table stores the class id used by each row. The corresponding
 ``ClassInfo`` table stores the class inventory and optional metadata such as
 ``class_idx`` or ``weights``.
 
-Enrollments and trials
-~~~~~~~~~~~~~~~~~~~~~~
+Enrollments, trials, and probes
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Evaluation metadata is attached separately:
 
 * :class:`EnrollmentMap` maps enrollment model ids to segment ids
 * :class:`TrialNdx` defines which ``(model, segment)`` trials exist
 * :class:`TrialKey` adds the trial ground truth
+* :class:`ProbeKey` maps each open-set identification probe segment to its
+  correct gallery model, with a blank model ID for an unknown probe
 
 See :doc:`trials` for the full semantics of those classes. The important point
 here is that ``HyperDataset`` can store them together with the manifests that
 define the actual segments being evaluated.
+
+Add and retrieve a probe manifest through the dataset's ``probes`` collection.
+Give the gallery and probe manifests distinct names so their saved CSV paths
+are distinct.
+
+.. code-block:: python
+
+   dataset.add_enrollments("gallery_ossi_small_perspk1", gallery)
+   dataset.add_probes("probes_ossi_small_perspk1", probes)
+   key = dataset.probes_value("probes_ossi_small_perspk1")
+
+The ``probes`` mapping in ``dataset.yaml`` supports lazy loading, like
+``enrollments``. ``clean()`` removes probe rows for missing segments and
+preserves the model IDs of retained rows. Protocol code pairs each key with
+its gallery and checks that every known probe's model ID is enrolled.
 
 Minimal End-To-End Example
 --------------------------
@@ -604,7 +621,7 @@ Examples of what ``clean()`` does:
 * removes recordings/images/videos no longer referenced by segments
 * removes feature/VAD/diarization rows whose segment ids disappeared
 * trims ``ClassInfo`` tables to the classes still present in segments
-* trims enrollments and trials to the surviving segment and model ids
+* trims enrollments, trials, and probes to the surviving segment ids
 
 Typical pattern:
 
@@ -808,7 +825,7 @@ segment rows by sampling shorter windows from existing ones.
 
 Important side effect: because the segment ids no longer correspond to the
 original feature/VAD/diarization manifests, those tables are removed from the
-new dataset. If ids change, enrollments and trials are removed as well.
+new dataset. If ids change, enrollments, trials, and probes are removed as well.
 
 Concatenating segments
 ~~~~~~~~~~~~~~~~~~~~~~
@@ -832,7 +849,7 @@ This operation has stricter requirements:
 * if the segments table contains ``start``, all starts must be ``0``
 
 Because concatenation creates new segment ids and new synthetic recordings, the
-operation removes features, VADs, diarizations, enrollments, and trials from
+operation removes features, VADs, diarizations, enrollments, trials, and probes from
 the transformed dataset.
 
 Merging datasets
@@ -855,7 +872,7 @@ Current behavior:
 * when some segment tables contain ``original_spoof_det``, tables without it
   inherit their ``spoof_det`` values, including any default assigned above;
   existing original labels and missing values are preserved
-* enrollments and trials are not merged by the current implementation
+* evaluation protocols such as enrollments, trials, and probes stay with their source datasets
 
 Best Practices
 --------------

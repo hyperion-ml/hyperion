@@ -41,6 +41,99 @@ The output should be inspected as CSV manifests before training: recording and
 segment ids, storage paths, speaker labels, durations, and sample rates must
 align. See :doc:`how-to/prepare-data-and-vad` for the operational workflow.
 
+VoxBlink1
+---------
+
+``voxblink1`` reads ``resource/data/utt_clean.txt`` by default and
+``resource/data/utt_full.txt`` with ``--subset full``. The clean list is
+contained in the full list and is the VoxBlink training data used in the
+`VoxBlink paper <https://arxiv.org/abs/2308.07056>`_. Each run writes one
+training bundle. Listed clips are matched to
+``audio/<speaker>/<video>/<utterance>.wav``. Missing clips are counted and
+skipped, and preparation fails if there are no usable clips. Duration and
+sample rate come from the stored WAV headers.
+
+.. code-block:: bash
+
+   hyperion-prepare-data voxblink1 --corpus-dir /data/voxblink-1 \
+     --output-dir data/voxblink1_clean
+   hyperion-prepare-data voxblink1 --corpus-dir /data/voxblink-1 \
+     --subset full --cat-videos --output-dir data/voxblink1_full_cat
+
+The default layout references individual WAVs. ``--cat-videos`` uses FFmpeg
+to concatenate the selected utterances for each speaker and video in
+utterance-number order. The saved recordings reference FFmpeg lists in the
+output directory. Use separate output directories for different selections or
+layouts. Speaker, segment, and recording IDs use the ``voxblink1-`` prefix.
+Segment and recording IDs include the speaker and YouTube video ID in both
+layouts, with an utterance suffix for individual WAVs. The ``video_id`` column
+keeps the original YouTube ID.
+
+The optional ``resource/meta`` maps supply audiovisual classifier gender,
+Whisper-derived speaker language, and reported country. The ``language_est``
+column uses lowercase ISO 639-3 codes and gives the same speaker-level
+estimate to each segment for that speaker. ``speaker_country`` in the
+speaker table uses lowercase ISO 3166-1 alpha-3 codes. Missing, unmappable,
+and conflicting annotations are left empty. The reported location does
+not establish a spoken dialect.
+
+VoxBlink1 OSSI evaluation protocols
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+When ``resource/data/ossi`` is present, the default clean utterance layout also
+exports the nine VB-Eval conditions. The input layout is the OSSI directory
+distributed with VoxBlink2, containing ``Small_120``, ``Medium_1.2k``, and
+``Large_12k``, each with a ``gallery`` and ``probe`` file under
+``perspk1``, ``perspk3``, and ``perspk5``.
+
+The output uses names such as ``gallery_ossi_small_perspk1.csv`` and
+``probes_ossi_small_perspk1.csv``. The gallery is registered as an
+``EnrollmentMap`` under ``enrollments``, and the probes are registered as
+``ProbeKey`` under ``probes``. Both tables refer to the prepared
+``voxblink1-`` segment IDs. Each enrolled model ID combines the source
+directory, enrollment condition, and original integer label, for example
+``Large_12k-perspk1-0``. The release labels unknown probes with the number
+of gallery models, which is ``60``, ``600``, or ``6000`` for the small,
+medium, and large conditions. Their exported ``modelid`` is empty.
+
+If a protocol is incomplete or references unavailable audio, preparation
+fails instead of exporting a partial protocol. Full-list and concatenated
+runs do not export OSSI manifests. To use this benchmark with a model
+trained on VoxBlink1, hold out both gallery and probe speakers from training.
+
+VoxBlink2
+---------
+
+``voxblink2`` prepares one training bundle from WAVs under
+``audio/<speaker>/<video>/<utterance>.wav``. The speaker/video inventory comes
+from ``resource/data/spk2videos``. Missing or empty listed video directories
+are reported and skipped. Unreadable WAVs raise an error. Duration and native
+sample rate come from WAV headers.
+
+.. code-block:: bash
+
+   hyperion-prepare-data voxblink2 --corpus-dir /data/voxblink-2 \
+     --output-dir data/voxblink2
+   hyperion-prepare-data voxblink2 --corpus-dir /data/voxblink-2 \
+     --cat-videos --output-dir data/voxblink2_cat
+
+The default layout references each WAV directly. With ``--cat-videos``,
+FFmpeg joins a video's clips in numeric utterance order. Videos with a
+single clip reference that WAV directly. Clips in a concatenated recording
+must share their native WAV format. Speaker, segment, and recording IDs use
+the ``voxblink2-`` prefix. Segment and recording IDs contain the speaker
+and video IDs, followed by the utterance ID in the default layout.
+``video_id`` retains the original YouTube ID.
+
+If ``resource/asr_res`` is available, the preparer uses the Whisper
+language predictions for usable local cuts. Each clip with a valid
+ISO 639-3 prediction contributes one vote to its speaker and video. A language
+with more than half the valid votes becomes ``language_est`` for every cut
+from that video and for its concatenated recording. Without a strict
+majority, the field is blank. Automatic transcripts are omitted from
+``segments.csv``. Gender and dialect are also omitted. The preparer uses the
+already cropped audio and requires neither source timestamps nor video tags.
+
 Common Voice dialect mappings
 ------------------------------
 

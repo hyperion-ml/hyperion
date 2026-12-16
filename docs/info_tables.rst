@@ -408,6 +408,25 @@ If you want the internal ``id`` column name on disk instead:
 
    enroll.save("tmp/enrollment_internal.csv", nist_compatible=False)
 
+``ProbeKey``
+------------
+
+``ProbeKey`` stores the ground truth for open-set identification. Each
+``segmentid`` occurs once and has a ``modelid`` identifying the correct
+enrolled model, or a blank value for a probe outside the gallery:
+
+.. code-block:: text
+
+   modelid,segmentid
+   enrolled-speaker,known-probe
+   ,unknown-probe
+
+The in-memory index and ``id`` column are the segment ID. The
+``modelid`` column uses pandas nullable strings, so
+``probes.df["modelid"].isna()`` selects the unknown probes. Use the matching
+``EnrollmentMap`` to build the gallery and score each probe against it.
+CSV and TSV files preserve one row per probe.
+
 ``ClassInfo``
 -------------
 
