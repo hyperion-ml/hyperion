@@ -139,7 +139,7 @@ class MLSDataPrep(DataPrep):
         # # Convert to DataFrame
         # df = pd.DataFrame(rows[1:], columns=rows[0])
         df = pd.read_csv(
-            file_path, sep="\s\|\s", skipinitialspace=True, engine="python"
+            file_path, sep=r"\s\|\s", skipinitialspace=True, engine="python"
         )
         # SPEAKER   |   GENDER   | PARTITION  |  MINUTES   |  BOOK ID   |             TITLE              |            CHAPTER
 

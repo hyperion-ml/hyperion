@@ -54,6 +54,7 @@ Experimental commands:
 * ``hyperion-finetune-qvector`` Conditional runtime requirements: PyTorch, Q-vector checkpoint.
 * ``hyperion-finetune-vi-anonymizer`` Conditional runtime requirements: PyTorch, VITS checkpoint.
 * ``hyperion-finetune-wav2vec2transducer`` Conditional runtime requirements: k2, PyTorch, transformers, transducer checkpoint.
+* ``hyperion-finetune-xvectorp`` Conditional runtime requirements: PyTorch, XVectorP checkpoint, transformers for the wav2vec2 subcommand.
 
 Extraction and inference
 ~~~~~~~~~~~~~~~~~~~~~~~~

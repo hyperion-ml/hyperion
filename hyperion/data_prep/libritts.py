@@ -180,7 +180,7 @@ class LibriTTSDataPrep(DataPrep):
         file_path = docs_dir / "BOOKS.txt"
         df_books = pd.read_csv(
             file_path,
-            sep="\s*\|\s*",
+            sep=r"\s*\|\s*",
             header=None,
             names=["book", "book_title", "dummy"],
             engine="python",
@@ -191,7 +191,7 @@ class LibriTTSDataPrep(DataPrep):
         file_path = docs_dir / "CHAPTERS.txt"
         df_chapters = pd.read_csv(
             file_path,
-            sep="\s*\|\s*",
+            sep=r"\s*\|\s*",
             header=None,
             names=[
                 "chapter",

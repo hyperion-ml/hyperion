@@ -110,7 +110,7 @@ class LibriSpeechDataPrep(DataPrep):
         # read in two parts because of bad formating of speakers.txt
         df = pd.read_csv(
             file_path,
-            sep="\s*\|\s*",
+            sep=r"\s*\|\s*",
             header=None,
             names=["id", "gender", "subset", "min", "name"],
             skiprows=12,
@@ -121,7 +121,7 @@ class LibriSpeechDataPrep(DataPrep):
 
         df2 = pd.read_csv(
             file_path,
-            sep="\s*\|\s*",
+            sep=r"\s*\|\s*",
             header=None,
             names=["id", "gender", "subset", "min", "name", "d1", "d2"],
             skiprows=44,
@@ -148,7 +148,7 @@ class LibriSpeechDataPrep(DataPrep):
         file_path = docs_dir / "BOOKS.TXT"
         df_books = pd.read_csv(
             file_path,
-            sep="\s*\|\s*",
+            sep=r"\s*\|\s*",
             header=None,
             names=["book", "book_title", "dummy"],
             engine="python",
@@ -159,7 +159,7 @@ class LibriSpeechDataPrep(DataPrep):
         file_path = docs_dir / "CHAPTERS.TXT"
         df_chapters = pd.read_csv(
             file_path,
-            sep="\s*\|\s*",
+            sep=r"\s*\|\s*",
             header=None,
             names=[
                 "chapter",

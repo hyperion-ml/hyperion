@@ -24,7 +24,14 @@ torch26 = [ "torch>=2.6,<2.7", "torchaudio>=2.6,<2.7", "torchvision>=0.21,<0.22"
 torch27 = [ "torch>=2.7.1,<2.8", "torchaudio>=2.7.1,<2.8", "torchvision>=0.22.1,<0.23",]
 torch28 = [ "torch>=2.8,<2.9", "torchaudio>=2.8,<2.9", "torchvision>=0.23,<0.24",]
 torch29 = [ "torch==2.9.1", "torchaudio==2.9.1", "torchvision==0.24.1",]
-gcc217 = [ "h5py==3.11.0", "numpy>=1.26,<2.0",]
+torch210 = [ "torch==2.10.0", "torchvision==0.25.0", "torchaudio==2.10.0",]
+torch211 = [ "torch==2.11.0", "torchvision==0.26.0", "torchaudio==2.11.0",]
+torch212 = [ "torch==2.12.1", "torchvision==0.27.1", "torchaudio==2.11.0",]
+torch213 = [ "torch==2.13.0", "torchvision==0.28.0", "torchaudio==2.11.0",]
+torch214 = [ "torch==2.14.1", "torchvision==0.29.1", "torchaudio==2.11.0",]
+torch215 = [ "torch==2.15.0", "torchvision==0.29.2", "torchaudio==2.11.0",]
+gcc217 = [ "h5py==3.11.0", "onnxruntime==1.16.3", "numpy>=1.26,<2.0",]
+onnx-cpu-modern = [ "onnxruntime>=1.18,<1.19",]
 voxprofile = [ "hyperion-voxprofile==0.1.0",]
 voxlect = [ "hyperion-voxlect==0.1.1",]
 art = [ "adversarial-robustness-toolbox>=1.17",]
@@ -34,6 +41,67 @@ onnx-cuda12 = [ "onnxruntime-gpu==1.20.2",]
 Homepage = "https://github.com/hyperion-ml/hyperion"
 
 [project.scripts]
+hyperion-eval-speech-quality-metrics = "hyperion.bin.eval_speech_quality_metrics:main"
+hyperion-train-qmf = "hyperion.bin.train_qmf:main"
+hyperion-extract-xvectors-from-wav = "hyperion.bin.extract_xvectors_from_wav:main"
+hyperion-make-wav2xvector = "hyperion.bin.make_wav2xvector:main"
+hyperion-generate-adv-attacks-xvector-verif = "hyperion.bin.generate_adv_attacks_xvector_verif:main"
+hyperion-train-wav2xvector = "hyperion.bin.train_wav2xvector:main"
+hyperion-compute-mfcc-feats = "hyperion.bin.compute_mfcc_feats:main"
+hyperion-eval-verification-metrics = "hyperion.bin.eval_verification_metrics:main"
+hyperion-accum-voxprofile-metrics = "hyperion.bin.accum_voxprofile_metrics:main"
+hyperion-copy-feats = "hyperion.bin.copy_feats:main"
+hyperion-eval-xvec-cosine-scoring-from-adv-test-wav = "hyperion.bin.eval_xvec_cosine_scoring_from_adv_test_wav:main"
+hyperion-extract-xvectors-slidwin-from-wav = "hyperion.bin.extract_xvectors_slidwin_from_wav:main"
+hyperion-train-vi-emo-normalizer = "hyperion.bin.train_vi_emo_normalizer:main"
+hyperion-submit = "hyperion.bin.hyperion_submit:main"
+hyperion-train-verification-greedy-fusion = "hyperion.bin.train_verification_greedy_fusion:main"
+hyperion-plot-embedding-tsne-per-class = "hyperion.bin.plot_embedding_tsne_per_class:main"
+hyperion-split-dataset-into-trials-and-cohort = "hyperion.bin.split_dataset_into_trials_and_cohort:main"
+hyperion-eval-xvec-cosine-scoring-from-transfer-adv-test-wav = "hyperion.bin.eval_xvec_cosine_scoring_from_transfer_adv_test_wav:main"
+hyperion-train-wav2vec2rnn-transducer = "hyperion.bin.train_wav2vec2rnn_transducer:main"
+hyperion-dataset = "hyperion.bin.hyperion_dataset:main"
+hyperion-finetune-vi-anonymizer = "hyperion.bin.finetune_vi_anonymizer:main"
+hyperion-finetune-xvectorp = "hyperion.bin.finetune_xvectorp:main"
+hyperion-train-dino-wav2xvector = "hyperion.bin.train_dino_wav2xvector:main"
+hyperion-infer-xvectorps = "hyperion.bin.infer_xvectorps:main"
+hyperion-train-wav2rnn-transducer = "hyperion.bin.train_wav2rnn_transducer:main"
+hyperion-prepare-data = "hyperion.bin.prepare_data:main"
+hyperion-train-xvector-from-wav = "hyperion.bin.train_xvector_from_wav:main"
+hyperion-train-lgbe = "hyperion.bin.train_lgbe:main"
+hyperion-eval-xvec-cosine-scoring-from-transfer-art-test-wav = "hyperion.bin.eval_xvec_cosine_scoring_from_transfer_art_test_wav:main"
+hyperion-merge-scores = "hyperion.bin.merge_scores:main"
+hyperion-eval-wav2xvector-logits = "hyperion.bin.eval_wav2xvector_logits:main"
+hyperion-adv-finetune-xvector-from-wav = "hyperion.bin.adv_finetune_xvector_from_wav:main"
+hyperion-plot-embedding-tsne = "hyperion.bin.plot_embedding_tsne:main"
+hyperion-compute-energy-vad = "hyperion.bin.compute_energy_vad:main"
+hyperion-finetune-wav2xvector = "hyperion.bin.finetune_wav2xvector:main"
+hyperion-train-qvector = "hyperion.bin.train_qvector:main"
+hyperion-eval-verification-calibration = "hyperion.bin.eval_verification_calibration:main"
+hyperion-eval-wav2vec2xvector-logits = "hyperion.bin.eval_wav2vec2xvector_logits:main"
+hyperion-eval-verification-greedy-fusion = "hyperion.bin.eval_verification_greedy_fusion:main"
+hyperion-train-plda = "hyperion.bin.train_plda:main"
+hyperion-infer-qvectors = "hyperion.bin.infer_qvectors:main"
+hyperion-eval-xvec-cosine-scoring-from-art-test-wav = "hyperion.bin.eval_xvec_cosine_scoring_from_art_test_wav:main"
+hyperion-eval-cosine-scoring-backend = "hyperion.bin.eval_cosine_scoring_backend:main"
+hyperion-train-wav2vec2transducer = "hyperion.bin.train_wav2vec2transducer:main"
+hyperion-tables = "hyperion.bin.hyperion_tables:main"
+hyperion-cluster-embeddings = "hyperion.bin.cluster_embeddings:main"
+hyperion-accum-speech-quality-metrics = "hyperion.bin.accum_speech_quality_metrics:main"
+hyperion-merge-trials = "hyperion.bin.merge_trials:main"
+hyperion-eval-xvec-cosine-scoring-from-test-wav = "hyperion.bin.eval_xvec_cosine_scoring_from_test_wav:main"
+hyperion-finetune-qvector = "hyperion.bin.finetune_qvector:main"
+hyperion-train-verification-calibration = "hyperion.bin.train_verification_calibration:main"
+hyperion-convert-vad-format = "hyperion.bin.convert_vad_format:main"
+hyperion-eval-xvec-logits-from-wav = "hyperion.bin.eval_xvec_logits_from_wav:main"
+hyperion-train-tokenizer = "hyperion.bin.train_tokenizer:main"
+hyperion-eval-lgbe = "hyperion.bin.eval_lgbe:main"
+hyperion-eval-verification-anonymization-metrics = "hyperion.bin.eval_verification_anonymization_metrics:main"
+hyperion-make-babble-noise-audio-files = "hyperion.bin.make_babble_noise_audio_files:main"
+hyperion-preprocess-audio-files = "hyperion.bin.preprocess_audio_files:main"
+hyperion-extract-wav2vec2xvectors = "hyperion.bin.extract_wav2vec2xvectors:main"
+hyperion-eval-xvec-cosine-scoring-from-adv-test-wav-wavegan = "hyperion.bin.eval_xvec_cosine_scoring_from_adv_test_wav_wavegan:main"
+hyperion-finetune-xvector-from-wav = "hyperion.bin.finetune_xvector_from_wav:main"
 hyperion-eval-plda-backend = "hyperion.bin.eval_plda_backend:main"
 hyperion-infer-xvectorps = "hyperion.bin.infer_xvectorps:main"
 hyperion-eval-cosine-scoring-backend = "hyperion.bin.eval_cosine_scoring_backend:main"

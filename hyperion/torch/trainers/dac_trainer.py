@@ -82,7 +82,7 @@ class DACTrainer(TorchTrainerBase):
         use_tensorboard (bool): Enables TensorBoard logger.
         use_wandb (bool): Enables Weights & Biases logger.
         wandb (dict): Configuration for W&B logging (project, name, etc.).
-        grad_clip (float): Maximum gradient norm to clip (0 disables clipping).
+        grad_clip (float): Maximum gradient norm. Non-positive values use a cap of 30000.
         grad_clip_norm (str or int): Norm type for gradient clipping (e.g., 1, 2, or 'inf').
         swa_start (int): Step at which to begin Stochastic Weight Averaging (SWA).
         swa_lr (float): Learning rate to use during SWA phase.
@@ -163,6 +163,7 @@ class DACTrainer(TorchTrainerBase):
         context_trim_fraction: float = 0.0,
         # gen_segment_duration: float = 0.64,
         num_val_log_samples: int = 10,
+        cudnn_benchmark: bool = False,
     ):
         """Initializes the DAC trainer.
 
@@ -204,8 +205,8 @@ class DACTrainer(TorchTrainerBase):
             use_tensorboard: Whether to enable TensorBoard logging.
             use_wandb: Whether to enable Weights & Biases logging.
             wandb: Weights & Biases configuration.
-            grad_clip: Generator gradient clipping norm.
-            discrim_grad_clip: Discriminator gradient clipping norm.
+            grad_clip: Generator gradient clipping threshold. Non-positive values use a cap of 30000.
+            discrim_grad_clip: Discriminator gradient clipping threshold. Non-positive values use a cap of 30000.
             grad_clip_norm: Gradient norm type.
             swa_start: Step to start SWA.
             swa_lr: SWA learning rate.
@@ -224,6 +225,7 @@ class DACTrainer(TorchTrainerBase):
             gen_adv_losses_start_steps: Delay before adversarial losses turn on.
             context_trim_fraction: Fraction of context to trim from both ends.
             num_val_log_samples: Maximum number of validation samples to log.
+            cudnn_benchmark: Enable cuDNN convolution algorithm benchmarking.
         """
 
         super_args = filter_func_args(super().__init__, locals())
@@ -328,6 +330,7 @@ class DACTrainer(TorchTrainerBase):
             device=self.device,
             ddp=self.ddp,
             ddp_type=self.ddp_type,
+            fsdp_cpu_offload=self.fsdp_cpu_offload,
         )
         self.grad_scaler = self.get_grad_scaler(self.use_amp, self.ddp, self.ddp_type)
 
@@ -523,95 +526,108 @@ class DACTrainer(TorchTrainerBase):
         # el1 = self.dac_model.max_out_length(il1)
         # el2 = self.dac_model.max_out_length(il2)
         batch_device_type = input_audios.device.type
-        with amp.autocast(
-            enabled=self.use_amp, dtype=self.amp_dtype, device_type=batch_device_type
-        ):
-            dac_output = self.dac_model(
-                x=input_audios,
-                x_lengths=input_lengths,
-            )
-            # print(
-            #     "lengths",
-            #     il1,
-            #     il2,
-            #     el1,
-            #     el2,
-            #     tl1,
-            #     tl2,
-            #     dac_output.x_recons.size(-1),
-            #     self.dac_model.delay,
-            #     self.dac_model.out_lengths(torch.tensor([32000])).item(),
-            #     dac_output.vq.z_q.size(),
-            #     self.dac_model.encoder.max_out_length(32000),
-            #     self.dac_model.encoder.out_lengths(torch.tensor([32000])).item(),
-            #     flush=True,
-            # )
-            # print("dac_output lengths:", dac_output.x_recons.size(-1), flush=True)
-            x_recons, _ = self.trim_audios(
-                dac_output.x_recons[..., :max_recons_length],
-            )
-            # print("x_recons lengths after trimming:", x_recons.size(-1), flush=True)
-            y_real, _ = self.discrim_model(
-                target_audios,
-            )
-            y_gen, _ = self.discrim_model(x_recons.detach())
+        will_step = self._should_update_models(batch_idx)
+        with self._ddp_sync_context(self.dac_model, will_step):
+            with self._ddp_sync_context(self.discrim_model, will_step):
+                with amp.autocast(
+                    enabled=self.use_amp,
+                    dtype=self.amp_dtype,
+                    device_type=batch_device_type,
+                ):
+                    dac_output = self.dac_model(
+                        x=input_audios,
+                        x_lengths=input_lengths,
+                    )
+                    # print(
+                    #     "lengths",
+                    #     il1,
+                    #     il2,
+                    #     el1,
+                    #     el2,
+                    #     tl1,
+                    #     tl2,
+                    #     dac_output.x_recons.size(-1),
+                    #     self.dac_model.delay,
+                    #     self.dac_model.out_lengths(torch.tensor([32000])).item(),
+                    #     dac_output.vq.z_q.size(),
+                    #     self.dac_model.encoder.max_out_length(32000),
+                    #     self.dac_model.encoder.out_lengths(torch.tensor([32000])).item(),
+                    #     flush=True,
+                    # )
+                    # print("dac_output lengths:", dac_output.x_recons.size(-1), flush=True)
+                    x_recons, _ = self.trim_audios(
+                        dac_output.x_recons[..., :max_recons_length],
+                    )
+                    # print("x_recons lengths after trimming:", x_recons.size(-1), flush=True)
+                    y_real, _ = self.discrim_model(
+                        target_audios,
+                    )
+                    y_gen, _ = self.discrim_model(x_recons.detach())
 
-        loss_discrim, losses_discrim_adv_gen, losses_discrim_adv_real = (
-            self.discrim_adv_loss(y_gen, y_real)
-        )
-        loss_discrim = loss_discrim / self.grad_acc_steps
-        self.grad_scaler.scale(loss_discrim).backward()
+                loss_discrim, losses_discrim_adv_gen, losses_discrim_adv_real = (
+                    self.discrim_adv_loss(y_gen, y_real)
+                )
+                loss_discrim = loss_discrim / self.grad_acc_steps
+                self.grad_scaler.scale(loss_discrim).backward()
 
-        ########################
-        # 2. Generator Forward #
-        ########################
-        self.discrim_model.set_train_mode(AudioDiscriminatorTrainMode.FROZEN)
-        with amp.autocast(
-            enabled=self.use_amp, dtype=self.amp_dtype, device_type=batch_device_type
-        ):
-            y_real, fmaps_real = self.discrim_model(target_audios)
-            y_gen, fmaps_gen = self.discrim_model(x_recons)
+            ########################
+            # 2. Generator Forward #
+            ########################
+            self.discrim_model.set_train_mode(AudioDiscriminatorTrainMode.FROZEN)
+            with self._ddp_sync_context(self.discrim_model, False):
+                with amp.autocast(
+                    enabled=self.use_amp,
+                    dtype=self.amp_dtype,
+                    device_type=batch_device_type,
+                ):
+                    y_real, fmaps_real = self.discrim_model(target_audios)
+                    y_gen, fmaps_gen = self.discrim_model(x_recons)
 
-        loss_gen_adv, losses_gen_adv = self.gen_adv_loss(y_gen)
-        loss_fm = self.feat_matching_loss(fmaps_gen, fmaps_real)
-        loss_mrfb_log_mag, loss_mrfb_conv = self.mrfb_loss(
-            x_recons.squeeze(1), target_audios
-        )
-        loss_codebook = dac_output.vq.codebook_loss
-        loss_commitment = dac_output.vq.commitment_loss
-        loss_orthogonality = dac_output.vq.orthogonality_loss
-        loss_diversity = dac_output.vq.diversity_loss
-        ppl = dac_output.vq.perplexity.mean().detach().item()
-        if self.cur_step < self.gen_adv_losses_start_steps:
-            loss_gen_adv_weight = 0.0
-        elif self.gen_adv_losses_warmup_steps > 0:
-            loss_gen_adv_weight = min(
-                (self.cur_step - self.gen_adv_losses_start_steps)
-                / self.gen_adv_losses_warmup_steps,
-                1.0,
-            )
-        else:
-            loss_gen_adv_weight = 1.0
-        loss_gen = (
-            loss_gen_adv_weight * self.loss_gen_adv_weight * loss_gen_adv
-            + loss_gen_adv_weight * self.loss_fm_weight * loss_fm
-            + self.loss_mrfb_log_mag_weight * loss_mrfb_log_mag
-            + self.loss_mrfb_conv_weight * loss_mrfb_conv
-            + self.loss_codebook_weight * loss_codebook
-            + self.loss_commitment_weight * loss_commitment
-        ) / self.grad_acc_steps
-        if self.loss_orthogonality_weight > 0 and loss_orthogonality is not None:
-            loss_gen = loss_gen + (
-                self.loss_orthogonality_weight
-                * loss_orthogonality
-                / self.grad_acc_steps
-            )
-        if self.loss_diversity_weight > 0 and loss_diversity is not None:
-            loss_gen = loss_gen + (
-                self.loss_diversity_weight * loss_diversity / self.grad_acc_steps
-            )
+                loss_gen_adv, losses_gen_adv = self.gen_adv_loss(y_gen)
+                loss_fm = self.feat_matching_loss(fmaps_gen, fmaps_real)
+                loss_mrfb_log_mag, loss_mrfb_conv = self.mrfb_loss(
+                    x_recons.squeeze(1), target_audios
+                )
+                loss_codebook = dac_output.vq.codebook_loss
+                loss_commitment = dac_output.vq.commitment_loss
+                loss_orthogonality = dac_output.vq.orthogonality_loss
+                loss_diversity = dac_output.vq.diversity_loss
+                ppl = dac_output.vq.perplexity.mean().detach().item()
+                if self.cur_step < self.gen_adv_losses_start_steps:
+                    loss_gen_adv_weight = 0.0
+                elif self.gen_adv_losses_warmup_steps > 0:
+                    loss_gen_adv_weight = min(
+                        (self.cur_step - self.gen_adv_losses_start_steps)
+                        / self.gen_adv_losses_warmup_steps,
+                        1.0,
+                    )
+                else:
+                    loss_gen_adv_weight = 1.0
+                loss_gen = (
+                    loss_gen_adv_weight * self.loss_gen_adv_weight * loss_gen_adv
+                    + loss_gen_adv_weight * self.loss_fm_weight * loss_fm
+                    + self.loss_mrfb_log_mag_weight * loss_mrfb_log_mag
+                    + self.loss_mrfb_conv_weight * loss_mrfb_conv
+                    + self.loss_codebook_weight * loss_codebook
+                    + self.loss_commitment_weight * loss_commitment
+                ) / self.grad_acc_steps
+                if (
+                    self.loss_orthogonality_weight > 0
+                    and loss_orthogonality is not None
+                ):
+                    loss_gen = loss_gen + (
+                        self.loss_orthogonality_weight
+                        * loss_orthogonality
+                        / self.grad_acc_steps
+                    )
+                if self.loss_diversity_weight > 0 and loss_diversity is not None:
+                    loss_gen = loss_gen + (
+                        self.loss_diversity_weight
+                        * loss_diversity
+                        / self.grad_acc_steps
+                    )
 
-        self.grad_scaler.scale(loss_gen).backward()
+                self.grad_scaler.scale(loss_gen).backward()
 
         batch_metrics = ODict()
         batch_metrics["loss_discrim/total"] = loss_discrim.item() * self.grad_acc_steps
@@ -875,7 +891,7 @@ class DACTrainer(TorchTrainerBase):
         self.grad_scaler.update()
 
         logs = {"grad_norm/dac": dac_grad_norm, "grad_norm/discrim": discrim_grad_norm}
-        return logs
+        return {key: norm for key, norm in logs.items() if norm is not None}
 
     def save_checkpoint(self, logs: Optional[Dict[str, Any]] = None) -> None:
         """Saves current training state to disk, including both models and optionally SWA.
@@ -883,7 +899,7 @@ class DACTrainer(TorchTrainerBase):
         Args:
             logs: Logging metrics to include in the checkpoint.
         """
-        if self.rank != 0:
+        if self.rank != 0 and not self._is_fsdp_module(self.dac_model):
             return
 
         checkpoint = self.model_checkpoint(
@@ -1018,7 +1034,7 @@ class DACTrainer(TorchTrainerBase):
                 "--discrim-grad-clip",
                 default=0,
                 type=float,
-                help="Max norm for clipping discriminator gradients (0 for no clipping).",
+                help="Maximum discriminator gradient norm. Non-positive values use a cap of 30000.",
             )
         if prefix is not None:
             outer_parser.add_argument("--" + prefix, action=ActionParser(parser=parser))

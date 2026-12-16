@@ -130,6 +130,7 @@ class XVectorPTrainer(SingleModelTrainer):
         prototype_code_rate_weight: float = 0.0,
         prototype_sig_reg_weight: float = 0.0,
         xvector_sig_reg_weight: float = 0.0,
+        cudnn_benchmark: bool = False,
     ) -> None:
         """
         Initializes the X-vector+ trainer, forwarding most configuration to
@@ -172,7 +173,7 @@ class XVectorPTrainer(SingleModelTrainer):
             use_tensorboard (bool): Enables TensorBoard logging.
             use_wandb (bool): Enables W&B logging.
             wandb (Dict[str, str]): Extra W&B init parameters.
-            grad_clip (float): Gradient clipping threshold (<=0 disables).
+            grad_clip (float): Gradient clipping threshold. Non-positive values use a cap of 30000.
             grad_clip_norm (Union[str, int]): Norm used for clipping.
             swa_start (int): Step at which to start SWA averaging.
             swa_lr (float): SWA learning rate.
@@ -188,6 +189,7 @@ class XVectorPTrainer(SingleModelTrainer):
             prototype_code_rate_weight (float): Weight applied to the prototype
                 code-rate regularizer.
 
+            cudnn_benchmark: Enable cuDNN convolution algorithm benchmarking.
         """
 
         super_args = filter_func_args(super().__init__, locals())

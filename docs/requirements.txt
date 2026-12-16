@@ -9,3 +9,4 @@ jsonargparse>=3.5.0
 matplotlib>=3.7,<3.11
 scikit-learn>=1.4,<1.6
 tqdm>=4.0
+tensorboard>=2.12,<2.21

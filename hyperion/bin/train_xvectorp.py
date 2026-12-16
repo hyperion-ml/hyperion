@@ -8,7 +8,7 @@ import logging
 import multiprocessing
 import os
 from pathlib import Path
-from typing import Any, Type
+from typing import Any, Callable, Type
 
 import torch
 from jsonargparse import (
@@ -108,16 +108,24 @@ def init_xvectorp(
         raise ValueError(
             "XVectorP training requires a classification or regression head"
         )
+    xvec_path = kwargs.get("init_from_xvector_model_file")
+    if xvec_path is not None:
+        if rank == 0:
+            logging.info("Initializing XVectorP backbone from %s", xvec_path)
+        model.init_from_xvector(HyperTorchModel.auto_load(xvec_path))
     if rank == 0:
         logging.info("XVectorP model=%s", model)
     return model
 
 
-def train_xvectorp(args: Any) -> None:
-    """Run distributed XVectorP training.
+def train_xvectorp(
+    args: Any, init_model: Callable[..., XVectorP] = init_xvectorp
+) -> None:
+    """Run distributed XVectorP training or fine-tuning.
 
     Args:
         args: Parsed subcommand arguments.
+        init_model: Callable that constructs the initial model for this run.
     """
     config_logger(args.verbose)
     del args.verbose
@@ -135,16 +143,18 @@ def train_xvectorp(args: Any) -> None:
         val_loader = init_data(partition="val", **kwargs)
 
         num_classes = list(train_loader.dataset.num_classes.values())[0]
-        model = init_xvectorp(num_classes, **kwargs)
-        if kwargs["init_from_xvector_model_file"] is not None:
-            xvec_path = kwargs["init_from_xvector_model_file"]
-            if rank == 0:
-                logging.info(
-                    "Initializing XVectorP model from x-vector model %s", xvec_path
-                )
+        model = init_model(num_classes, **kwargs)
 
-            xvector_model = HyperTorchModel.auto_load(xvec_path)
-            model.init_from_xvector(xvector_model)
+        mining_samplers = [
+            loader.batch_sampler
+            for loader in (train_loader, val_loader)
+            if getattr(loader.batch_sampler, "num_hard_prototypes", 0) > 1
+        ]
+        if mining_samplers:
+            with torch.no_grad():
+                affinity = model.compute_prototype_affinity()
+            for sampler in mining_samplers:
+                sampler.set_hard_prototypes(affinity)
 
         trn_args = Trainer.filter_args(**kwargs["trainer"])
         if rank == 0:
@@ -162,11 +172,11 @@ def train_xvectorp(args: Any) -> None:
         ddp.ddp_cleanup()
 
 
-def make_parser(xvecp_class: Type[XVectorP]) -> ArgumentParser:
-    """Create parser for one XVectorP model subcommand.
+def make_common_parser() -> ArgumentParser:
+    """Create the data, trainer, and distributed options shared by both commands.
 
-    Args:
-        xvecp_class: XVectorP model class whose args should be exposed.
+    Returns:
+        Parser to extend with model-specific options.
     """
     parser = ArgumentParser()
 
@@ -211,20 +221,6 @@ def make_parser(xvecp_class: Type[XVectorP]) -> ArgumentParser:
         action=ActionParser(parser=data_parser),
         help="Data configuration block containing train/val settings.",
     )
-    # parser.link_arguments(
-    #     "data.train.dataset.class_files", "data.val.dataset.class_files"
-    # )
-    # parser.link_arguments(
-    #     "data.train.data_loader.num_workers", "data.val.data_loader.num_workers"
-    # )
-
-    xvecp_class.add_class_args(parser, prefix="model")
-    parser.add_argument(
-        "--init-from-xvector-model-file",
-        type=str,
-        default=None,
-        help="Optional x-vector checkpoint used to initialize the XVectorP backbone.",
-    )
     Trainer.add_class_args(
         parser,
         prefix="trainer",
@@ -246,9 +242,39 @@ def make_parser(xvecp_class: Type[XVectorP]) -> ArgumentParser:
     return parser
 
 
-def main() -> None:
-    """Parse CLI arguments and launch XVectorP training."""
-    parser = ArgumentParser(description="Train an XVectorP model from audio files")
+def make_parser(xvecp_class: Type[XVectorP]) -> ArgumentParser:
+    """Create training options for one XVectorP architecture.
+
+    Args:
+        xvecp_class: Model class whose construction options should be exposed.
+
+    Returns:
+        Parser for the architecture subcommand.
+    """
+    parser = make_common_parser()
+    xvecp_class.add_class_args(parser, prefix="model")
+    parser.add_argument(
+        "--init-from-xvector-model-file",
+        type=str,
+        default=None,
+        help="Optional x-vector checkpoint used to initialize the XVectorP backbone.",
+    )
+    return parser
+
+
+def run_cli(
+    description: str,
+    make_subcommand_parser: Callable[[Type[XVectorP]], ArgumentParser],
+    init_model: Callable[..., XVectorP],
+) -> None:
+    """Parse a model subcommand and run its training loop.
+
+    Args:
+        description: Command description for the top-level help.
+        make_subcommand_parser: Builds the options for each architecture.
+        init_model: Constructs the initial model from the parsed options.
+    """
+    parser = ArgumentParser(description=description)
     parser.add_argument(
         "--cfg",
         action=ActionConfigFile,
@@ -257,11 +283,8 @@ def main() -> None:
 
     subcommands = parser.add_subcommands()
     for k, v in xvecp_dict.items():
-        parser_k = make_parser(v)
-        subcommands.add_subcommand(k, parser_k)
+        subcommands.add_subcommand(k, make_subcommand_parser(v))
 
-    # os.environ["MKL_THREADING_LAYER"] = "GNU"
-    # os MKL_SERVICE_FORCE_INTEL=1
     args = parser.parse_args()
     try:
         gpu_id = int(os.environ["LOCAL_RANK"])
@@ -281,7 +304,12 @@ def main() -> None:
     args_sc.xvecp_class = xvecp_dict[xvecp_type]
     # torch docs recommend using forkserver
     multiprocessing.set_start_method("forkserver")
-    train_xvectorp(args_sc)
+    train_xvectorp(args_sc, init_model)
+
+
+def main() -> None:
+    """Parse CLI arguments and launch XVectorP training."""
+    run_cli("Train an XVectorP model from audio files", make_parser, init_xvectorp)
 
 
 if __name__ == "__main__":

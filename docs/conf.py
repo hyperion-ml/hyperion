@@ -109,9 +109,8 @@ autodoc_default_options = {
     "exclude-members": "__weakref__",
 }
 
-# Keep docs build lightweight on RTD by mocking heavy/optional dependencies.
+# Use real PyTorch for type annotations and mock optional dependencies.
 autodoc_mock_imports = [
-    "torch",
     "torchaudio",
     "torchvision",
     "soundfile",
