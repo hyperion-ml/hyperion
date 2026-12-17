@@ -144,17 +144,17 @@ if [ $stage -le 5 ];then
 fi
 
 if [ $stage -le 6 ];then
-  echo "Prepare the ASV Spoof 2024 progress dataset"
+  echo "Prepare the ASV Spoof 2024 eval dataset"
   hyperion-prepare-data asvspoof2024 \
-			--subset progress \
+			--subset eval \
 			--corpus-dir $asvspoof2024_root \
-			--output-dir data/asvspoof2024_prog
+			--output-dir data/asvspoof2024_eval
 
-  echo "Prepare the ASV Spoof 2024 progress-enroll dataset"
+  echo "Prepare the ASV Spoof 2024 eval-enroll dataset"
   hyperion-prepare-data asvspoof2024 \
-			--subset progress_enroll \
+			--subset eval_enroll \
 			--corpus-dir $asvspoof2024_root \
-			--output-dir data/asvspoof2024_prog_enroll
+			--output-dir data/asvspoof2024_eval_enroll
 fi
 
 if [ $stage -le 7 ];then
@@ -165,30 +165,7 @@ if [ $stage -le 7 ];then
       git clone https://github.com/asvspoof-challenge/asvspoof5.git
     fi
   fi
-  awk '
-BEGIN{
-  FS=","; OFS="\t"; 
-  getline; 
-  print "filename\tcm-label"
-} 
-{ 
-  sub("nontarget","spoof", $3); sub("target","bonafide", $3);
-  print $2,$3;
-}' data/asvspoof2024_dev/trials_track1.csv > \
-      data/asvspoof2024_dev/trials_track1_official.tsv
-  
-  awk '
-BEGIN{
-  FS=","; OFS="\t"; 
-  getline; 
-  print "filename\tcm-label\tasv-label"
-} 
-{ 
-  if($3 == "spoof") { cm="spoof"} else {cm="bonafide"};
-  print $2,cm,$3;
-}' data/asvspoof2024_dev/trials_track2.csv > \
-      data/asvspoof2024_dev/trials_track2_official.tsv 
-
+  bash local/prepare_official_keys.sh
 fi
 
 if [ $stage -le 8 ];then

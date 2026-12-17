@@ -5,13 +5,15 @@
 #
 . ./cmd.sh
 . ./path.sh
-set -e
+set -eo pipefail
 
 stage=1
 nnet_stage=1
 config_file=default_config.sh
 use_gpu=false
 xvec_chunk_length=120.0
+spk_nnet=${spk_nnet:-}
+spk_nnet_name=${spk_nnet_name:-}
 . parse_options.sh || exit 1;
 . $config_file
 
@@ -49,7 +51,6 @@ xvector_dir=exp/xvectors/$spk_nnet_name
 asv_score_dir=exp/asv_scores/$spk_nnet_name
 asv_score_cosine_dir=$asv_score_dir/cosine
 asv_score_cosine_cal_dir=$asv_score_dir/cosine_cal
-asv_score_cosine_cal_dir=$asv_score_dir/cosine_cal
 asvspoof_score_dir=exp/asvspoof_scores/${spk_nnet_name}_cosine/$nnet_name
 
 
@@ -79,9 +80,12 @@ asvspoof_score_dir=exp/asvspoof_scores/${spk_nnet_name}_cosine/$nnet_name
 # fi
 
 if [ $stage -le 2 ]; then
-  # Extracts x-vectors for evaluation
+  if [[ ! -r "$spk_nnet" || -z "$spk_nnet_name" ]]; then
+    echo "Set --spk-nnet to a readable speaker checkpoint and --spk-nnet-name to its experiment name." >&2
+    exit 1
+  fi
   nj=10
-  for name in asvspoof2024_eval_enroll asvspoof2024_eval  #asvspoof2024_dev_enroll asvspoof2024_dev asvspoof2024_prog_enroll asvspoof2024_prog asvspoof2024_eval_enroll asvspoof2024_eval 
+  for name in asvspoof2024_dev_enroll asvspoof2024_dev asvspoof2024_eval_enroll asvspoof2024_eval
   do
     num_segs=$(wc -l data/$name/segments.csv | awk '{ print $1-1}')
     nj=$(($num_segs < $nj ? $num_segs:$nj))
@@ -95,7 +99,7 @@ if [ $stage -le 2 ]; then
 	      hyperion-extract-wav2xvectors ${xvec_args} ${vad_args} \
 	      --part-idx JOB --num-parts $nj  \
 	      --recordings-file data/$name/recordings.csv \
-	      --model-path $spk_nnet  \
+	      --model-path "$spk_nnet"  \
 	      --output-spec ark,csv:$output_dir/xvector.JOB.ark,$output_dir/xvector.JOB.csv
     hyperion-tables cat \
 		    --table-type features \
@@ -105,123 +109,70 @@ if [ $stage -le 2 ]; then
 fi
 
 if [ $stage -le 3 ];then
-  echo "Evaluate SV"
-  # $train_cmd $asv_score_cosine_dir/log/asvspoof2024_dev.log \
-  # 	     hyp_utils/conda_env.sh \
-  # 	     hyperion-eval-cosine-scoring-backend \
-  # 	     --enroll-feats-file csv:$xvector_dir/asvspoof2024_dev_enroll/xvector.csv \
-  # 	     --feats-file csv:$xvector_dir/asvspoof2024_dev/xvector.csv \
-  # 	     --ndx-file data/asvspoof2024_dev/trials_track2.csv \
-  # 	     --enroll-map-file data/asvspoof2024_dev_enroll/enroll.csv \
-  # 	     --score-file $asv_score_cosine_dir/asvspoof2024_dev_scores.csv
-  
-  # $train_cmd $asv_score_cosine_dir/log/asvspoof2024_prog.log \
-  # 	     hyp_utils/conda_env.sh \
-  # 	     hyperion-eval-cosine-scoring-backend \
-  # 	     --enroll-feats-file csv:$xvector_dir/asvspoof2024_prog_enroll/xvector.csv \
-  # 	     --feats-file csv:$xvector_dir/asvspoof2024_prog/xvector.csv \
-  # 	     --ndx-file data/asvspoof2024_prog/trials_track2.csv \
-  # 	     --enroll-map-file data/asvspoof2024_prog_enroll/enroll.csv \
-  # 	     --score-file $asv_score_cosine_dir/asvspoof2024_prog_scores.csv
-
-  $train_cmd $asv_score_cosine_dir/log/asvspoof2024_eval.log \
-	     hyp_utils/conda_env.sh \
-	     hyperion-eval-cosine-scoring-backend \
-	     --enroll-feats-file csv:$xvector_dir/asvspoof2024_eval_enroll/xvector.csv \
-	     --feats-file csv:$xvector_dir/asvspoof2024_eval/xvector.csv \
-	     --ndx-file data/asvspoof2024_eval/trials_track2.csv \
-	     --enroll-map-file data/asvspoof2024_eval_enroll/enroll.csv \
-	     --score-file $asv_score_cosine_dir/asvspoof2024_eval_scores.csv
-
+  for name in asvspoof2024_dev asvspoof2024_eval; do
+    echo "Evaluate speaker verification on $name"
+    $train_cmd "$asv_score_cosine_dir/log/$name.log" \
+      hyp_utils/conda_env.sh \
+      hyperion-eval-cosine-scoring-backend \
+      --enroll-feats-file "csv:$xvector_dir/${name}_enroll/xvector.csv" \
+      --feats-file "csv:$xvector_dir/$name/xvector.csv" \
+      --ndx-file "data/$name/trials_track2.csv" \
+      --enroll-map-file "data/${name}_enroll/enroll.csv" \
+      --score-file "$asv_score_cosine_dir/${name}_scores.csv"
+  done
 fi
 
 if [ $stage -le 4 ];then
-  echo "Calibrate ASV Scores"
-  # ASVSpoof 5
-  # priors -> ptar=0.9405 pnon=0.0095 pspoof=0.05
-  # costs -> c_miss=1, c_fa=10, c_fa_spoof=10
-  # We calibrate SV on non-spoof trials
-  # We need to get priors|nonspoof -> ptar|nonspoof=0.9405/(0.9405+0095)=0.99
-  # The effective prior | nonspoof = effective_prior(0.99, c_fa=10, c_miss=1)=0.90
-  # We calibrate using the effecitve prior | nonspoof
+  # Fit ASV calibration on bonafide dev trials at the effective prior.
   hyperion-train-verification-calibration \
     --key-files data/asvspoof2024_dev/trials_track2.csv \
-    --score-files $asv_score_cosine_dir/asvspoof2024_dev_scores.csv \
+    --score-files "$asv_score_cosine_dir/asvspoof2024_dev_scores.csv" \
     --prior 0.90 \
-    --model-file $asv_score_cosine_cal_dir/cal.h5
+    --model-file "$asv_score_cosine_cal_dir/cal.h5"
 
-  hyperion-eval-verification-calibration \
-    --ndx-file data/asvspoof2024_dev/trials_track2.csv \
-    --in-score-file $asv_score_cosine_dir/asvspoof2024_dev_scores.csv \
-    --out-score-file $asv_score_cosine_cal_dir/asvspoof2024_dev_scores.csv  \
-    --model-file $asv_score_cosine_cal_dir/cal.h5
+  for name in asvspoof2024_dev asvspoof2024_eval; do
+    echo "Calibrate and evaluate ASV scores on $name"
+    hyperion-eval-verification-calibration \
+      --ndx-file "data/$name/trials_track2.csv" \
+      --in-score-file "$asv_score_cosine_dir/${name}_scores.csv" \
+      --out-score-file "$asv_score_cosine_cal_dir/${name}_scores.csv" \
+      --model-file "$asv_score_cosine_cal_dir/cal.h5"
 
-  hyperion-eval-verification-calibration \
-    --ndx-file data/asvspoof2024_prog/trials_track2.csv \
-    --in-score-file $asv_score_cosine_dir/asvspoof2024_prog_scores.csv \
-    --out-score-file $asv_score_cosine_cal_dir/asvspoof2024_prog_scores.csv  \
-    --model-file $asv_score_cosine_cal_dir/cal.h5
-
-  hyperion-eval-verification-calibration \
-    --ndx-file data/asvspoof2024_eval/trials_track2.csv \
-    --in-score-file $asv_score_cosine_dir/asvspoof2024_eval_scores.csv \
-    --out-score-file $asv_score_cosine_cal_dir/asvspoof2024_eval_scores.csv  \
-    --model-file $asv_score_cosine_cal_dir/cal.h5
-
-  hyperion-eval-verification-metrics \
-    --key-files data/asvspoof2024_dev/trials_track2.csv \
-    --score-files $asv_score_cosine_cal_dir/asvspoof2024_dev_scores.csv \
-    --key-names all \
-    --score-names all \
-    --p-tar 0.99 --c-miss 1 --c-fa 10 \
-    --output-file $asv_score_cosine_cal_dir/asvspoof2024_dev_results.tsv
+    hyperion-eval-verification-metrics \
+      --key-files "data/$name/trials_track2.csv" \
+      --score-files "$asv_score_cosine_cal_dir/${name}_scores.csv" \
+      --key-names all \
+      --score-names all \
+      --p-tar 0.99 --c-miss 1 --c-fa 10 \
+      --output-file "$asv_score_cosine_cal_dir/${name}_results.tsv"
+  done
 fi
 
 if [ $stage -le 5 ];then
-  echo "Combine with spoofing scores"
-  python local/combine_asv_cm_scores.py \
-	 --asv-score-file $asv_score_cosine_cal_dir/asvspoof2024_dev_scores.csv \
-	 --cm-score-file $cm_score_dir/asvspoof2024_dev/scores_cal_p0.655.tsv \
-	 --out-score-file $asvspoof_score_dir/asvspoof2024_dev_scores.tsv \
-	 --p-tar 0.9405 --p-spoof 0.05 --c-miss 1 --c-fa 10 --c-fa-spoof 10
-  python local/combine_asv_cm_scores.py \
-	 --asv-score-file $asv_score_cosine_cal_dir/asvspoof2024_prog_scores.csv \
-	 --cm-score-file $cm_score_dir/asvspoof2024_prog/scores_cal_p0.655.tsv \
-	 --out-score-file $asvspoof_score_dir/asvspoof2024_prog_scores.tsv \
-	 --p-tar 0.9405 --p-spoof 0.05 --c-miss 1 --c-fa 10 --c-fa-spoof 10
-  python local/combine_asv_cm_scores.py \
-	 --asv-score-file $asv_score_cosine_cal_dir/asvspoof2024_eval_scores.csv \
-	 --cm-score-file $cm_score_dir/asvspoof2024_eval/scores_cal_p0.655.tsv \
-	 --out-score-file $asvspoof_score_dir/asvspoof2024_eval_scores.tsv \
-	 --p-tar 0.9405 --p-spoof 0.05 --c-miss 1 --c-fa 10 --c-fa-spoof 10
-  
+  for name in asvspoof2024_dev asvspoof2024_eval; do
+    echo "Combine ASV and countermeasure scores on $name"
+    python local/combine_asv_cm_scores.py \
+      --asv-score-file "$asv_score_cosine_cal_dir/${name}_scores.csv" \
+      --cm-score-file "$cm_score_dir/$name/scores_cal_p0.655.tsv" \
+      --out-score-file "$asvspoof_score_dir/${name}_scores.tsv" \
+      --p-tar 0.9405 --p-spoof 0.05 --c-miss 1 --c-fa 10 --c-fa-spoof 10
+  done
 fi
 
 if [ $stage -le 6 ];then
-  echo "convert to asvspoof5 format and eval with official tool"
-  python local/asvspoof_scores_to_asvspoof5_format.py \
-	 --ndx-file data/asvspoof2024_dev/trials_track2.csv \
-	 --asv-score-file $asv_score_cosine_cal_dir/asvspoof2024_dev_scores.csv \
-	 --cm-score-file $cm_score_dir/asvspoof2024_dev/scores_cal_p0.655.tsv \
-	 --asvspoof-score-file $asvspoof_score_dir/asvspoof2024_dev_scores.tsv \
-	 --out-score-file $asvspoof_score_dir/official/asvspoof2024_dev/score.tsv
-  python local/asvspoof_scores_to_asvspoof5_format.py \
-	 --ndx-file data/asvspoof2024_prog/trials_track2.csv \
-	 --asv-score-file $asv_score_cosine_cal_dir/asvspoof2024_prog_scores.csv \
-	 --cm-score-file $cm_score_dir/asvspoof2024_prog/scores_cal_p0.655.tsv \
-	 --asvspoof-score-file $asvspoof_score_dir/asvspoof2024_prog_scores.tsv \
-	 --out-score-file $asvspoof_score_dir/official/asvspoof2024_prog/score.tsv
-  python local/asvspoof_scores_to_asvspoof5_format.py \
-	 --ndx-file data/asvspoof2024_eval/trials_track2.csv \
-	 --asv-score-file $asv_score_cosine_cal_dir/asvspoof2024_eval_scores.csv \
-	 --cm-score-file $cm_score_dir/asvspoof2024_eval/scores_cal_p0.655.tsv \
-	 --asvspoof-score-file $asvspoof_score_dir/asvspoof2024_eval_scores.tsv \
-	 --out-score-file $asvspoof_score_dir/official/asvspoof2024_eval/score.tsv
+  for name in asvspoof2024_dev asvspoof2024_eval; do
+    echo "Run official Track 2 metrics on $name"
+    python local/asvspoof_scores_to_asvspoof5_format.py \
+      --ndx-file "data/$name/trials_track2.csv" \
+      --asv-score-file "$asv_score_cosine_cal_dir/${name}_scores.csv" \
+      --cm-score-file "$cm_score_dir/$name/scores_cal_p0.655.tsv" \
+      --asvspoof-score-file "$asvspoof_score_dir/${name}_scores.tsv" \
+      --out-score-file "$asvspoof_score_dir/official/$name/score.tsv"
 
-  python asvspoof5/evaluation-package/evaluation.py \
-	 --m t2_tandem \
-	 --sasv $asvspoof_score_dir/official/asvspoof2024_dev/score.tsv \
-	 --sasv_key data/asvspoof2024_dev/trials_track2_official.tsv \
-	 | tee $asvspoof_score_dir/official/asvspoof2024_dev/results.txt
-
+    python asvspoof5/evaluation-package/evaluation.py \
+      --m t2_tandem \
+      --sasv "$asvspoof_score_dir/official/$name/score.tsv" \
+      --sasv_key "data/$name/trials_track2_official.tsv" \
+      | tee "$asvspoof_score_dir/official/$name/results.txt"
+  done
 fi

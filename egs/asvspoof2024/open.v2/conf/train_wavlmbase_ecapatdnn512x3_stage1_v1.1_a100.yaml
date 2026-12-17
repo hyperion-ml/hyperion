@@ -1,0 +1,80 @@
+data:
+  train:
+    dataset:
+      class_names:
+      - spoof_det
+      aug_cfgs:
+      - conf/reverb_noise_aug.yaml
+      return_segment_info:
+      - spoof_det
+      target_sample_freq: 16000
+      wav_scale: 1
+    sampler:
+      sampler_type: seg_chunk_sampler
+      min_batch_size: 256
+      max_chunk_length: 2.0
+      min_chunk_length: 2.0
+    data_loader:
+      num_workers: 4
+  val:
+    dataset:
+      class_names:
+      - spoof_det
+      return_segment_info:
+      - spoof_det
+      target_sample_freq: 16000
+      wav_scale: 1
+    sampler:
+      sampler_type: bucketing_seg_sampler
+      max_batch_length: 1600.
+    data_loader:
+      num_workers: 4
+model: wavlmbase_ecapatdnn512x3_v1.0.yaml
+trainer:
+  optim:
+    opt_type: sgd
+    lr: 0.1
+    momentum: 0.9
+    weight_decay: 1e-3
+    # opt_type: adamw
+    # lr: 0.00001
+    # amsgrad: false
+    # beta1: 0.9
+    # beta2: 0.99
+    # weight_decay: 0.1
+  lrsched:
+    lrsch_type: exp_lr
+    decay_rate: 0.5
+    decay_steps: 12000
+    hold_steps: 6000
+    min_lr: 1e-06
+    warmup_steps: 3000
+    update_lr_on_opt_step: true
+  grad_clip: 5
+  use_amp: true
+  log_interval: 1000
+  epochs: 100
+  eff_batch_size: 256
+  target_key: spoof_det
+  train_mode: hf-feats-frozen-nograd
+# trainer:
+#   optim:
+#     opt_type: sgd
+#     lr: 0.4
+#     momentum: 0.9
+#     weight_decay: 4e-4
+#   lrsched:
+#     lrsch_type: exp_lr
+#     decay_rate: 0.5
+#     decay_steps: 7500
+#     hold_steps: 2600
+#     #min_lr: 4e-4
+#     min_lr: 1e-6
+#     warmup_steps: 2600
+#     update_lr_on_opt_step: true
+#   use_amp: true
+#   log_interval: 1000
+#   epochs: 35
+#   eff_batch_size: 1024
+#   target_key: spoof_det
+#   train_mode: hf-feats-frozen-nograd

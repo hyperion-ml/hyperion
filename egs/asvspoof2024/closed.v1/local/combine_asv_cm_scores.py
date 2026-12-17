@@ -15,15 +15,11 @@ from hyperion.utils import SegmentSet, TrialScores
 
 
 def log_sigmoid(x):
-    y = np.copy(x)
-    idx = y > -6
-    y[idx] = -np.log(1 + np.exp(-x[idx]))
-    return y
+    return -np.logaddexp(0, -x)
 
 
 def inv_log_sigmoid(x):
-    y = np.exp(x)
-    return np.log(y / (1 - y))
+    return x - np.log(-np.expm1(x))
 
 
 def combine_asv_cm_scores(

@@ -5,7 +5,7 @@
 #
 . ./cmd.sh
 . ./path.sh
-set -e
+set -eo pipefail
 
 stage=1
 prior=0.655
@@ -65,60 +65,56 @@ fus_idx=2 # fuses 2 systems
 
 
 
-score_files_dev=""
-score_files_prog=""
-for d in $system_dirs
-do
-  score_files_dev="$score_files_dev $d/asvspoof2024_dev/scores.tsv"
-  score_files_prog="$score_files_prog $d/asvspoof2024_prog/scores.tsv"
+score_files_dev=()
+score_files_eval=()
+for system_dir in $system_dirs; do
+  score_files_dev+=("$system_dir/asvspoof2024_dev/scores.tsv")
+  score_files_eval+=("$system_dir/asvspoof2024_eval/scores.tsv")
 done
 
 if [ $stage -le 1 ];then
   hyperion-train-verification-greedy-fusion \
-    --key-file data/asvspoof2024_dev/trials_track1.csv \
+    --key-files data/asvspoof2024_dev/trials_track1.csv \
     --system-names $system_names \
-    --score-files $score_files_dev \
-    --model-file $output_dir/fus.h5 \
-    --prior $prior --lambda-reg 1e-3 
+    --score-files "${score_files_dev[@]}" \
+    --model-file "$output_dir/fus.h5" \
+    --prior "$prior" --lambda-reg 1e-3
 
-  hyperion-eval-verification-greedy-fusion \
-    --ndx-file data/asvspoof2024_dev/trials_track1.csv \
-    --in-score-files $score_files_dev \
-    --out-score-file $output_dir/asvspoof2024_dev/scores.tsv \
-    --model-file $output_dir/fus.h5 --fus-idx $fus_idx
-    
-  hyperion-eval-verification-greedy-fusion \
-    --ndx-file data/asvspoof2024_prog/trials_track1.csv \
-    --in-score-files $score_files_prog \
-    --out-score-file $output_dir/asvspoof2024_prog/scores.tsv \
-    --model-file $output_dir/fus.h5 --fus-idx $fus_idx
+  for subset in dev eval; do
+    name=asvspoof2024_$subset
+    if [ "$subset" = dev ]; then
+      score_files=("${score_files_dev[@]}")
+    else
+      score_files=("${score_files_eval[@]}")
+    fi
+    hyperion-eval-verification-greedy-fusion \
+      --ndx-file "data/$name/trials_track1.csv" \
+      --in-score-files "${score_files[@]}" \
+      --out-score-file "$output_dir/$name/scores.tsv" \
+      --model-file "$output_dir/fus.h5" --fus-idx "$fus_idx"
 
     hyperion-eval-verification-metrics \
-    --key-files data/asvspoof2024_dev/trials_track1.csv \
-    --score-files $output_dir/asvspoof2024_dev/scores.tsv \
-    --key-names all \
-    --score-names all \
-    --p-tar 0.95 --c-miss 1 --c-fa 10 \
-    --output-file $output_dir/asvspoof2024_dev/results.tsv
-
+      --key-files "data/$name/trials_track1.csv" \
+      --score-files "$output_dir/$name/scores.tsv" \
+      --key-names all \
+      --score-names all \
+      --p-tar 0.95 --c-miss 1 --c-fa 10 \
+      --output-file "$output_dir/$name/results.tsv"
+  done
 fi
 
 if [ $stage -le 2 ];then
-  echo "convert to asvspoof5 format and eval with official tool"
-  python local/cm_scores_to_asvspoof5_format.py \
-	 --ndx-file data/asvspoof2024_dev/trials_track1.csv \
-	 --in-score-file $output_dir/asvspoof2024_dev/scores.tsv \
-	 --out-score-file $output_dir/asvspoof2024_dev/official/score.tsv
-  python local/cm_scores_to_asvspoof5_format.py \
-	 --ndx-file data/asvspoof2024_prog/trials_track1.csv \
-	 --in-score-file $output_dir/asvspoof2024_prog/scores.tsv \
-	 --out-score-file $output_dir/asvspoof2024_prog/official/score.tsv
+  for name in asvspoof2024_dev asvspoof2024_eval; do
+    echo "Run official Track 1 fusion metrics on $name"
+    python local/cm_scores_to_asvspoof5_format.py \
+      --ndx-file "data/$name/trials_track1.csv" \
+      --in-score-file "$output_dir/$name/scores.tsv" \
+      --out-score-file "$output_dir/$name/official/score.tsv"
 
-  python asvspoof5/evaluation-package/evaluation.py \
-	 --m t1 \
-	 --cm $output_dir/asvspoof2024_dev/official/score.tsv \
-	 --cm_key data/asvspoof2024_dev/trials_track1_official.tsv \
-	 | tee $output_dir/asvspoof2024_dev/official/results.txt
-
+    python asvspoof5/evaluation-package/evaluation.py \
+      --m t1 \
+      --cm "$output_dir/$name/official/score.tsv" \
+      --cm_key "data/$name/trials_track1_official.tsv" \
+      | tee "$output_dir/$name/official/results.txt"
+  done
 fi
-

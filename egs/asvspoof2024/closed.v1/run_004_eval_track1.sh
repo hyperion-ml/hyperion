@@ -5,7 +5,7 @@
 #
 . ./cmd.sh
 . ./path.sh
-set -e
+set -eo pipefail
 
 stage=1
 nnet_stage=1
@@ -73,7 +73,7 @@ logit_dir=exp/cm_scores/$nnet_name
 
 if [ $stage -le 2 ]; then
   nj=10
-  for name in asvspoof2024_dev asvspoof2024_prog asvspoof2024_eval
+  for name in asvspoof2024_dev asvspoof2024_eval
   do
     num_segs=$(wc -l data/$name/segments.csv | awk '{ print $1-1}')
     nj=$(($num_segs < $nj ? $num_segs:$nj))
@@ -101,63 +101,43 @@ fi
 
 prior=0.655
 if [ $stage -le 3 ];then
-  # ASVSpoof2024 p_spoof=0.05, c_miss=1, c_fa=10
-  # Target class is bonafide so p_tar=1-p_spoof=0.95
-  # effective prior for calibration
-  # prior = effective_prior(0.95, c_mis=1, c_fa=10)=0.655
-  
+  # Fit on dev with the effective prior for p_spoof=0.05, c_miss=1, c_fa=10.
   hyperion-train-verification-calibration \
     --key-files data/asvspoof2024_dev/trials_track1.csv \
-    --score-files $logit_dir/asvspoof2024_dev/scores.tsv \
-    --prior ${prior} \
-    --model-file $logit_dir/asvspoof2024_dev/cal_p${prior}.h5
+    --score-files "$logit_dir/asvspoof2024_dev/scores.tsv" \
+    --prior "$prior" \
+    --model-file "$logit_dir/asvspoof2024_dev/cal_p$prior.h5"
 
-  hyperion-eval-verification-calibration \
-    --ndx-file data/asvspoof2024_dev/trials_track1.csv \
-    --in-score-file $logit_dir/asvspoof2024_dev/scores.tsv \
-    --out-score-file $logit_dir/asvspoof2024_dev/scores_cal_p${prior}.tsv \
-    --model-file $logit_dir/asvspoof2024_dev/cal_p${prior}.h5
+  for name in asvspoof2024_dev asvspoof2024_eval; do
+    echo "Calibrate and evaluate Track 1 scores on $name"
+    hyperion-eval-verification-calibration \
+      --ndx-file "data/$name/trials_track1.csv" \
+      --in-score-file "$logit_dir/$name/scores.tsv" \
+      --out-score-file "$logit_dir/$name/scores_cal_p$prior.tsv" \
+      --model-file "$logit_dir/asvspoof2024_dev/cal_p$prior.h5"
 
-  hyperion-eval-verification-calibration \
-    --ndx-file data/asvspoof2024_prog/trials_track1.csv \
-    --in-score-file $logit_dir/asvspoof2024_prog/scores.tsv \
-    --out-score-file $logit_dir/asvspoof2024_prog/scores_cal_p${prior}.tsv \
-    --model-file $logit_dir/asvspoof2024_dev/cal_p${prior}.h5
-
-  hyperion-eval-verification-calibration \
-    --ndx-file data/asvspoof2024_eval/trials_track1.csv \
-    --in-score-file $logit_dir/asvspoof2024_eval/scores.tsv \
-    --out-score-file $logit_dir/asvspoof2024_eval/scores_cal_p${prior}.tsv \
-    --model-file $logit_dir/asvspoof2024_dev/cal_p${prior}.h5
-
-  hyperion-eval-verification-metrics \
-    --key-files data/asvspoof2024_dev/trials_track1.csv \
-    --score-files $logit_dir/asvspoof2024_dev/scores_cal_p${prior}.tsv \
-    --key-names all \
-    --score-names all \
-    --p-tar 0.95 --c-miss 1 --c-fa 10 \
-    --output-file $logit_dir/asvspoof2024_dev/results.tsv
+    hyperion-eval-verification-metrics \
+      --key-files "data/$name/trials_track1.csv" \
+      --score-files "$logit_dir/$name/scores_cal_p$prior.tsv" \
+      --key-names all \
+      --score-names all \
+      --p-tar 0.95 --c-miss 1 --c-fa 10 \
+      --output-file "$logit_dir/$name/results.tsv"
+  done
 fi
 
 if [ $stage -le 4 ];then
-  echo "convert to asvspoof5 format and eval with official tool"
-  python local/cm_scores_to_asvspoof5_format.py \
-	 --ndx-file data/asvspoof2024_dev/trials_track1.csv \
-	 --in-score-file $logit_dir/asvspoof2024_dev/scores_cal_p${prior}.tsv \
-	 --out-score-file $logit_dir/asvspoof2024_dev/official/score.tsv
-  python local/cm_scores_to_asvspoof5_format.py \
-	 --ndx-file data/asvspoof2024_prog/trials_track1.csv \
-	 --in-score-file $logit_dir/asvspoof2024_prog/scores_cal_p${prior}.tsv \
-	 --out-score-file $logit_dir/asvspoof2024_prog/official/score.tsv
-  python local/cm_scores_to_asvspoof5_format.py \
-	 --ndx-file data/asvspoof2024_eval/trials_track1.csv \
-	 --in-score-file $logit_dir/asvspoof2024_eval/scores_cal_p${prior}.tsv \
-	 --out-score-file $logit_dir/asvspoof2024_eval/official/score.tsv
+  for name in asvspoof2024_dev asvspoof2024_eval; do
+    echo "Run official Track 1 metrics on $name"
+    python local/cm_scores_to_asvspoof5_format.py \
+      --ndx-file "data/$name/trials_track1.csv" \
+      --in-score-file "$logit_dir/$name/scores_cal_p$prior.tsv" \
+      --out-score-file "$logit_dir/$name/official/score.tsv"
 
-  python asvspoof5/evaluation-package/evaluation.py \
-	 --m t1 \
-	 --cm $logit_dir/asvspoof2024_dev/official/score.tsv \
-	 --cm_key data/asvspoof2024_dev/trials_track1_official.tsv \
-	 | tee $logit_dir/asvspoof2024_dev/official/results.txt
-	 
+    python asvspoof5/evaluation-package/evaluation.py \
+      --m t1 \
+      --cm "$logit_dir/$name/official/score.tsv" \
+      --cm_key "data/$name/trials_track1_official.tsv" \
+      | tee "$logit_dir/$name/official/results.txt"
+  done
 fi
