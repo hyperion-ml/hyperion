@@ -19,6 +19,7 @@ cmd=$train_cmd
 
 help_message="Usage: $0 [options]
 Prepare VoxCeleb1 test data and VoxCeleb2 training data.
+VoxCeleb2 preparation includes the optional age/gender enrichment metadata.
 Options:
   --stage N --stop-stage N      Stage range (default: 1..1)
   --data-dir DIR                Output root (default: data/voxceleb)
@@ -64,19 +65,19 @@ if (( stage <= 1 && stop_stage >= 1 )); then
       --num-threads "$num_threads" --output-dir "$data_dir/voxceleb1_test" &
     job_pids+=("$!"); job_names+=(voxceleb1_test); job_logs+=("$log_dir/prepare_voxceleb1_test.log")
   fi
-  if [[ -f $data_dir/voxceleb2_train/.done && -s $data_dir/voxceleb2_train/dataset.yaml && -s $data_dir/voxceleb2_train/segments.csv && -s $data_dir/voxceleb2_train/recordings.csv ]]; then
+  if [[ -f $data_dir/voxceleb2_train/.done && -s $data_dir/voxceleb2_train/dataset.yaml && -s $data_dir/voxceleb2_train/segments.csv && -s $data_dir/voxceleb2_train/recordings.csv ]] && grep -q '^id,.*speaker_age' "$data_dir/voxceleb2_train/segments.csv"; then
     echo "[voxceleb][stage1] Already prepared voxceleb2_train"
   else
     $cmd --num-threads "$num_threads" --mem "$mem" --output-file "$log_dir/prepare_voxceleb2_train.log" -- \
-      hyperion-prepare-data voxceleb2 --corpus-dir "$voxceleb2_corpus_dir" --subset dev --use-kaldi-ids \
+      hyperion-prepare-data voxceleb2 --corpus-dir "$voxceleb2_corpus_dir" --subset dev --use-kaldi-ids --enrichment-metadata \
       --num-threads "$num_threads" --output-dir "$data_dir/voxceleb2_train" &
     job_pids+=("$!"); job_names+=(voxceleb2_train); job_logs+=("$log_dir/prepare_voxceleb2_train.log")
   fi
-  if [[ -f $data_dir/voxceleb2cat_train/.done && -s $data_dir/voxceleb2cat_train/dataset.yaml && -s $data_dir/voxceleb2cat_train/segments.csv && -s $data_dir/voxceleb2cat_train/recordings.csv ]]; then
+  if [[ -f $data_dir/voxceleb2cat_train/.done && -s $data_dir/voxceleb2cat_train/dataset.yaml && -s $data_dir/voxceleb2cat_train/segments.csv && -s $data_dir/voxceleb2cat_train/recordings.csv ]] && grep -q '^id,.*speaker_age' "$data_dir/voxceleb2cat_train/segments.csv"; then
     echo "[voxceleb][stage1] Already prepared voxceleb2cat_train"
   else
     $cmd --num-threads "$num_threads" --mem "$mem" --output-file "$log_dir/prepare_voxceleb2cat_train.log" -- \
-      hyperion-prepare-data voxceleb2 --corpus-dir "$voxceleb2_corpus_dir" --subset dev --cat-videos --use-kaldi-ids \
+      hyperion-prepare-data voxceleb2 --corpus-dir "$voxceleb2_corpus_dir" --subset dev --cat-videos --use-kaldi-ids --enrichment-metadata \
       --num-threads "$num_threads" --output-dir "$data_dir/voxceleb2cat_train" &
     job_pids+=("$!"); job_names+=(voxceleb2cat_train); job_logs+=("$log_dir/prepare_voxceleb2cat_train.log")
   fi
