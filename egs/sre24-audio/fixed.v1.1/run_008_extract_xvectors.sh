@@ -1,0 +1,166 @@
+#!/bin/bash
+# Copyright
+#                2020   Johns Hopkins University (Author: Jesus Villalba)
+# Apache 2.0.
+#
+set -e
+. ./path.sh
+. ./cmd.sh
+
+stage=1
+nnet_stage=""
+config_file=default_config.sh
+use_gpu=true
+xvec_chunk_length=120.0
+. parse_options.sh || exit 1
+. "$config_file"
+recipe_log "Starting at stage $stage with config $config_file (backend: $submit_backend)"
+
+if [ "$use_gpu" == "true" ];then
+  xvec_args="--use-gpu --chunk-length $xvec_chunk_length"
+  xvec_cmd=("${cuda_eval_cmd[@]}" --num-gpus 1 "$submit_mem_option" 6G)
+  recipe_log "GPU extraction with one GPU per task"
+else
+  xvec_cmd=("${train_cmd[@]}" "$submit_mem_option" 12G)
+  recipe_log "CPU extraction"
+fi
+
+if [ -z "$nnet_stage" ];then
+  nnet_stage=$max_nnet_stage
+fi
+
+if [ $nnet_stage -eq 1 ];then
+  nnet=$nnet_s1
+  nnet_name=$nnet_s1_name
+elif [ $nnet_stage -eq 2 ];then
+  nnet=$nnet_s2
+  nnet_name=$nnet_s2_name
+elif [ $nnet_stage -eq 3 ];then
+  nnet=$nnet_s3
+  nnet_name=$nnet_s3_name
+fi
+
+xvector_dir=exp/xvectors/$nnet_name
+
+train_datasets="sre_cts_superset"
+
+
+if [ $stage -le 1 ];then
+  recipe_stage=1
+  recipe_log "Extract x-vector training data $train_datasets"
+  nj=100
+  for name in $train_datasets
+  do
+    output_dir=$xvector_dir/$name
+    recipe_log "Extracting x-vectors for $name with $nj tasks into $output_dir"
+    submit_recipe_job "${xvec_cmd[@]}" --array "JOB=1:$nj" --output-file "$output_dir/log/extract_xvectors.JOB.log" -- \
+	      hyperion-extract-wav2xvectors ${xvec_args} \
+	      --part-idx JOB --num-parts $nj  \
+	      --random-utt-length --min-utt-length 10. --max-utt-length 60. \
+	      --recordings-file data/$name/recordings.csv \
+	      --vad csv:data/$name/vad.csv \
+	      --model-path $nnet \
+	      --output-spec ark,csv:$output_dir/xvector.JOB.ark,$output_dir/xvector.JOB.csv
+    # for JOB in 10
+    # do
+    #   "${xvec_cmd[@]}" --output-file "$output_dir/log/extract_xvectors.$JOB.log" -- \
+    # 		hyperion-extract-wav2xvectors ${xvec_args} \
+    # 		--part-idx $JOB --num-parts $nj  \
+    # 	        --random-utt-length --min-utt-length 10. --max-utt-length 60. \
+    # 		--recordings-file data/$name/recordings.csv \
+    # 		--vad csv:data/$name/vad.csv \
+    # 		--model-path $nnet \
+    # 		--output-spec ark,csv:$output_dir/xvector.$JOB.ark,$output_dir/xvector.$JOB.csv &
+    # done
+    # wait
+    hyperion-tables cat \
+		    --table-type features \
+		    --output-file $output_dir/xvector.csv --num-tables $nj
+  done
+fi
+
+train_datasets="sre16_eval_train
+sre21_audio_eval_enroll
+sre21_audio_eval_test
+sre21_audio-visual_eval_test"
+
+if [ $stage -le 2 ];then
+  recipe_stage=2
+  recipe_log "Extract x-vectors training data $train_datasets"
+  nj=100
+  for name in $train_datasets
+  do
+    output_dir=$xvector_dir/$name
+    recipe_log "Extracting x-vectors for $name with $nj tasks into $output_dir"
+    submit_recipe_job "${xvec_cmd[@]}" --array "JOB=1:$nj" --output-file "$output_dir/log/extract_xvectors.JOB.log" -- \
+	      hyperion-extract-wav2xvectors ${xvec_args} \
+	      --part-idx JOB --num-parts $nj  \
+	      --recordings-file data/$name/recordings.csv \
+	      --vad csv:data/$name/vad.csv \
+	      --model-path $nnet \
+	      --output-spec ark,csv:$output_dir/xvector.JOB.ark,$output_dir/xvector.JOB.csv
+    # for JOB in 13
+    # do
+    #   "${xvec_cmd[@]}" --output-file "$output_dir/log/extract_xvectors.$JOB.log" -- \
+    # 		hyperion-extract-wav2xvectors ${xvec_args} \
+    # 		--part-idx $JOB --num-parts $nj  \
+    # 		--recordings-file data/$name/recordings.csv \
+    # 		--vad csv:data/$name/vad.csv \
+    # 		--model-path $nnet \
+    # 		--output-spec ark,csv:$output_dir/xvector.$JOB.ark,$output_dir/xvector.$JOB.csv &
+    # done
+    # wait
+    hyperion-tables cat \
+		    --table-type features \
+		    --output-file $output_dir/xvector.csv --num-tables $nj
+  done
+fi
+
+if [ $stage -le 3 ]; then
+  recipe_stage=3
+  recipe_log "Extracts x-vectors for evaluation"
+  max_jobs=100
+  for name in sre21_audio_dev_enroll sre21_audio_dev_test sre21_audio-visual_dev_test sre24_audio_dev_test sre24_audio-visual_dev_test sre24_audio_eval_test sre24_audio-visual_eval_test
+  do
+    num_segs=$(wc -l data/$name/segments.csv | awk '{ print $1-1}')
+    nj=$(($num_segs < $max_jobs ? $num_segs:$max_jobs))
+    output_dir=$xvector_dir/$name
+    recipe_log "Extracting x-vectors for $name with $nj tasks into $output_dir"
+    submit_recipe_job "${xvec_cmd[@]}" --array "JOB=1:$nj" --output-file "$output_dir/log/extract_xvectors.JOB.log" -- \
+	      hyperion-extract-wav2xvectors ${xvec_args} \
+	      --part-idx JOB --num-parts $nj  \
+	      --vad csv:data/$name/vad.csv \
+	      --recordings-file data/$name/recordings.csv \
+	      --model-path $nnet  \
+	      --output-spec ark,csv:$output_dir/xvector.JOB.ark,$output_dir/xvector.JOB.csv
+    hyperion-tables cat \
+		    --table-type features \
+		    --output-file $output_dir/xvector.csv --num-tables $nj
+
+  done
+fi
+
+if [ $stage -le 4 ];then
+  recipe_stage=4
+  recipe_log "Extracts x-vectors for multi-speaker enrollment datasets"
+  max_jobs=20
+  for name in sre24_audio_dev_enroll sre24_audio_eval_enroll
+  do
+    num_segs=$(wc -l data/$name/segments.csv | awk '{ print $1-1}')
+    nj=$(($num_segs < $max_jobs ? $num_segs:$max_jobs))
+    output_dir=$xvector_dir/$name
+    recipe_log "Extracting x-vectors for $name with $nj tasks into $output_dir"
+    submit_recipe_job "${xvec_cmd[@]}" --array "JOB=1:$nj" --output-file "$output_dir/log/extract_xvectors.JOB.log" -- \
+	      hyperion-extract-wav2xvectors ${xvec_args} \
+	      --part-idx JOB --num-parts $nj  \
+	      --recordings-file data/$name/recordings.csv \
+	      --vad csv:data/$name/vad_mixed.csv \
+	      --model-path $nnet  \
+	      --output-spec ark,csv:$output_dir/xvector.JOB.ark,$output_dir/xvector.JOB.csv
+    hyperion-tables cat \
+		    --table-type features \
+		    --output-file $output_dir/xvector.csv --num-tables $nj
+
+  done
+
+fi

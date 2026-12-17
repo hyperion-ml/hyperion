@@ -27,7 +27,7 @@ if [ $stage -le 1 ]; then
   for name in $datasets
   do
     hyp_utils/create_data_split_dirs.sh \
-      exp/xvector_audios/$name \
+      exp/proc_audio/$name \
       $USER/hyp-data/sre24-audio/xvector_audios/$name $nodes
   done
 fi

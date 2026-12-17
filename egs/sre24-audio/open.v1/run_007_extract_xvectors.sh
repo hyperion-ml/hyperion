@@ -145,9 +145,10 @@ if [ $stage -le 3 ]; then
     echo "Extracting x-vectors for $name"
     $xvec_cmd JOB=1:$nj $output_dir/log/extract_xvectors.JOB.log \
 	      hyp_utils/conda_env.sh --num-gpus $num_gpus \
-	      ${extract_bin} ${xvec_args} ${vad_args} \
+	      ${extract_bin} ${xvec_args} \
 	      --part-idx JOB --num-parts $nj  \
 	      --recordings-file data/$name/recordings.csv \
+	      --vad csv:data/$name/vad.csv \
 	      --model-path $nnet  \
 	      --output-spec ark,csv:$output_dir/xvector.JOB.ark,$output_dir/xvector.JOB.csv
     hyperion-tables cat \
@@ -168,7 +169,7 @@ if [ $stage -le 4 ];then
     echo "Extracting x-vectors for $name"
     $xvec_cmd JOB=1:$nj $output_dir/log/extract_xvectors.JOB.log \
 	      hyp_utils/conda_env.sh --num-gpus $num_gpus \
-	      ${extract_bin} ${xvec_args} ${vad_args} \
+	      ${extract_bin} ${xvec_args} \
 	      --part-idx JOB --num-parts $nj  \
 	      --recordings-file data/$name/recordings.csv \
 	      --vad csv:data/$name/vad_mixed.csv \

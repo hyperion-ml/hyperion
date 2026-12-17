@@ -5,6 +5,7 @@
 #
 . ./cmd.sh
 . ./path.sh
+. ./local/calibration_trials.sh
 set -e
 
 stage=1
@@ -239,12 +240,13 @@ if [ $stage -le 4 ];then
   do
     data_enroll=$(echo ${data}_enroll | sed 's@audio-visual@audio@')
     data_test=${data}_test
+    ndx_file=$(calibration_trials_file "$data_test") || exit 1
     (
       echo "Eval calibration V2 folds for $data in ${score_plda_cal_dir}"
       $train_cmd ${score_plda_cal_dir}/log/$data.log \
 		     hyp_utils/conda_env.sh \
 		     local/eval_verification_calibration_v2.py \
-		     --ndx-file data/$data_test/trials.tsv \
+		     --ndx-file "$ndx_file" \
 		     --in-score-file $score_plda_dir/${data}_scores.tsv \
 		     --out-score-file ${score_plda_cal_dir}/${data}_scores.tsv \
 		     --model-file ${score_plda_cal_dir}/calibration.h5
@@ -483,12 +485,13 @@ if [ $stage -le -8 ];then
   do
     data_enroll=$(echo ${data}_enroll | sed 's@audio-visual@audio@')
     data_test=${data}_test
+    ndx_file=$(calibration_trials_file "$data_test") || exit 1
     (
       echo "Eval calibration V2 cheating for $data in ${score_plda_cal_dir}"
       $train_cmd ${score_plda_cal_dir}/log/$data.log \
 		     hyp_utils/conda_env.sh \
 		     local/eval_verification_calibration_v2.py \
-		     --ndx-file data/$data_test/trials.tsv \
+		     --ndx-file "$ndx_file" \
 		     --in-score-file $score_plda_dir/${data}_scores.tsv \
 		     --out-score-file ${score_plda_cal_dir}/${data}_scores.tsv \
 		     --model-file ${score_plda_cal_dir}/calibration.h5
@@ -698,12 +701,13 @@ if [ $stage -le 10 ];then
   do
     data_enroll=$(echo ${data}_enroll | sed 's@audio-visual@audio@')
     data_test=${data}_test
+    ndx_file=$(calibration_trials_file "$data_test") || exit 1
     (
       echo "Eval calibration V2.1 for $data in ${score_plda_cal_dir}"
       $train_cmd ${score_plda_cal_dir}/log/$data.log \
 		     hyp_utils/conda_env.sh \
 		     local/eval_verification_calibration_v2.1.py \
-		     --ndx-file data/$data_test/trials.tsv \
+		     --ndx-file "$ndx_file" \
 		     --in-score-file $score_plda_dir/${data}_scores.tsv \
 		     --out-score-file ${score_plda_cal_dir}/${data}_scores.tsv \
 		     --model-files ${score_plda_cal_dir}/calibration_{fold0,fold1,cheat}.h5 \
@@ -1161,12 +1165,13 @@ if [ $stage -le 18 ];then
   do
     data_enroll=$(echo ${data}_enroll | sed 's@audio-visual@audio@')
     data_test=${data}_test
+    ndx_file=$(calibration_trials_file "$data_test") || exit 1
     (
       echo "Eval calibration V2 cheating for $data in ${score_plda_cal_dir}"
       $train_cmd ${score_plda_cal_dir}/log/$data.log \
 		     hyp_utils/conda_env.sh \
 		     local/eval_verification_calibration_v2.py \
-		     --ndx-file data/$data_test/trials.tsv \
+		     --ndx-file "$ndx_file" \
 		     --in-score-file $score_plda_dir/${data}_scores.tsv \
 		     --out-score-file ${score_plda_cal_dir}/${data}_scores.tsv \
 		     --model-file ${score_plda_cal_dir}/calibration.h5

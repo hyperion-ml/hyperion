@@ -16,6 +16,7 @@
 #
 use strict;
 use warnings;
+use Errno qw(EEXIST);
 use File::Basename;
 use File::Spec;
 use Getopt::Long;
@@ -48,10 +49,13 @@ Usage: utils/create_data_link.pl <data-archive1> [<data-archive2> ... ]
  e.g.: utils/create_data_link.pl foo/bar/egs.3.4.ark foo/bar/egs.3.5.ark
  (note: the dirname, e.g. foo/bar/, must be the same in all cases).
 
+Option: --no-overwrite preserves existing files and symbolic links.
+
 See also utils/remove_data_links.sh
 EOU
 
-GetOptions();
+my $no_overwrite = 0;
+GetOptions('no-overwrite' => \$no_overwrite) || die $Usage;
 
 if (@ARGV == 0) {
   die $Usage;
@@ -109,10 +113,11 @@ foreach my $fullpath (@ARGV) {
   my $dir_index = $total % $num_storage + 1;
 
   # Make the symbolic link.
-  if (-e $fullpath) {
+  if (!$no_overwrite && -e $fullpath) {
     unlink($fullpath);
   }
   if (symlink("storage/$dir_index/$basename", $fullpath) != 1) { # failure
+    next if $no_overwrite && $! == EEXIST;
     $ret = 1;  # will exit with error status.
   }
 }

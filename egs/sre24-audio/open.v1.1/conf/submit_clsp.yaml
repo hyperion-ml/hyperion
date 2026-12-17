@@ -1,0 +1,15 @@
+# CLSP Slurm policy for CPU jobs and standard GPU jobs.
+num_gpus: 0
+num_threads: 1
+base_options:
+  - --nodes=1
+  - --ntasks-per-node=1
+cpu_options:
+  - --partition=cpu
+default_gpu_type: default
+gpu_types:
+  default:
+    options:
+      - --partition=gpu
+      - --gpus={num_gpus}
+      - --exclude=c24,c27,c17,c18,c26,c09,c10,c11

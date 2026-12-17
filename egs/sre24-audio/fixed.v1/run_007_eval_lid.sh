@@ -106,8 +106,8 @@ if [ $stage -le 4 ];then
 	   --enroll-map-file data/sre24_audio_eval_enroll/enrollment.csv \
 	   --enroll-segments-file data/sre24_audio_eval_enroll/segments.csv \
 	   --test-segments-file data/$name/segments.csv \
-	   --ndx-file data/$name/trials.tsv
-    cp data/$name/trials.tsv data/$name/trials_ext.tsv
+	   --ndx-file data/$name/trials.tsv \
+	   --output-file data/$name/trials_lid.tsv
   done
   
 fi

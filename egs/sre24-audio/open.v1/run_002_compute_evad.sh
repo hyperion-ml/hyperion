@@ -73,12 +73,12 @@ if [ $stage -le 2 ];then
 	       --part-idx JOB --num-parts $nj || exit 1
 
     hyperion-tables cat \
-		    --table-type features \
+		    --table-type vads \
 		    --output-file $vad_dir/$name/vad.csv --num-tables $nj
-    hyperion-dataset add_features \
+    hyperion-dataset add_vads \
 		     --dataset data/$name \
-		     --features-name vad \
-		     --features-file $vad_dir/$name/vad.csv
+		     --vads-name vad \
+		     --vads-file $vad_dir/$name/vad.csv
   done
 fi
 

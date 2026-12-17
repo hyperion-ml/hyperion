@@ -42,6 +42,6 @@ if [ $stage -le 1 ]; then
     --data.val.dataset.recordings-file $val_data_dir/recordings.csv \
     --data.val.dataset.segments-file $val_data_dir/segments.csv \
     --trainer.exp-path $nnet_s1_dir \
-    --num-gpus $ngpu \
+    --num-gpus $ngpu
 fi
 

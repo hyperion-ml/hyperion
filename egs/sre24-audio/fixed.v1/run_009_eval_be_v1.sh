@@ -5,6 +5,7 @@
 #
 . ./cmd.sh
 . ./path.sh
+. ./local/calibration_trials.sh
 set -e
 
 stage=2
@@ -168,7 +169,7 @@ if [ $stage -le 4 ];then
     data_test=${data}_test
     (
       echo "Eval calibration V1 for $data in ${score_plda_dir}_cal_v1"
-      $train_cmd ${score_plda_dir}/log/$data.log \
+      $train_cmd "${score_plda_dir}_cal_v1/log/eval_calibration_$data.log" \
 		 hyp_utils/conda_env.sh \
 		 hyperion-eval-verification-calibration \
 		 --ndx-file data/$data_test/trials.tsv \
@@ -205,7 +206,7 @@ if [ $stage -le 5 ];then
     data_test=${data}_test
     (
       echo "Eval calibration V2 for $data in ${score_plda_dir}_cal_v2"
-      $train_cmd ${score_plda_dir}/log/$data.log \
+      $train_cmd "${score_plda_dir}_cal_v2/log/eval_calibration_$data.log" \
 		 hyp_utils/conda_env.sh \
 		 local/eval_verification_calibration_v2.py \
 		 --ndx-file data/$data_test/trials.tsv \
@@ -469,12 +470,13 @@ if [ $stage -le 10 ];then
   do
     data_enroll=$(echo ${data}_enroll | sed 's@audio-visual@audio@')
     data_test=${data}_test
+    ndx_file=$(calibration_trials_file "$data_test") || exit 1
     (
       echo "Eval calibration V2 folds for $data in ${score_plda_cal_dir}"
       $train_cmd ${score_plda_cal_dir}/log/$data.log \
 		     hyp_utils/conda_env.sh \
 		     local/eval_verification_calibration_v2.py \
-		     --ndx-file data/$data_test/trials.tsv \
+		     --ndx-file "$ndx_file" \
 		     --in-score-file $score_plda_dir/${data}_scores.tsv \
 		     --out-score-file ${score_plda_cal_dir}/${data}_scores.tsv \
 		     --model-file ${score_plda_cal_dir}/calibration.h5

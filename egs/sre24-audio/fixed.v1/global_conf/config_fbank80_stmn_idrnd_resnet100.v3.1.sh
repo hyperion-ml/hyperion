@@ -19,7 +19,7 @@ nnet_s1_name=$nnet_name.s1
 nnet_s1_dir=exp/xvector_nnets/$nnet_s1_name
 nnet_s1=$nnet_s1_dir/model_ep0062.pth
 
-nnet_s2_base_cfg=conf/train_fbank64_stmn_nb_fwseres2net50w26s8_xvec_stage2_v3.2.1.yaml
+nnet_s2_base_cfg=conf/train_fbank64_stmn_nb_fwseres2net50w26s8_xvec_stage2_v3.2.yaml
 nnet_name=${feat_type}_idrnd_resnet100.v3.1
 nnet_s2_name=${nnet_name}.s2
 nnet_s2_dir=exp/xvector_nnets/$nnet_s2_name
