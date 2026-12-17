@@ -37,6 +37,7 @@ from .mozilla_commonvoice import CommonVoiceDataPrep
 from .musan import MusanDataPrep
 from .ravdess import RAVDESSPrep
 from .rirs import RIRSDataPrep
+from .sitw import SITWDataPrep
 from .sonar import SONARDataPrep
 from .spoofceleb import SpoofCelebDataPrep
 from .sre16 import SRE16DataPrep
@@ -48,6 +49,7 @@ from .sre24 import SRE24DataPrep
 from .sre_cts_superset import SRECTSSupersetDataPrep
 from .vctk import VCTKDataPrep
 from .voice_privacy_attacker_challenge import VoicePrivacyAttackerChallengeDataPrep
+from .voices_challenge import VoicesChallengeDataPrep
 from .voxblink1 import VoxBlink1DataPrep
 from .voxblink2 import VoxBlink2DataPrep
 from .voxceleb1 import VoxCeleb1DataPrep

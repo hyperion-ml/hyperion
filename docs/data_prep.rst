@@ -156,6 +156,70 @@ majority, the field is blank. Automatic transcripts are omitted from
 ``segments.csv``. Gender and dialect are also omitted. The preparer uses the
 already cropped audio and requires neither source timestamps nor video tags.
 
+VOiCES Challenge 2019
+---------------------
+
+``voices_challenge`` prepares the official speaker-recognition development
+and evaluation protocols. Each subset produces one bundle with both the
+enrollment and test WAVs, an ``enrollment`` map, and a labeled ``trials`` key.
+The preparer uses the speaker-recognition release files. The fixed and
+open training tracks share these protocols.
+
+.. code-block:: bash
+
+   hyperion-prepare-data voices_challenge --corpus-dir /data/VOiCES_challenge \
+     --subset dev --output-dir data/voices_challenge_dev
+   hyperion-prepare-data voices_challenge --corpus-dir /data/VOiCES_challenge \
+     --subset eval --output-dir data/voices_challenge_eval
+
+Development audio and lists are under
+``Development_Data/Speaker_Recognition``. Evaluation audio and unlabeled
+lists are under ``Speaker_Recognition``. Evaluation also requires the
+``VOiCES_challenge_2019_eval.SID.map`` and
+``VOiCES_challenge_2019_eval.SID.trial-keys.lst`` files from
+``VOiCES_challenge_2019_post-eval-release``. The labels ``tgt`` and ``imp``
+become ``target`` and ``nontarget``.
+
+The official enrollment model IDs are preserved. Segment and recording IDs
+use the release WAV stem, including the anonymized IDs for evaluation.
+``--use-kaldi-ids`` adds the source speaker prefix to those IDs and their
+references in the enrollment map and trial key. The ``speaker`` column uses
+``libri-<id>`` to match LibriSpeech. The ``room`` column distinguishes
+clean-source enrollment (``src``) from room recordings such as ``rm3``.
+Other source metadata includes the chapter, segment, distractor, microphone,
+and loudspeaker angle when available.
+
+Speakers in the Wild (SITW)
+---------------------------
+
+``sitw`` prepares one bundle for either official SITW subset, ``dev`` or
+``eval``. It reads the original FLAC files from ``<subset>/audio``, the
+enrollment and test lists from ``<subset>/lists``, and the labeled keys and
+recording metadata from ``<subset>/keys``.
+
+.. code-block:: bash
+
+   hyperion-prepare-data sitw --corpus-dir /data/SITW \
+     --subset dev --output-dir data/sitw_dev
+   hyperion-prepare-data sitw --corpus-dir /data/SITW \
+     --subset eval --output-dir data/sitw_eval
+
+The bundle has ``enroll_core`` and ``enroll_assist`` enrollment maps and
+four trial keys, ``core-core``, ``core-multi``, ``assist-core``, and
+``assist-multi``. Each key contains the official listed trials and labels.
+The auxiliary analysis keys are separate from these four protocols.
+Enrollment model IDs retain their original leading zeros.
+
+Core enrollment and both test conditions use complete release clips.
+Assist enrollment references virtual segments with the released start and
+end times. The full FLAC is available through the segment's ``recording``
+reference. The ``start`` field is relative to that FLAC. The
+``session_start`` and ``session_end`` metadata refer to the original session.
+Multi-speaker test clips retain the released person-of-interest label in
+``poi``. The ``speaker`` label applies to single-speaker clips and the
+annotated Assist excerpts. ``--use-kaldi-ids`` adds the SITW POI prefix to
+recording and segment IDs while keeping model IDs in their released form.
+
 Common Voice dialect mappings
 ------------------------------
 

@@ -97,7 +97,7 @@ class EnrollmentMap(InfoTable):
     @classmethod
     def load(cls: Type[T], file_path: PathLike, sep: Optional[str] = None) -> T:
         """
-        Load an EnrollmentMap from file.
+        Load an EnrollmentMap from file, preserving IDs as strings.
 
         Args:
             file_path (PathLike): File to read.
@@ -122,7 +122,9 @@ class EnrollmentMap(InfoTable):
             if sep is None:
                 sep = "\t" if ".tsv" in ext else ","
 
-            df = pd.read_csv(file_path, sep=sep)
+            df = pd.read_csv(
+                file_path, sep=sep, dtype={"id": str, "modelid": str, "segmentid": str}
+            )
 
         return cls(df)
 
