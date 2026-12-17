@@ -82,10 +82,9 @@ def init_data(
         logging.info("init %s dataloader", partition)
 
     num_workers = kwargs["data_loader"]["num_workers"]
-    num_workers_per_gpu = int((num_workers + num_gpus - 1) / num_gpus)
     largs = (
         {
-            "num_workers": num_workers_per_gpu,
+            "num_workers": int((num_workers + num_gpus - 1) / num_gpus),
             "pin_memory": True,
             "persistent_workers": True,
         }
