@@ -15,7 +15,7 @@ Keep general preparation contracts here. Keep dataset-specific layouts, attack/m
 Each data prep class should:
 
 1. Parse one external speech dataset layout.
-2. Build Hyperion metadata tables such as `RecordingSet`, `SegmentSet`, `ClassInfo`, `EnrollmentMap`, `TrialKey`, or `TrialNdx`.
+2. Build Hyperion metadata tables such as `RecordingSet`, `SegmentSet`, `ClassInfo`, `EnrollmentMap`, `TrialKey`, `TrialNdx`, or `ProbeKey`.
 3. Save a `HyperDataset` bundle under `output_dir`.
 4. Register itself as a `hyperion-prepare-data` subcommand through `DataPrep.registry`.
 
@@ -28,6 +28,7 @@ dataset = HyperDataset(
     classes=classes,
     enrollments=enrollments,
     trials=trials,
+    probes=probes,
     sparse_trials=False,
 )
 dataset.save(self.output_dir)
@@ -49,6 +50,7 @@ data/my_dataset/
   language.csv
   enrollment.csv
   trials.csv
+  probes.csv
 ```
 
 Typical `dataset.yaml`:
@@ -64,9 +66,11 @@ enrollments:
   enrollment: enrollment.csv
 trials:
   trials: trials.csv
+probes:
+  probes: probes.csv
 ```
 
-Only `segments` is conceptually required by `HyperDataset`. In data prep classes for speech corpora, `recordings` is almost always produced too. `classes`, `enrollments`, and `trials` are optional and task-dependent.
+Only `segments` is conceptually required by `HyperDataset`. In data prep classes for speech corpora, `recordings` is almost always produced too. `classes`, `enrollments`, `trials`, and `probes` are optional and task-dependent.
 
 ## Core Table Semantics
 
@@ -88,6 +92,7 @@ Common columns:
 - `speaker`: compatible real speaker identity; see the speaker semantics below.
 - `gender`: gender class id.
 - `language`: language class id, preferably ISO 639-3 alpha-3 such as `eng`.
+- `language_est`: automatically estimated spoken language, preferably ISO 639-3 alpha-3. Document whether the estimate applies to the utterance, video, or speaker.
 - `transcript`: original transcript text when available.
 - `corpusid`: broad corpus/source identifier.
 - `dataset`: dataset prep identifier, usually `self.dataset_name()`.
@@ -131,6 +136,7 @@ The class table name should match the segment column it describes:
 - `segments["speaker"]` -> `classes["speaker"]` saved as `speaker.csv`.
 - `segments["gender"]` -> `classes["gender"]` saved as `gender.csv`.
 - `segments["language"]` -> `classes["language"]` saved as `language.csv`.
+- `segments["language_est"]` -> `classes["language_est"]` saved as `language_est.csv` when a class vocabulary is useful.
 
 Required column:
 
@@ -172,6 +178,12 @@ For CSV-style trial files, common columns are:
 For spoofing or one-vs-many tasks, some prep scripts create `TrialKey` directly and save it.
 
 Preserve exactly the official listed pairs and labels: unlisted pairs are not automatically nontargets. Validate enrollment membership and trial references after final ID conversion, including `use_kaldi_ids`. When enrollment audio is in a separate output bundle, document which bundle supplies it and ensure its model IDs match the trial keys. Keep official verification protocols separate from additional spoof-detection keys or keys based on reinterpreted labels.
+
+### `ProbeKey`
+
+For open-set identification with an implicit gallery-by-probe score matrix, save the gallery as an `EnrollmentMap` under `enrollments` and the probe ground truth as a `ProbeKey` under `probes`. The probe CSV has `modelid,segmentid` columns, with one row per probe segment. A known probe's `modelid` identifies its model in the paired gallery. Leave `modelid` empty for unknown probes.
+
+Give paired gallery and probe manifests distinct filenames. Validate their segment references, model membership, and any released completeness constraints before saving. Preserve the released protocol assignments when applying optional speaker alias mappings to training labels.
 
 ### Other Table Families
 
@@ -252,9 +264,11 @@ A typical `_prepare()` implementation should follow this order:
 8. Add `target_sample_freq` when requested.
 9. Build a `SegmentSet` with `id`, normalized labels, provenance, duration, and audio bandwidth.
 10. Build relevant `ClassInfo` tables from segment labels and metadata.
-11. Build `EnrollmentMap`, `TrialKey`, or `TrialNdx` for evaluation subsets.
+11. Build `EnrollmentMap`, `TrialKey`, `TrialNdx`, or `ProbeKey` for evaluation subsets.
 12. Construct `HyperDataset` and call `dataset.save(self.output_dir)`.
 13. Log useful counts such as number of segments, recordings, speakers, trials, and excluded files. Return normally so inherited `prepare()` can mark completion.
+
+For corpora with millions of recordings, prefer bounded batches and incremental writing of large manifests. Pass the completed manifest paths to `HyperDataset` so registration can keep the tables on disk. See `voxblink2.py` for an example.
 
 ## ID Conventions
 
@@ -275,13 +289,13 @@ When `use_kaldi_ids` is enabled, segment ids often include the speaker id prefix
 rec_ids = [f"{speaker}-{recording_id}" for recording_id, speaker in zip(rec_ids, speakers)]
 ```
 
-Keep enrollment and trial ids aligned with the final segment ids. This is the most common source of broken prepared datasets.
+Keep enrollment, trial, and probe references aligned with the final segment IDs. Preserve leading zeros in released IDs. A confirmed speaker alias can change the `speaker` label and class table while recording and segment IDs continue to identify the original audio.
 
 ## Language, Gender, and Common Label Conventions
 
 Use consistent normalized labels:
 
-- Languages should usually be ISO 639-3 alpha-3 codes such as `eng`. Use `DataPrep._language_to_alpha3(...)` when converting language names.
+- Languages should usually be ISO 639-3 alpha-3 codes such as `eng`. Use `DataPrep._language_to_alpha3(...)` when converting language names. Put model-inferred labels in `language_est` and document how estimates are aggregated and how ties or missing predictions are handled.
 - Gender labels are usually lowercase `m` and `f` when the source supports binary labels.
 - Spoof labels commonly use `bonafide` and `spoof`.
 - Store unknown/inapplicable categorical values as missing values, not literal strings such as `"None"`, `"N/A"`, or `"unknown"` that would become classifier classes. Preserve a released raw label separately when needed for provenance.
@@ -343,7 +357,7 @@ Checklist:
 
 ### Validation scope
 
-Test the saved outputs, not only private row parsers. Cover applicable subset/system selections, stable IDs across overlapping selections, unique IDs within unions, recording/segment alignment, class vocabularies, and enrollment/trial references. For spoofing datasets, also check source/target speaker semantics, missing component names, component-use/resynthesis implications, and preservation of source detection labels. Include meaningful missing/corrupt-input and protocol-consistency cases, and verify that failed preparation does not leave a success marker.
+Test the saved outputs, not only private row parsers. Cover applicable subset/system selections, stable IDs across overlapping selections, unique IDs within unions, recording/segment alignment, class vocabularies, and enrollment, trial, and probe references. Where applicable, verify that speaker merges preserve audio IDs, exclusions remove all associated rows, and unknown probes reload with a missing model ID. For spoofing datasets, also check source/target speaker semantics, missing component names, component-use/resynthesis implications, and preservation of source detection labels. Include meaningful missing/corrupt-input and protocol-consistency cases, and verify that failed preparation does not leave a success marker.
 
 Use small fixtures and honor `num_threads` for audio inspection. Read-only checks of actual release metadata can verify layouts and published counts without preparing the corpus. Full corpus preparation, extraction, or corpus-wide audio inspection is a separate action: do not run it implicitly as a test of an implementation. Honor any user instruction to leave that execution to them.
 
@@ -360,7 +374,7 @@ print(ds.describe()["msg"])
 
 - The new class is not imported in `hyperion/data_prep/__init__.py`, so no CLI subcommand appears.
 - Segment ids do not match recording ids or the `recording` column.
-- Trial/enrollment `segmentid` values use raw corpus ids instead of final Hyperion segment ids.
+- Trial, enrollment, or probe `segmentid` values use raw corpus IDs instead of final Hyperion segment IDs.
 - A `ClassInfo` table contains labels that do not match the corresponding segment column.
 - Durations are missing for corpora where downstream samplers expect `segments.duration`.
 - Source metadata contains duplicate ids and the prep script does not resolve them deterministically.
@@ -370,5 +384,6 @@ When in doubt, compare against a nearby prep class for the same family:
 
 - Directory of independent audio files: `audio_dir.py`.
 - Speaker recognition with enrollment/trials: `voxceleb1.py`, `sitw.py`, `sre16.py`.
+- Open-set identification with a gallery and probe key: `voxblink1.py`.
 - ASVspoof/spoofing tasks: `asvspoof2024.py`.
 - Read-speech corpora with transcripts/books/chapters: `librispeech.py`, `libritts.py`, `libriheavy.py`.
