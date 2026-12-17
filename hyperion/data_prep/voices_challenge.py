@@ -34,8 +34,7 @@ _EVAL_SID = "VOiCES_challenge_2019_eval.SID"
 class VoicesChallengeDataPrep(DataPrep):
     """Prepare the official VOiCES 2019 speaker-recognition protocol.
 
-    Each bundle contains enrollment and test audio, the official model
-    enrollment map, and the labeled trial key for one challenge subset.
+    A bundle can contain the full challenge subset or one protocol partition.
 
     Attributes:
         corpus_dir (Path): Root of the extracted VOiCES challenge release.
@@ -44,6 +43,7 @@ class VoicesChallengeDataPrep(DataPrep):
         use_kaldi_ids (bool): Whether to prefix segment IDs with the speaker ID.
         target_sample_freq (Optional[int]): Downstream audio resampling rate.
         num_threads (int): Workers used to inspect WAV headers.
+        partition (Optional[str]): Enrollment or test, or None for the full subset.
     """
 
     def __init__(
@@ -54,6 +54,7 @@ class VoicesChallengeDataPrep(DataPrep):
         use_kaldi_ids: bool = False,
         target_sample_freq: Optional[int] = None,
         num_threads: int = 10,
+        partition: Optional[str] = None,
     ) -> None:
         if subset not in ("dev", "eval"):
             raise ValueError(
@@ -61,10 +62,15 @@ class VoicesChallengeDataPrep(DataPrep):
             )
         if num_threads < 1:
             raise ValueError("num_threads must be at least 1")
+        if partition not in (None, "enrollment", "test"):
+            raise ValueError(
+                f"VOiCES Challenge partition must be enrollment or test, got {partition!r}"
+            )
         super().__init__(
             corpus_dir, output_dir, use_kaldi_ids, target_sample_freq, num_threads
         )
         self.subset = subset
+        self.partition = partition
 
     @staticmethod
     def dataset_name() -> str:
@@ -84,6 +90,12 @@ class VoicesChallengeDataPrep(DataPrep):
             required=True,
             choices=("dev", "eval"),
             help="Official VOiCES Challenge speaker-recognition subset.",
+        )
+        parser.add_argument(
+            "--partition",
+            choices=("enrollment", "test"),
+            default=None,
+            help="Prepare one enrollment or test partition. Default: full subset.",
         )
 
     @staticmethod
@@ -256,7 +268,11 @@ class VoicesChallengeDataPrep(DataPrep):
 
     def _prepare(self) -> None:
         """Save the selected speaker-recognition protocol as a HyperDataset."""
-        logging.info("Preparing VOiCES Challenge speaker recognition %s", self.subset)
+        logging.info(
+            "Preparing VOiCES Challenge %s %s",
+            self.subset,
+            self.partition or "full subset",
+        )
         if self.subset == "dev":
             audio_dir = (
                 self.corpus_dir.absolute() / "Development_Data/Speaker_Recognition"
@@ -269,29 +285,35 @@ class VoicesChallengeDataPrep(DataPrep):
             key_file = self.corpus_dir / _EVAL_RELEASE / f"{_EVAL_SID}.trial-keys.lst"
 
         enroll_rows = list(self._read_list(lists / f"{self.subset}-enroll.lst", 2))
-        test_files = [
-            row[0] for row in self._read_list(lists / f"{self.subset}-test.lst", 1)
-        ]
-        if not enroll_rows or not test_files:
-            raise ValueError(
-                f"Empty VOiCES {self.subset} enrollment or test list in {lists}"
-            )
+        if not enroll_rows:
+            raise ValueError(f"Empty VOiCES {self.subset} enrollment list in {lists}")
         if len(enroll_rows) != len(set(enroll_rows)):
             raise ValueError(
                 f"Duplicate VOiCES {self.subset} enrollment pairs in {lists}"
             )
 
-        # An enrollment WAV may be referenced by more than one model.
-        enroll_files = list(dict.fromkeys(path for _, path in enroll_rows))
+        enroll_files = []
+        if self.partition != "test":
+            # An enrollment WAV may be referenced by more than one model.
+            enroll_files = list(dict.fromkeys(path for _, path in enroll_rows))
+        test_files = []
+        if self.partition != "enrollment":
+            test_files = [
+                row[0] for row in self._read_list(lists / f"{self.subset}-test.lst", 1)
+            ]
+            if not test_files:
+                raise ValueError(f"Empty VOiCES {self.subset} test list in {lists}")
+
         audio = self._read_audio(audio_dir, enroll_files, test_files)
         segment_ids = dict(zip(audio["release_path"], audio["id"]))
-        enrollments = EnrollmentMap(
-            pd.DataFrame(
-                [(model, segment_ids[path]) for model, path in enroll_rows],
-                columns=["modelid", "segmentid"],
+        enrollments = {}
+        if enroll_files:
+            enrollments["enrollment"] = EnrollmentMap(
+                pd.DataFrame(
+                    [(model, segment_ids[path]) for model, path in enroll_rows],
+                    columns=["modelid", "segmentid"],
+                )
             )
-        )
-        test_ids = {path: segment_ids[path] for path in test_files}
 
         with ThreadPoolExecutor(max_workers=self.num_threads) as workers:
             audio["duration"], audio["sample_freq"] = zip(
@@ -304,6 +326,7 @@ class VoicesChallengeDataPrep(DataPrep):
             recordings["target_sample_freq"] = self.target_sample_freq
 
         segments = audio.drop(columns=["storage_path", "sample_freq", "release_path"])
+        segments.insert(0, "id", segments.pop("id"))
         segments["original_bandwidth"] = audio["sample_freq"] / 2
         segments["corpusid"] = "voices"
         segments["dataset"] = self.dataset_name()
@@ -311,12 +334,22 @@ class VoicesChallengeDataPrep(DataPrep):
         segments["source_type"] = "read_speech"
         segments["language"] = "eng"
 
-        trial_key = self._make_trial_key(
-            lists / f"{self.subset}-trial.lst",
-            key_file,
-            sorted(enrollments.df.index.unique()),
-            test_ids,
-        )
+        trials = {}
+        model_ids = sorted({model for model, _ in enroll_rows})
+        if test_files:
+            key = self._make_trial_key(
+                lists / f"{self.subset}-trial.lst",
+                key_file,
+                model_ids,
+                {path: segment_ids[path] for path in test_files},
+            )
+            trials["trials"] = key
+            logging.info(
+                "VOiCES %s: %d targets and %d nontargets",
+                self.subset,
+                key.tar.sum(),
+                key.non.sum(),
+            )
         HyperDataset(
             segments=SegmentSet(segments),
             recordings=recordings,
@@ -326,14 +359,12 @@ class VoicesChallengeDataPrep(DataPrep):
                 ),
                 "language": ClassInfo(pd.DataFrame({"id": ["eng"]})),
             },
-            enrollments={"enrollment": enrollments},
-            trials={"trials": trial_key},
+            enrollments=enrollments,
+            trials=trials,
         ).save(self.output_dir)
         logging.info(
-            "Prepared %d VOiCES %s segments, %d enrollment models, %d targets and %d nontargets",
+            "Prepared %d VOiCES %s segments for a protocol with %d enrollment models",
             len(segments),
             self.subset,
-            len(trial_key.model_set),
-            trial_key.tar.sum(),
-            trial_key.non.sum(),
+            len(model_ids),
         )

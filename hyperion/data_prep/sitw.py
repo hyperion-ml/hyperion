@@ -22,9 +22,11 @@ from ..utils import (
 from ..utils.misc import PathLike
 from .data_prep import DataPrep
 
+_PARTITIONS = ("enroll-core", "enroll-assist", "test-core", "test-multi")
+
 
 class SITWDataPrep(DataPrep):
-    """Build one SITW bundle with Core and Assist enrollment and all four keys.
+    """Build a SITW bundle for a whole subset or one protocol partition.
 
     Attributes:
         corpus_dir (Path): Root of the extracted SITW release.
@@ -33,6 +35,7 @@ class SITWDataPrep(DataPrep):
         use_kaldi_ids (bool): Whether to prefix audio IDs with the released POI ID.
         target_sample_freq (Optional[int]): Optional downstream resampling rate.
         num_threads (int): Workers used to inspect FLAC headers.
+        partition (Optional[str]): Selected protocol partition, or None for the full subset.
     """
 
     def __init__(
@@ -43,15 +46,21 @@ class SITWDataPrep(DataPrep):
         use_kaldi_ids: bool = False,
         target_sample_freq: Optional[int] = None,
         num_threads: int = 10,
+        partition: Optional[str] = None,
     ) -> None:
         if subset not in ("dev", "eval"):
             raise ValueError(f"SITW subset must be dev or eval, got {subset!r}")
         if num_threads < 1:
             raise ValueError("num_threads must be at least 1")
+        if partition is not None and partition not in _PARTITIONS:
+            raise ValueError(
+                f"SITW partition must be one of {_PARTITIONS}, got {partition!r}"
+            )
         super().__init__(
             corpus_dir, output_dir, use_kaldi_ids, target_sample_freq, num_threads
         )
         self.subset = subset
+        self.partition = partition
 
     @staticmethod
     def dataset_name() -> str:
@@ -71,6 +80,12 @@ class SITWDataPrep(DataPrep):
             required=True,
             choices=("dev", "eval"),
             help="Official SITW development or evaluation subset.",
+        )
+        parser.add_argument(
+            "--partition",
+            choices=_PARTITIONS,
+            default=None,
+            help="Prepare one enrollment or test partition. Default: full subset.",
         )
 
     @staticmethod
@@ -107,7 +122,7 @@ class SITWDataPrep(DataPrep):
         rows = []
         with path.open(encoding="utf-8") as stream:
             for line_number, line in enumerate(stream, start=1):
-                fields = line.split(maxsplit=11)
+                fields = line.rstrip("\r\n").split(maxsplit=11)
                 if fields:
                     if len(fields) < 11:
                         raise ValueError(
@@ -164,24 +179,33 @@ class SITWDataPrep(DataPrep):
     def _make_audio(
         self,
         root: Path,
-        enroll_core: pd.DataFrame,
-        enroll_assist: pd.DataFrame,
+        enrollment_rows: dict[str, pd.DataFrame],
         test_paths: set[str],
     ) -> tuple[SegmentSet, RecordingSet, dict[str, str]]:
         """Build one recording per FLAC and virtual segments for Assist windows.
 
         Args:
             root: Release directory for the selected subset.
-            enroll_core: Core enrollment rows with released audio paths.
-            enroll_assist: Assist enrollment rows with annotated time windows.
-            test_paths: Audio paths appearing in any official test condition.
+            enrollment_rows: Enrollment lists used to identify speakers and models.
+            test_paths: Audio paths for the selected test conditions.
 
         Returns:
             Segment and recording tables and released full-clip path mapping.
         """
-        core_paths = set(enroll_core["release_path"])
-        full_paths = core_paths | test_paths
-        paths = full_paths | set(enroll_assist["release_path"])
+        core_rows = enrollment_rows.get("core")
+        core_paths = set() if core_rows is None else set(core_rows["release_path"])
+        enroll_core = core_rows if self.partition in (None, "enroll-core") else None
+        enroll_assist = (
+            enrollment_rows.get("assist")
+            if self.partition in (None, "enroll-assist")
+            else None
+        )
+        full_paths = set(test_paths)
+        if enroll_core is not None:
+            full_paths.update(core_paths)
+        paths = set(full_paths)
+        if enroll_assist is not None:
+            paths.update(enroll_assist["release_path"])
         metadata = self._read_metadata(root / "keys/meta.lst")
         missing = paths.difference(metadata.index)
         if missing:
@@ -227,6 +251,41 @@ class SITWDataPrep(DataPrep):
         full["speaker"] = full["poi"].where(single_speaker)
         full["gender"] = full["poi_gender"].where(single_speaker)
 
+        full_ids = full["id"]
+        if enroll_core is not None:
+            enroll_core["segmentid"] = enroll_core["release_path"].map(full_ids)
+        segments = full
+        if enroll_assist is not None:
+            assist = self._make_assist_segments(audio, enroll_assist)
+            enroll_assist["segmentid"] = assist["id"]
+            segments = pd.concat([full, assist], ignore_index=True)
+        if not segments["id"].is_unique:
+            raise ValueError("Nonunique SITW segment IDs")
+        segments["original_bandwidth"] = segments.pop("sample_freq") / 2
+        segments["subset"] = self.subset
+        if self.partition is not None:
+            segments["partition"] = self.partition
+        segments["dataset"] = self.dataset_name()
+        segments["corpusid"] = "sitw"
+        segments["source_type"] = "afv"
+        segments.sort_values("id", inplace=True)
+        segments.insert(0, "id", segments.pop("id"))
+        recordings.sort()
+        return SegmentSet(segments), recordings, full_ids.to_dict()
+
+    @staticmethod
+    def _make_assist_segments(
+        audio: pd.DataFrame, enroll_assist: pd.DataFrame
+    ) -> pd.DataFrame:
+        """Build virtual segments for the released Assist windows.
+
+        Args:
+            audio: Metadata indexed by release audio path.
+            enroll_assist: Released Assist models, paths, and time windows.
+
+        Returns:
+            One segment per Assist enrollment row.
+        """
         assist = audio.loc[enroll_assist["release_path"]].reset_index(drop=True)
         start = enroll_assist["start"].to_numpy(dtype=float)
         end = enroll_assist["end"].to_numpy(dtype=float)
@@ -251,20 +310,7 @@ class SITWDataPrep(DataPrep):
         assist["speaker"] = assist["poi"]
         assist["gender"] = assist["poi_gender"]
 
-        full_ids = full["id"]
-        enroll_core["segmentid"] = enroll_core["release_path"].map(full_ids)
-        enroll_assist["segmentid"] = assist["id"]
-        segments = pd.concat([full, assist], ignore_index=True)
-        if not segments["id"].is_unique:
-            raise ValueError("Nonunique SITW segment IDs")
-        segments["original_bandwidth"] = segments.pop("sample_freq") / 2
-        segments["subset"] = self.subset
-        segments["dataset"] = self.dataset_name()
-        segments["corpusid"] = "sitw"
-        segments["source_type"] = "afv"
-        segments.sort_values("id", inplace=True)
-        recordings.sort()
-        return SegmentSet(segments), recordings, full_ids.to_dict()
+        return assist
 
     def _make_trial_key(
         self, root: Path, condition: str, model_ids: list[str], test_ids: dict[str, str]
@@ -317,12 +363,19 @@ class SITWDataPrep(DataPrep):
         return TrialKey(model_ids, list(test_ids.values()), target, nontarget)
 
     def _prepare(self) -> None:
-        """Save the selected official SITW subset and all four trial keys."""
+        """Save the selected SITW protocol audio and its enrollment maps or keys."""
         root = self.corpus_dir.absolute() / self.subset
         lists = root / "lists"
-        logging.info("Preparing SITW %s", self.subset)
+        logging.info(
+            "Preparing SITW %s %s", self.subset, self.partition or "full subset"
+        )
         enrollment_rows = {}
         for condition, extra_fields in (("core", []), ("assist", ["start", "end"])):
+            if (
+                self.partition in ("enroll-core", "enroll-assist")
+                and self.partition != f"enroll-{condition}"
+            ):
+                continue
             columns = ["modelid", "release_path", *extra_fields]
             rows = list(
                 self._read_list(lists / f"enroll-{condition}.lst", len(columns))
@@ -334,6 +387,8 @@ class SITWDataPrep(DataPrep):
             enrollment_rows[condition] = pd.DataFrame(rows, columns=columns)
         test_paths = {}
         for condition in ("core", "multi"):
+            if self.partition not in (None, f"test-{condition}"):
+                continue
             paths = [
                 row[0] for row in self._read_list(lists / f"test-{condition}.lst", 1)
             ]
@@ -345,13 +400,13 @@ class SITWDataPrep(DataPrep):
 
         segments, recordings, full_ids = self._make_audio(
             root,
-            enrollment_rows["core"],
-            enrollment_rows["assist"],
-            set(test_paths["core"]) | set(test_paths["multi"]),
+            enrollment_rows,
+            {path for paths in test_paths.values() for path in paths},
         )
         enrollments = {
             f"enroll_{condition}": EnrollmentMap(rows[["modelid", "segmentid"]].copy())
             for condition, rows in enrollment_rows.items()
+            if self.partition in (None, f"enroll-{condition}")
         }
         trials = {}
         for enrollment, rows in enrollment_rows.items():

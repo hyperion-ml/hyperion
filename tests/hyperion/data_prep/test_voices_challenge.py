@@ -91,6 +91,20 @@ def test_voices_challenge_cli() -> None:
         ["--corpus-dir", "/input", "--output-dir", "/output", "--subset", "eval"]
     )
     assert args.subset == "eval"
+    assert args.partition is None
+    args = parser.parse_args(
+        [
+            "--corpus-dir",
+            "/input",
+            "--output-dir",
+            "/output",
+            "--subset",
+            "eval",
+            "--partition",
+            "enrollment",
+        ]
+    )
+    assert args.partition == "enrollment"
 
 
 @pytest.mark.parametrize("subset", ["dev", "eval"])
@@ -107,6 +121,7 @@ def test_voices_round_trip(
         target_sample_freq=8000,
         num_threads=2,
     ).prepare()
+    assert pd.read_csv(output / "segments.csv", nrows=0).columns[0] == "id"
     dataset = HyperDataset.load(output, lazy=False)
     segments = dataset.segments().df
     recordings = dataset.recordings().df
@@ -147,6 +162,40 @@ def test_voices_round_trip(
         }
     assert (output / ".done").is_file()
 
+    for partition, label in (("enrollment", "enroll"), ("test", "test")):
+        partition_output = tmp_path / partition
+        VoicesChallengeDataPrep(
+            voices_release,
+            subset,
+            partition_output,
+            use_kaldi_ids=use_kaldi_ids,
+            target_sample_freq=8000,
+            num_threads=2,
+            partition=partition,
+        ).prepare()
+        assert pd.read_csv(partition_output / "segments.csv", nrows=0).columns[0] == "id"
+        split = HyperDataset.load(partition_output, lazy=False)
+        expected = segments.loc[segments["partition"] == label]
+        pd.testing.assert_frame_equal(split.segments().df, expected, check_dtype=False)
+        pd.testing.assert_frame_equal(
+            split.recordings().df, recordings.loc[expected.index]
+        )
+        assert set(split.classes_value("speaker").df.index) == set(expected["speaker"])
+        if partition == "enrollment":
+            assert not dict(split.trials())
+            pd.testing.assert_frame_equal(
+                split.enrollments_value("enrollment").df, enrollments
+            )
+        else:
+            assert not dict(split.enrollments())
+            split_key = split.trials_value("trials")
+            assert set(split_key.model_set) == set(enrollments.index)
+            assert set(split_key.seg_set) == set(expected.index)
+            np.testing.assert_array_equal(split_key.model_set, key.model_set)
+            np.testing.assert_array_equal(split_key.seg_set, key.seg_set)
+            np.testing.assert_array_equal(split_key.tar, key.tar)
+            np.testing.assert_array_equal(split_key.non, key.non)
+
 
 def test_voices_fails_on_missing_wav(voices_release: Path, tmp_path: Path) -> None:
     wav = (
@@ -154,6 +203,12 @@ def test_voices_fails_on_missing_wav(voices_release: Path, tmp_path: Path) -> No
         / "Speaker_Recognition/sid_eval/VOiCES_2019_Challenge_SID_eval_0004.wav"
     )
     wav.unlink()
+    enrollment_output = tmp_path / "enrollment"
+    VoicesChallengeDataPrep(
+        voices_release, "eval", enrollment_output, partition="enrollment"
+    ).prepare()
+    assert (enrollment_output / ".done").is_file()
+
     output = tmp_path / "prepared"
     with pytest.raises(FileNotFoundError, match="VOiCES_2019_Challenge_SID_eval_0004"):
         VoicesChallengeDataPrep(voices_release, "eval", output).prepare()

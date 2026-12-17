@@ -160,8 +160,13 @@ VOiCES Challenge 2019
 ---------------------
 
 ``voices_challenge`` prepares the official speaker-recognition development
-and evaluation protocols. Each subset produces one bundle with both the
-enrollment and test WAVs, an ``enrollment`` map, and a labeled ``trials`` key.
+and evaluation protocols. By default, each subset produces one bundle
+with both the enrollment and test WAVs, an ``enrollment`` map, and a labeled
+``trials`` key. Use ``--partition enrollment`` for a separate bundle with
+enrollment WAVs and the enrollment map, or ``--partition test`` for test
+WAVs and the trial key. To score a test bundle, use the enrollment map
+from the same subset and use the same ``--use-kaldi-ids`` setting for both
+bundles.
 The preparer uses the speaker-recognition release files. The fixed and
 open training tracks share these protocols.
 
@@ -170,15 +175,17 @@ open training tracks share these protocols.
    hyperion-prepare-data voices_challenge --corpus-dir /data/VOiCES_challenge \
      --subset dev --output-dir data/voices_challenge_dev
    hyperion-prepare-data voices_challenge --corpus-dir /data/VOiCES_challenge \
-     --subset eval --output-dir data/voices_challenge_eval
+     --subset eval --partition enrollment --output-dir data/voices_challenge_eval_enroll
+   hyperion-prepare-data voices_challenge --corpus-dir /data/VOiCES_challenge \
+     --subset eval --partition test --output-dir data/voices_challenge_eval_test
 
 Development audio and lists are under
 ``Development_Data/Speaker_Recognition``. Evaluation audio and unlabeled
-lists are under ``Speaker_Recognition``. Evaluation also requires the
-``VOiCES_challenge_2019_eval.SID.map`` and
-``VOiCES_challenge_2019_eval.SID.trial-keys.lst`` files from
-``VOiCES_challenge_2019_post-eval-release``. The labels ``tgt`` and ``imp``
-become ``target`` and ``nontarget``.
+lists are under ``Speaker_Recognition``. Evaluation uses the
+``VOiCES_challenge_2019_eval.SID.map`` from
+``VOiCES_challenge_2019_post-eval-release``. Evaluation test and full bundles
+also use ``VOiCES_challenge_2019_eval.SID.trial-keys.lst`` from that directory.
+The labels ``tgt`` and ``imp`` become ``target`` and ``nontarget``.
 
 The official enrollment model IDs are preserved. Segment and recording IDs
 use the release WAV stem, including the anonymized IDs for evaluation.
@@ -209,6 +216,35 @@ four trial keys, ``core-core``, ``core-multi``, ``assist-core``, and
 ``assist-multi``. Each key contains the official listed trials and labels.
 The auxiliary analysis keys are separate from these four protocols.
 Enrollment model IDs retain their original leading zeros.
+
+Use ``--partition`` to prepare a separate bundle for one condition within
+either subset. Each bundle contains the audio segments from its release
+list. Use a distinct output directory for each bundle.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Partition
+     - Protocol manifests
+   * - ``enroll-core``
+     - ``enroll_core`` enrollment map
+   * - ``enroll-assist``
+     - ``enroll_assist`` enrollment map
+   * - ``test-core``
+     - ``core-core`` and ``assist-core`` trial keys
+   * - ``test-multi``
+     - ``core-multi`` and ``assist-multi`` trial keys
+
+For scoring a test key, use the enrollment bundle from the same subset
+with the corresponding enrollment condition. For example, score
+``assist-core`` from ``test-core`` with models from ``enroll-assist``.
+Segment IDs are consistent between bundles prepared with the same
+``--use-kaldi-ids`` setting.
+
+.. code-block:: bash
+
+   hyperion-prepare-data sitw --corpus-dir /data/SITW --subset eval \
+     --partition test-core --output-dir data/sitw_eval_test_core
 
 Core enrollment and both test conditions use complete release clips.
 Assist enrollment references virtual segments with the released start and
