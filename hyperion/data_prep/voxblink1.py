@@ -26,6 +26,7 @@ from ..utils import (
     SegmentSet,
 )
 from ..utils.langcodes import language_to_alpha3
+from ._voxblink_speakers import CORPUS_ID, load_speaker_map
 from .data_prep import DataPrep
 
 _UTTERANCE_ID = re.compile(r"(id[0-9]+)-([A-Za-z0-9_-]+)-([0-9]+)")
@@ -77,6 +78,7 @@ class VoxBlink1DataPrep(DataPrep):
         num_threads (int): Workers used to inspect WAV headers.
         subset (str): Released utterance list, either `clean` or `full`.
         cat_videos (bool): Whether to concatenate the selected clips per video.
+        merge_duplicated_speakers (bool): Whether to use confirmed canonical speaker labels.
     """
 
     def __init__(
@@ -88,6 +90,7 @@ class VoxBlink1DataPrep(DataPrep):
         use_kaldi_ids: bool = False,
         target_sample_freq: Optional[int] = None,
         num_threads: int = 10,
+        merge_duplicated_speakers: bool = False,
     ) -> None:
         if subset not in ("clean", "full"):
             raise ValueError(f"VoxBlink1 subset must be clean or full, got {subset!r}")
@@ -98,6 +101,7 @@ class VoxBlink1DataPrep(DataPrep):
         )
         self.subset = subset
         self.cat_videos = cat_videos
+        self.merge_duplicated_speakers = merge_duplicated_speakers
 
     @staticmethod
     def dataset_name() -> str:
@@ -123,6 +127,12 @@ class VoxBlink1DataPrep(DataPrep):
             action=ActionYesNo,
             default=False,
             help="Concatenate the selected utterances from each speaker and video.",
+        )
+        parser.add_argument(
+            "--merge-duplicated-speakers",
+            action=ActionYesNo,
+            default=False,
+            help="Use canonical speaker labels from resource/vb1_confirmed_speaker_map.csv.",
         )
 
     def _read_utterance_list(self) -> Iterator[_Clip]:
@@ -199,7 +209,7 @@ class VoxBlink1DataPrep(DataPrep):
                 "subtype",
             ],
         )
-        clips["speaker"] = self.dataset_name() + "-" + clips["speaker"]
+        clips["speaker"] = f"{CORPUS_ID}-" + clips["speaker"]
         return clips
 
     def _concatenate_videos(self, clips: pd.DataFrame) -> pd.DataFrame:
@@ -290,7 +300,7 @@ class VoxBlink1DataPrep(DataPrep):
                     normalized = None
                 if normalized is None:
                     unmapped.add(value)
-                labels[f"{self.dataset_name()}-{speaker}"].add(normalized)
+                labels[f"{CORPUS_ID}-{speaker}"].add(normalized)
 
         if unmapped:
             logging.warning(
@@ -328,7 +338,7 @@ class VoxBlink1DataPrep(DataPrep):
         if rows.shape[1] != 2 or not rows[1].str.fullmatch(r"[0-9]+", na=False).all():
             raise ValueError(f"Expected utterance IDs and integer labels in {path}")
         rows.columns = ["segmentid", "label"]
-        rows["segmentid"] = f"{self.dataset_name()}-" + rows["segmentid"]
+        rows["segmentid"] = f"{CORPUS_ID}-" + rows["segmentid"]
         rows["label"] = rows["label"].astype(int)
         duplicates = rows["segmentid"].duplicated()
         if duplicates.any():
@@ -408,6 +418,11 @@ class VoxBlink1DataPrep(DataPrep):
 
     def _prepare(self) -> None:
         """Save the selected VoxBlink1 audio, segments, and speaker classes."""
+        speaker_map = {}
+        if self.merge_duplicated_speakers:
+            speaker_map = load_speaker_map(
+                self.corpus_dir / "resource" / "vb1_confirmed_speaker_map.csv"
+            )
         logging.info(
             "Reading VoxBlink1 %s WAV headers in %s", self.subset, self.corpus_dir
         )
@@ -426,7 +441,6 @@ class VoxBlink1DataPrep(DataPrep):
         if self.target_sample_freq is not None:
             recordings["target_sample_freq"] = self.target_sample_freq
 
-        speakers = pd.DataFrame({"id": sorted(audio["speaker"].unique())})
         gender_codes = {"male": "m", "female": "f"}
         speaker_labels = {
             "gender": self._read_speaker_labels(
@@ -438,28 +452,35 @@ class VoxBlink1DataPrep(DataPrep):
             ),
             "speaker_country": self._read_speaker_labels("spk2loc", _country_to_alpha3),
         }
-        for column, labels in speaker_labels.items():
-            speakers[column] = speakers["id"].map(labels)
-        speakers.dropna(axis=1, how="all", inplace=True)
-
         segments = audio[["id", "speaker", "video_id", "duration"]].copy()
         segments["original_bandwidth"] = audio["sample_freq"] / 2
-        segments["corpusid"] = self.dataset_name()
+        segments["corpusid"] = CORPUS_ID
         segments["dataset"] = self.dataset_name()
         segments["source_type"] = "afv"
-        classes = {"speaker": ClassInfo(speakers)}
+        classes = {}
         for column in ("gender", "language_est"):
-            if column in speakers:
-                segments[column] = segments["speaker"].map(speaker_labels[column])
-                classes[column] = ClassInfo(
-                    pd.DataFrame({"id": sorted(speakers[column].dropna().unique())})
-                )
+            values = segments["speaker"].map(speaker_labels[column])
+            labels = sorted(values.dropna().unique())
+            if labels:
+                segments[column] = values
+                classes[column] = ClassInfo(pd.DataFrame({"id": labels}))
 
         enrollments = probes = None
         ossi_dir = self.corpus_dir / "resource" / "data" / "ossi"
         if self.subset == "clean" and not self.cat_videos and ossi_dir.exists():
             logging.info("Loading VoxBlink1 OSSI protocols from %s", ossi_dir)
             enrollments, probes = self._make_ossi_protocols(ossi_dir, segments)
+
+        if speaker_map:
+            source_speakers = segments["speaker"]
+            segments["speaker"] = source_speakers.map(speaker_map).fillna(
+                source_speakers
+            )
+        speakers = pd.DataFrame({"id": sorted(segments["speaker"].unique())})
+        for column, labels in speaker_labels.items():
+            speakers[column] = speakers["id"].map(labels)
+        speakers.dropna(axis=1, how="all", inplace=True)
+        classes["speaker"] = ClassInfo(speakers)
 
         HyperDataset(
             segments=SegmentSet(segments),

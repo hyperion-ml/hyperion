@@ -55,9 +55,13 @@ def test_cli_defaults_and_registration() -> None:
     defaults = parser.parse_args(required)
     assert defaults.subset == "clean"
     assert not defaults.cat_videos
-    explicit = parser.parse_args([*required, "--subset", "full", "--cat-videos"])
+    assert not defaults.merge_duplicated_speakers
+    explicit = parser.parse_args(
+        [*required, "--subset", "full", "--cat-videos", "--merge-duplicated-speakers"]
+    )
     assert explicit.subset == "full"
     assert explicit.cat_videos
+    assert explicit.merge_duplicated_speakers
 
 
 def test_utterance_lists_and_metadata(
@@ -77,12 +81,12 @@ def test_utterance_lists_and_metadata(
     recordings = clean.recordings().df
     speakers = clean.classes_value("speaker").df
     assert segments.index.tolist() == [
-        "voxblink1-id00001--JJIWq46OXA-00000",
-        "voxblink1-id00001--JJIWq46OXA-00002",
-        "voxblink1-id00002--JJIWq46OXA-00000",
+        "voxblink-id00001--JJIWq46OXA-00000",
+        "voxblink-id00001--JJIWq46OXA-00002",
+        "voxblink-id00002--JJIWq46OXA-00000",
     ]
     assert set(full.segments().df.index) - set(segments.index) == {
-        "voxblink1-id00001--JJIWq46OXA-00001"
+        "voxblink-id00001--JJIWq46OXA-00001"
     }
     assert recordings.index.equals(segments.index)
     assert recordings["duration"].tolist() == pytest.approx([0.02] * 3)
@@ -90,16 +94,18 @@ def test_utterance_lists_and_metadata(
     assert set(recordings["target_sample_freq"]) == {8000}
     assert set(segments["original_bandwidth"]) == {8000}
     assert set(segments["video_id"]) == {"-JJIWq46OXA"}
+    assert set(segments["corpusid"]) == {"voxblink"}
+    assert set(segments["dataset"]) == {"voxblink1"}
     assert set(segments["speaker"]) == set(speakers.index)
     assert segments["language_est"].tolist() == ["eng", "eng", "hat"]
-    assert speakers.loc["voxblink1-id00001", "language_est"] == "eng"
+    assert speakers.loc["voxblink-id00001", "language_est"] == "eng"
     assert set(clean.classes_value("language_est").df.index) == {"eng", "hat"}
     assert "language" not in segments
     assert "language" not in clean.classes_keys()
     assert segments["gender"].dropna().tolist() == ["f", "f"]
     assert "dialect" not in segments
-    assert speakers.loc["voxblink1-id00001", "speaker_country"] == "usa"
-    assert pd.isna(speakers.loc["voxblink1-id00002", "speaker_country"])
+    assert speakers.loc["voxblink-id00001", "speaker_country"] == "usa"
+    assert pd.isna(speakers.loc["voxblink-id00002", "speaker_country"])
     assert "Missing 1 VoxBlink1 clean WAVs" in caplog.text
     assert "Conflicting VoxBlink1 spk2loc" in caplog.text
     assert (clean_dir / ".done").is_file()
@@ -121,8 +127,8 @@ def test_video_concatenation(
     segments = dataset.segments()
     recordings = dataset.recordings()
     assert segments.df.index.tolist() == [
-        "voxblink1-id00001--JJIWq46OXA",
-        "voxblink1-id00002--JJIWq46OXA",
+        "voxblink-id00001--JJIWq46OXA",
+        "voxblink-id00002--JJIWq46OXA",
     ]
     with RandomAccessAudioReader(recordings=recordings, segments=segments) as reader:
         clips, rates = reader.read(segments.df.index.tolist())
@@ -199,12 +205,32 @@ def test_exports_all_ossi_conditions(voxblink1_ossi: Path, tmp_path: Path) -> No
             assert manifest["probes"][probe_name] == f"{probe_name}.csv"
             assert (output / f"{probe_name}.csv").read_text().splitlines() == [
                 "modelid,segmentid",
-                f"{model_id},voxblink1-id00001--JJIWq46OXA-00002",
-                ",voxblink1-id00002--JJIWq46OXA-00000",
+                f"{model_id},voxblink-id00001--JJIWq46OXA-00002",
+                ",voxblink-id00002--JJIWq46OXA-00000",
             ]
             assert pd.isna(
-                probes.df.loc["voxblink1-id00002--JJIWq46OXA-00000", "modelid"]
+                probes.df.loc["voxblink-id00002--JJIWq46OXA-00000", "modelid"]
             )
+
+
+def test_vb1_merges_labels_and_preserves_ossi(
+    voxblink1_ossi: Path, tmp_path: Path
+) -> None:
+    path = voxblink1_ossi / "resource/vb1_confirmed_speaker_map.csv"
+    path.write_text("speaker,canonical_speaker\nvoxblink-id00002,voxblink-id00001\n")
+    output = tmp_path / "merged"
+    VoxBlink1DataPrep(voxblink1_ossi, output, merge_duplicated_speakers=True).prepare()
+    dataset = HyperDataset.load(output, lazy=False)
+    segments = dataset.segments().df
+    assert set(segments["speaker"]) == {"voxblink-id00001"}
+    assert list(dataset.classes_value("speaker").df.index) == ["voxblink-id00001"]
+    alias_segment = "voxblink-id00002--JJIWq46OXA-00000"
+    assert alias_segment in dataset.recordings().df.index
+    assert segments.loc[alias_segment, "language_est"] == "hat"
+    assert set(dataset.classes_value("language_est").df.index) == {"eng", "hat"}
+    assert len(list(dataset.probes())) == 9
+    key = dataset.probes_value("probes_ossi_small_perspk1")
+    assert pd.isna(key.df.loc[alias_segment, "modelid"])
 
 
 @pytest.mark.parametrize("subset,cat_videos", [("full", False), ("clean", True)])

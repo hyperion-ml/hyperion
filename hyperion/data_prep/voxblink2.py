@@ -19,6 +19,7 @@ from jsonargparse import ActionYesNo, ArgumentParser
 
 from ..utils import HyperDataset, PathLike
 from ..utils.langcodes import language_to_alpha3
+from ._voxblink_speakers import CORPUS_ID, load_speaker_exclusions, load_speaker_map
 from .data_prep import DataPrep
 
 _SPEAKER_ID = re.compile(r"id[0-9]+")
@@ -66,6 +67,8 @@ class VoxBlink2DataPrep(DataPrep):
         target_sample_freq (Optional[int]): Optional downstream resampling rate.
         num_threads (int): Workers for speaker directories and WAV headers.
         cat_videos (bool): Whether to concatenate cuts within a speaker and video.
+        merge_duplicated_speakers (bool): Whether to use confirmed canonical speaker labels.
+        remove_vb1_speakers (bool): Whether to exclude speakers linked to VoxBlink1.
     """
 
     def __init__(
@@ -76,6 +79,8 @@ class VoxBlink2DataPrep(DataPrep):
         use_kaldi_ids: bool = False,
         target_sample_freq: Optional[int] = None,
         num_threads: int = 10,
+        merge_duplicated_speakers: bool = False,
+        remove_vb1_speakers: bool = False,
     ) -> None:
         if num_threads < 1:
             raise ValueError("num_threads must be at least 1")
@@ -83,6 +88,8 @@ class VoxBlink2DataPrep(DataPrep):
             corpus_dir, output_dir, use_kaldi_ids, target_sample_freq, num_threads
         )
         self.cat_videos = cat_videos
+        self.merge_duplicated_speakers = merge_duplicated_speakers
+        self.remove_vb1_speakers = remove_vb1_speakers
 
     @staticmethod
     def dataset_name() -> str:
@@ -102,6 +109,18 @@ class VoxBlink2DataPrep(DataPrep):
             action=ActionYesNo,
             default=False,
             help="Concatenate cuts from each speaker and video.",
+        )
+        parser.add_argument(
+            "--merge-duplicated-speakers",
+            action=ActionYesNo,
+            default=False,
+            help="Use canonical speaker labels from resource/vb2_confirmed_speaker_map.csv.",
+        )
+        parser.add_argument(
+            "--remove-vb1-speakers",
+            action=ActionYesNo,
+            default=False,
+            help="Exclude speakers listed in resource/vb2_exclude_vb1_overlap.txt.",
         )
 
     def _speaker_videos(self) -> Iterator[tuple[str, list[str]]]:
@@ -243,7 +262,7 @@ class VoxBlink2DataPrep(DataPrep):
             Prefixed speaker ID, recording rows, and missing video IDs.
         """
         speaker, videos = speaker_videos
-        speaker_id = f"{self.dataset_name()}-{speaker}"
+        speaker_id = f"{CORPUS_ID}-{speaker}"
         audio_dir = self.corpus_dir.absolute() / "audio" / speaker
         asr = self._read_asr_languages(speaker)
         recordings = []
@@ -297,10 +316,25 @@ class VoxBlink2DataPrep(DataPrep):
             stage: Temporary directory for the dataset and concat lists.
         """
         dataset = self.dataset_name()
+        resources = self.corpus_dir / "resource"
+        speaker_map = {}
+        if self.merge_duplicated_speakers:
+            speaker_map = load_speaker_map(resources / "vb2_confirmed_speaker_map.csv")
+        excluded = set()
+        if self.remove_vb1_speakers:
+            ids = load_speaker_exclusions(resources / "vb2_exclude_vb1_overlap.txt")
+            excluded = {speaker_map.get(speaker, speaker) for speaker in ids}
+            excluded.update(
+                alias
+                for alias, canonical in speaker_map.items()
+                if canonical in excluded
+            )
+
         segments = stage / "segments.csv"
         recordings = stage / "recordings.csv"
         speakers = stage / "speaker.csv"
         languages = set()
+        speaker_ids = set()
         missing_count = recording_count = speaker_count = 0
         missing_examples = []
         with (
@@ -333,7 +367,11 @@ class VoxBlink2DataPrep(DataPrep):
                 (*rec_header, "target_sample_freq") if target_rate else rec_header
             )
             spk_writer.writerow(("id",))
-            source = self._speaker_videos()
+            source = (
+                (speaker, videos)
+                for speaker, videos in self._speaker_videos()
+                if f"{CORPUS_ID}-{speaker}" not in excluded
+            )
             while batch := list(islice(source, 128)):
                 for speaker, rows, missing in pool.map(
                     lambda item: self._prepare_speaker(item, stage), batch
@@ -344,7 +382,8 @@ class VoxBlink2DataPrep(DataPrep):
                         continue
                     speaker_count += 1
                     recording_count += len(rows)
-                    spk_writer.writerow((speaker,))
+                    speaker = speaker_map.get(speaker, speaker)
+                    speaker_ids.add(speaker)
                     for item in rows:
                         seg_writer.writerow(
                             (
@@ -353,7 +392,7 @@ class VoxBlink2DataPrep(DataPrep):
                                 item.video_id,
                                 item.duration,
                                 item.sample_rate / 2,
-                                dataset,
+                                CORPUS_ID,
                                 dataset,
                                 "afv",
                                 item.language_est,
@@ -372,6 +411,7 @@ class VoxBlink2DataPrep(DataPrep):
                             languages.add(item.language_est)
                     if speaker_count % 10000 == 0:
                         logging.info("Prepared %d VoxBlink2 speakers", speaker_count)
+            spk_writer.writerows((speaker,) for speaker in sorted(speaker_ids))
 
         if missing_count:
             logging.warning(
@@ -399,7 +439,7 @@ class VoxBlink2DataPrep(DataPrep):
         logging.info(
             "Prepared %d VoxBlink2 recordings from %d speakers",
             recording_count,
-            speaker_count,
+            len(speaker_ids),
         )
 
     def _prepare(self) -> None:

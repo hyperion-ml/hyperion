@@ -64,10 +64,19 @@ The default layout references individual WAVs. ``--cat-videos`` uses FFmpeg
 to concatenate the selected utterances for each speaker and video in
 utterance-number order. The saved recordings reference FFmpeg lists in the
 output directory. Use separate output directories for different selections or
-layouts. Speaker, segment, and recording IDs use the ``voxblink1-`` prefix.
+layouts. Speaker, segment, and recording IDs use the ``voxblink-`` prefix.
+VoxBlink1 speaker IDs keep their five digits, including leading zeros.
 Segment and recording IDs include the speaker and YouTube video ID in both
 layouts, with an utterance suffix for individual WAVs. The ``video_id`` column
 keeps the original YouTube ID.
+Segments use ``corpusid=voxblink`` and ``dataset=voxblink1``.
+
+``--merge-duplicated-speakers`` uses the ``speaker,canonical_speaker``
+mapping in ``resource/vb1_confirmed_speaker_map.csv``. It updates the
+segment speaker labels and speaker class table. Recording and segment IDs
+retain their original speaker component. Segment gender and language
+estimates still come from the original ID. The speaker table uses the
+canonical ID's metadata.
 
 The optional ``resource/meta`` maps supply audiovisual classifier gender,
 Whisper-derived speaker language, and reported country. The ``language_est``
@@ -90,11 +99,13 @@ The output uses names such as ``gallery_ossi_small_perspk1.csv`` and
 ``probes_ossi_small_perspk1.csv``. The gallery is registered as an
 ``EnrollmentMap`` under ``enrollments``, and the probes are registered as
 ``ProbeKey`` under ``probes``. Both tables refer to the prepared
-``voxblink1-`` segment IDs. Each enrolled model ID combines the source
+``voxblink-`` segment IDs. Each enrolled model ID combines the source
 directory, enrollment condition, and original integer label, for example
 ``Large_12k-perspk1-0``. The release labels unknown probes with the number
 of gallery models, which is ``60``, ``600``, or ``6000`` for the small,
 medium, and large conditions. Their exported ``modelid`` is empty.
+The released gallery and probe assignments use the original IDs even when
+the speaker merge option is enabled.
 
 If a protocol is incomplete or references unavailable audio, preparation
 fails instead of exporting a partial protocol. Full-list and concatenated
@@ -121,9 +132,20 @@ The default layout references each WAV directly. With ``--cat-videos``,
 FFmpeg joins a video's clips in numeric utterance order. Videos with a
 single clip reference that WAV directly. Clips in a concatenated recording
 must share their native WAV format. Speaker, segment, and recording IDs use
-the ``voxblink2-`` prefix. Segment and recording IDs contain the speaker
+the ``voxblink-`` prefix. VoxBlink2 speaker IDs keep their six digits,
+including leading zeros. Segment and recording IDs contain the speaker
 and video IDs, followed by the utterance ID in the default layout.
 ``video_id`` retains the original YouTube ID.
+Segments use ``corpusid=voxblink`` and ``dataset=voxblink2``.
+
+``--merge-duplicated-speakers`` uses
+``resource/vb2_confirmed_speaker_map.csv`` to relabel speakers, as in
+VoxBlink1. ``--remove-vb1-speakers`` skips the VoxBlink2 speakers listed in
+``resource/vb2_exclude_vb1_overlap.txt`` before inspecting their audio.
+With both options enabled, all IDs in a confirmed speaker group are
+excluded when any member is listed. These options are off by default.
+For either release, requesting an option whose resource is missing logs
+a warning and continues without that resource.
 
 If ``resource/asr_res`` is available, the preparer uses the Whisper
 language predictions for usable local cuts. Each clip with a valid
