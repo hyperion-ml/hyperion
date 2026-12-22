@@ -82,7 +82,7 @@ Only `segments` is conceptually required by `HyperDataset`. In data prep classes
 
 Required column:
 
-- `id`: unique segment id.
+- `id`: unique segment ID. Write it as the first column in `segments.csv`.
 
 Common columns:
 
@@ -91,6 +91,7 @@ Common columns:
 - `duration`: segment duration in seconds.
 - `speaker`: compatible real speaker identity; see the speaker semantics below.
 - `gender`: gender class id.
+- `genre`: released recording genre, when available.
 - `language`: language class id, preferably ISO 639-3 alpha-3 such as `eng`.
 - `language_est`: automatically estimated spoken language, preferably ISO 639-3 alpha-3. Document whether the estimate applies to the utterance, video, or speaker.
 - `transcript`: original transcript text when available.
@@ -103,6 +104,8 @@ Two valid patterns are common:
 
 - Standalone clip: `segments.id` also identifies the audio file; no `recording` or `start` is needed.
 - Slice of a longer recording: `segments.recording` points to `recordings.id`, and `start`/`duration` identify the time span.
+
+When parsing free-text metadata, remove any source line terminator captured as part of a field. Keep meaningful punctuation and let the CSV writer quote it.
 
 ### `RecordingSet`
 
@@ -121,6 +124,8 @@ Common columns:
 
 If each segment is stored as one audio file, `recordings.id` usually matches `segments.id`. If segments are slices, `segments.recording` points to `recordings.id`.
 
+When offering concatenated audio, group clips using the release's source boundaries, such as speaker and video or speaker, genre, and session. Preserve the source order, sorting numeric clip indices numerically when they encode that order. For relative concat-list paths in `storage_path` pipes, document the working directory used for both preparation and playback and verify playback from it. See `_cnceleb.py` and `voxblink2.py`.
+
 Use `RecordingSet(...).sort()` and compute durations with either `recs.get_durations(self.num_threads)` or `self.get_recording_duration(recs)`, depending on the local pattern.
 
 Inspect native audio headers for duration and sampling frequency when reliable metadata is unavailable or copied source metadata may describe different audio. Prefer concurrent inspection for large corpora. Exclude documented corrupt/empty files before inspection, and log the exclusions. Missing-file behavior must follow the dataset's documented policy; do not silently drop unexpected failures. Errors should identify the affected file and recording ID.
@@ -135,6 +140,7 @@ The class table name should match the segment column it describes:
 
 - `segments["speaker"]` -> `classes["speaker"]` saved as `speaker.csv`.
 - `segments["gender"]` -> `classes["gender"]` saved as `gender.csv`.
+- `segments["genre"]` -> `classes["genre"]` saved as `genre.csv` when the corpus supplies genre labels.
 - `segments["language"]` -> `classes["language"]` saved as `language.csv`.
 - `segments["language_est"]` -> `classes["language_est"]` saved as `language_est.csv` when a class vocabulary is useful.
 
@@ -178,6 +184,8 @@ For CSV-style trial files, common columns are:
 For spoofing or one-vs-many tasks, some prep scripts create `TrialKey` directly and save it.
 
 Preserve exactly the official listed pairs and labels: unlisted pairs are not automatically nontargets. Validate enrollment membership and trial references after final ID conversion, including `use_kaldi_ids`. When enrollment audio is in a separate output bundle, document which bundle supplies it and ensure its model IDs match the trial keys. Keep official verification protocols separate from additional spoof-detection keys or keys based on reinterpreted labels.
+
+Use `--subset` for release splits and `--partition` for enrollment and test bundles within a split. For a single evaluation condition, prefer `enrollment` and `test` as CLI values. When the release has several named conditions, use values that identify the condition as well as the side. In partitioned output, write the enrollment map with enrollment audio and the trial keys with test audio.
 
 ### `ProbeKey`
 
@@ -289,7 +297,7 @@ When `use_kaldi_ids` is enabled, segment ids often include the speaker id prefix
 rec_ids = [f"{speaker}-{recording_id}" for recording_id, speaker in zip(rec_ids, speakers)]
 ```
 
-Keep enrollment, trial, and probe references aligned with the final segment IDs. Preserve leading zeros in released IDs. A confirmed speaker alias can change the `speaker` label and class table while recording and segment IDs continue to identify the original audio.
+Keep enrollment, trial, and probe references aligned with the final segment IDs. Preserve leading zeros in released IDs, including numeric-looking model and session IDs when loading CSVs. A confirmed speaker alias can change the `speaker` label and class table while recording and segment IDs continue to identify the original audio.
 
 ## Language, Gender, and Common Label Conventions
 
