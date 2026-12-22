@@ -11,6 +11,8 @@ from .asvspoof2017 import ASVSpoof2017DataPrep
 from .asvspoof2019 import ASVSpoof2019DataPrep
 from .asvspoof2021 import ASVSpoof2021DataPrep
 from .asvspoof2024 import ASVSpoof2024DataPrep
+from .cnceleb1 import CNCeleb1DataPrep
+from .cnceleb2 import CNCeleb2DataPrep
 from .codec_fake_plus import CodecFakePlusDataPrep
 from .codec_fake_wu import CodecFakeWuDataPrep
 from .codec_fake_xie import CodecFakeXieDataPrep

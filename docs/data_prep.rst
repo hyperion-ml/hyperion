@@ -156,6 +156,59 @@ majority, the field is blank. Automatic transcripts are omitted from
 ``segments.csv``. Gender and dialect are also omitted. The preparer uses the
 already cropped audio and requires neither source timestamps nor video tags.
 
+CN-Celeb1
+---------
+
+``cnceleb1`` prepares the development split for training and the released
+speaker-verification evaluation protocol. ``--subset dev`` uses the speaker
+list in ``dev/dev.lst`` and supports the same clip and ``--cat-sessions``
+layouts as CN-Celeb2.
+
+.. code-block:: bash
+
+   hyperion-prepare-data cnceleb1 --corpus-dir /data/CN-Celeb_flac \
+     --subset dev --cat-sessions --output-dir data/cnceleb1_dev_cat
+   hyperion-prepare-data cnceleb1 --corpus-dir /data/CN-Celeb_flac \
+     --subset eval --partition enrollment --output-dir data/cnceleb1_eval_enroll
+   hyperion-prepare-data cnceleb1 --corpus-dir /data/CN-Celeb_flac \
+     --subset eval --partition test --output-dir data/cnceleb1_eval_test
+
+The eval enrollment bundle uses the released enrollment recordings and
+``enroll.lst``. It keeps the original model IDs in the enrollment map.
+``enroll.map`` provides the source genres and sessions. The corresponding
+field is blank when the sources disagree. The eval test bundle uses
+``test.lst`` and keeps the listed pairs and labels from ``trials.lst``,
+with ``1`` meaning target and ``0`` meaning nontarget. Both bundles resolve
+released WAV names to the local FLAC files. Use the eval enrollment
+bundle to score the eval test key.
+
+CN-Celeb2
+---------
+
+``cnceleb2`` prepares one training bundle from the CN-Celeb2 v2 FLAC
+release. It reads ``spk.lst`` and parses clips named
+``data/<speaker>/<genre>-<session_id>-<utterance_id>.flac``.
+
+.. code-block:: bash
+
+   hyperion-prepare-data cnceleb2 --corpus-dir /data/CN-Celeb2_flac \
+     --output-dir data/cnceleb2
+   hyperion-prepare-data cnceleb2 --corpus-dir /data/CN-Celeb2_flac \
+     --cat-sessions --output-dir data/cnceleb2_cat
+
+By default, each segment references one FLAC. With ``--cat-sessions``,
+each speaker, genre, and session produces one segment with ID
+``cnceleb-<speaker>-<genre>-<session_id>``. FFmpeg joins the clips in
+numeric utterance order. Single-clip sessions reference the source FLAC
+directly. Multi-clip pipes use list paths relative to the working
+directory used for preparation and playback.
+
+Both layouts use ``cnceleb-<speaker>`` for speaker labels, include the
+released ``genre`` and ``session_id`` in ``segments.csv``, and export
+``speaker.csv`` and ``genre.csv`` class tables. Segment and recording IDs
+retain leading zeros from the source names. The ``cnceleb-`` prefix
+distinguishes CN-Celeb IDs from VoxCeleb IDs.
+
 VOiCES Challenge 2019
 ---------------------
 

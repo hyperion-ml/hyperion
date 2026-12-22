@@ -699,6 +699,7 @@ class InfoTable:
             # we enforce these dtypes
             fixed_dtypes = {
                 "id": str,
+                "session_id": "string",
                 "speaker": "string",
                 "language": "string",
                 "gender": "string",
