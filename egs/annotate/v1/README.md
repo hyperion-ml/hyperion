@@ -122,6 +122,14 @@ directories (not the `_processed` directories). It does not create a 5k merge
 or prepare LibriHeavy dev/test; those evaluation sets are outside this initial
 scope.
 
+`annotate_cnceleb.sh` prepares CN-Celeb1 dev with and without session
+concatenation, CN-Celeb1 eval enrollment and test, and all CN-Celeb2 training
+data with and without session concatenation. The five outputs are stored under
+`data/cnceleb` as `cnceleb1_dev`, `cnceleb1_dev_cat`,
+`cnceleb1_eval_enrollment`, `cnceleb1_eval_test`, `cnceleb2_train`, and
+`cnceleb2_train_cat`. `datapath.sh` defines separate CN-Celeb1 and CN-Celeb2
+roots; `--cnceleb1-corpus-dir` and `--cnceleb2-corpus-dir` override them.
+
 Successful preparation requires a completion marker and the dataset manifest
 files. Completed outputs are skipped, incomplete outputs are retried, and a
 failed preparation prevents the corresponding merge. Merges require all three
